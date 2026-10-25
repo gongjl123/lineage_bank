@@ -304,6 +304,10 @@ public final class JdbcLineageRepository implements LineageRepository {
                 throw new StorageException("Existing database uses the Python V6 layout; create a new Java database "
                         + "and reimport the source JSON or offline intermediate results", incompatibleLayout);
             }
+            // Self-referencing FK checks otherwise scan all entities for every deleted node.
+            // Run on every startup so existing Java schema-7 databases also receive the index.
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_entities_parent_id ON "
+                    + table("entities") + "(parent_id)");
         } catch (SQLException exception) {
             throw failure("Cannot initialize lineage storage", exception);
         }

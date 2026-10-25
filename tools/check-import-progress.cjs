@@ -89,10 +89,20 @@ function success(dryRun) {
   assert.equal(failed.node("import-progress-percent").textContent, "—");
   assert.equal(failed.imported(), 0);
 
-  const preview = harness([running("validating", 10, 10), running("building"), success(true)]);
+  const preview = harness([running("validating", 10, 10), success(true)]);
   await preview.controller.followJob("preview-job");
   assert.equal(preview.controller.session.status, "validated");
-  assert.deepEqual(preview.steps.map(step => step.classList.contains("done")), [true, true, true, false, false]);
+  assert.deepEqual(preview.steps.map(step => step.classList.contains("done")), [true, true, false, false, false]);
+  assert.match(preview.node("import-result").textContent, /仅校验文件结构和语义/);
   assert.equal(preview.imported(), 0);
+  const unchangedJob = success(false);
+  unchangedJob.result.graph_rebuilt = false;
+  unchangedJob.result.added = 0;
+  unchangedJob.result.unchanged = 10;
+  const unchanged = harness([running("validating", 10, 10), unchangedJob]);
+  await unchanged.controller.followJob("unchanged-job");
+  assert.deepEqual(unchanged.steps.map(step => step.classList.contains("done")), [true, true, false, false, false]);
+  assert.match(unchanged.node("import-result").textContent, /已跳过构图和写入/);
+  assert.equal(unchanged.imported(), 1);
   console.log("PASS: real progress counts, phase order, indeterminate activity, elapsed time, success, failure and validation-only flow");
 })().catch(error => { console.error(error); process.exitCode = 1; });

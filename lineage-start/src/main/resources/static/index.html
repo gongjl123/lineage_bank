@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>多条线数据血缘 · V6</title>
-  <link rel="stylesheet" href="/assets/style.css?v=java-v6-import-progress-20261025">
+  <link rel="stylesheet" href="/assets/style.css?v=java-v6-import-flow-20261025">
   <script src="/assets/business.js?v=java-v6-20261025" defer></script>
-  <script src="/assets/import.js?v=java-v6-import-progress-20261025" defer></script>
+  <script src="/assets/import.js?v=java-v6-import-flow-20261025" defer></script>
   <script src="/assets/documents.js?v=gaussdb-v6-1" defer></script>
   <script src="/assets/app.js?v=java-v6-20261025" defer></script>
 </head>
@@ -133,7 +133,7 @@
       <p id="import-current-file" hidden></p>
       <p id="import-progress-text" aria-live="polite"></p>
     </section>
-    <p class="muted">逐文件上传，全部校验通过后整批提交。校验完成后确认导入，无需重复上传。</p>
+    <p class="muted">“校验数据”仅检查文件；“确认导入”会自动校验、构图并整批提交，可直接点击。已上传文件无需重复上传。</p>
     <pre id="import-result" class="result-box" aria-live="polite">系统会先校验整批文件；存在结构错误时不会写入数据。</pre>
     <p class="muted">上传中可取消。后台开始处理后，关闭窗口不影响任务；服务器重启后需重新选择文件。</p>
   </dialog>

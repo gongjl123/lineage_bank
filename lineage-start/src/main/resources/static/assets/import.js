@@ -268,12 +268,15 @@ class LineageImportController {
         const r = job.result;
         this.byId("import-result").textContent = (job.dry_run ? "校验通过，尚未写入数据。可以直接点击确认导入，无需重复上传。\n预计：" : "整批导入成功。\n") +
           "新增 " + r.added + " 份，更新 " + r.updated + " 份，未变化 " + r.unchanged + " 份，失败 0 份。" +
-          (job.dry_run ? "\n本次已完成血缘分析预览，确认导入后才会保存数据。" : "\n当前共 " + r.stats.documents + " 份文档、" + r.stats.tables + " 张表。") +
+          (job.dry_run ? "\n本次仅校验文件结构和语义；确认导入时才构建完整血缘图并保存。" :
+            (r.graph_rebuilt === false ? "\n全部文件未变化，已跳过构图和写入。" : "") +
+            "\n当前共 " + r.stats.documents + " 份文档、" + r.stats.tables + " 张表。") +
           (r.issues_returned ? "\n另有数据提示，可在对象详情中核对；这些提示不影响本次成功结果。" : "");
         this.progress("complete", job.dry_run ? "校验完成，等待确认导入" : "导入完成", 1, 1);
+        if (job.dry_run || r.graph_rebuilt === false) {
+          document.querySelectorAll("#import-steps li").forEach((node, i) => node.classList.toggle("done", i < 2));
+        }
         if (job.dry_run) {
-          // Java builds a preview before writing; validation never writes or commits.
-          document.querySelectorAll("#import-steps li").forEach((node, i) => node.classList.toggle("done", i < 3));
           this.session.status = "validated";
         } else {
           this.remember(null); this.session = null;

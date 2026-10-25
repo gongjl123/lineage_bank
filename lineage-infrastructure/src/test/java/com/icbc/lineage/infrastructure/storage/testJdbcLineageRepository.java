@@ -79,7 +79,24 @@ public class testJdbcLineageRepository {
         assertEquals(1, repository.loadDocuments().size());
         repository.close();
 
+        // Simulate an existing Java schema-7 database created before the parent FK index.
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("DROP INDEX idx_entities_parent_id");
+            try (ResultSet plan = statement.executeQuery("EXPLAIN QUERY PLAN SELECT id FROM entities WHERE parent_id='table:S.B'")) {
+                assertTrue(plan.next());
+                assertTrue(plan.getString("detail").contains("SCAN"));
+            }
+        }
         JdbcLineageRepository reopened = new JdbcLineageRepository(dataSource(database), "sqlite", "ignored");
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            try (ResultSet plan = statement.executeQuery("EXPLAIN QUERY PLAN SELECT id FROM entities WHERE parent_id='table:S.B'")) {
+                assertTrue(plan.next());
+                assertTrue(plan.getString("detail").contains("USING INDEX idx_entities_parent_id"));
+            }
+            try (ResultSet violations = statement.executeQuery("PRAGMA foreign_key_check")) {
+                assertFalse(violations.next());
+            }
+        }
         assertEquals("BUS.B", reopened.loadTableNameMapper(TableNameMapper.empty()).mappedTable("SRC.A"));
         assertEquals("编号", reopened.loadNameDictionary(NameDictionary.empty()).entries().get(0).get("field_name_cn"));
         assertEquals(1, reopened.loadDocuments().size());

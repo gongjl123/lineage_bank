@@ -307,7 +307,7 @@ public final class MappedLineageGraph {
                     "mapping_grouped", members.stream().anyMatch(item -> !canonical.equals(item.get("id"))),
                     "mapping_members", memberRows, "mapping_sheets", List.copyOf(sheets),
                     "mapping_changed", changed, "mapping_configured", configured,
-                    "mapping_status", original.nodeIds().contains(canonical.startsWith(COLUMN_PREFIX)
+                    "mapping_status", plan.originalNodes.containsKey(canonical.startsWith(COLUMN_PREFIX)
                             ? text(graph.node(canonical).get("parent_id")) : canonical) ? "connected" : "target_table_missing");
             if (pendingById.containsKey(canonical)) {
                 Map<String, Object> pending = pendingById.get(canonical);

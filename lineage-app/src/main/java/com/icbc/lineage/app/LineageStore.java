@@ -75,9 +75,13 @@ public class LineageStore implements AutoCloseable {
         int updated = 0;
         int unchanged = 0;
         int processed = 0;
+        List<LineageIssue> validationIssues = new ArrayList<>();
         for (ImportFile file : files) {
             progress.accept(new ImportProgress("validating", processed, files.size(), file.filename(), "正在校验文件"));
             NormalizedDocument normalized = adapter.parseAndNormalize(file.content(), file.filename(), file.line());
+            if (dryRun) {
+                validationIssues.addAll(normalized.issues());
+            }
             String id = file.line().code() + ":" + normalized.document().datasetId();
             if (!batchIds.add(id)) {
                 throw new IllegalArgumentException("Import batch contains a duplicate document: " + id);
@@ -94,18 +98,21 @@ public class LineageStore implements AutoCloseable {
             } else {
                 updated++;
             }
-            LineageDocument graphDocument = graphDocument(id, normalized.document(), file.line().code());
-            List<LineageIssue> issues = new ArrayList<>();
-            for (LineageIssue issue : normalized.issues()) {
-                issues.add(documentIssue(issue, id));
+            if (!dryRun) {
+                LineageDocument graphDocument = graphDocument(id, normalized.document(), file.line().code());
+                List<LineageIssue> issues = new ArrayList<>();
+                for (LineageIssue issue : normalized.issues()) {
+                    issues.add(documentIssue(issue, id));
+                }
+                JsonNode original = normalized.original().deepCopy();
+                proposed.put(id, new StoredDocument(id, file.line().code(), file.filename().replace('\\', '/'),
+                        hash, original, graphDocument, issues, Instant.now()));
             }
-            JsonNode original = normalized.original().deepCopy();
-            proposed.put(id, new StoredDocument(id, file.line().code(), file.filename().replace('\\', '/'),
-                    hash, original, graphDocument, issues, Instant.now()));
             changed++;
             progress.accept(new ImportProgress("validating", ++processed, files.size(), file.filename(), "文件校验通过"));
         }
-        LineageSnapshot candidate = build(proposed, progress);
+        boolean rebuild = !dryRun && changed > 0;
+        LineageSnapshot candidate = rebuild ? build(proposed, progress) : snapshot;
         long elapsed = (System.nanoTime() - started) / 1_000_000L;
         ImportBatch batch = new ImportBatch(UUID.randomUUID().toString(), changed, unchanged,
                 files.size(), elapsed, Instant.now());
@@ -118,7 +125,15 @@ public class LineageStore implements AutoCloseable {
         Map<String, Object> report = report(candidate, batch, dryRun);
         report.put("added", added);
         report.put("updated", updated);
-        report.put("issues_returned", candidate.raw().issues().size());
+        report.put("issues_returned", dryRun ? Math.min(100, validationIssues.size()) : candidate.raw().issues().size());
+        if (dryRun) {
+            report.put("issues", validationIssues.stream().limit(100).toList());
+        }
+        report.put("validation_scope", dryRun ? "document_structure_and_semantics" : "merged_graph");
+        report.put("stats_scope", "current_committed_graph");
+        report.put("graph_analysis_pending", dryRun && changed > 0);
+        report.put("graph_rebuilt", rebuild);
+        report.put("elapsed_millis", (System.nanoTime() - started) / 1_000_000L);
         return report;
     }
 

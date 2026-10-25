@@ -140,19 +140,53 @@ public class testLineageStore {
 
             progress.clear();
             var snapshot = store.snapshot();
-            store.importFiles(List.of(file("three", "S.D::X", "S.C::X")), true, progress::add);
+            Map<String, Object> preview = store.importFiles(List.of(fileWithIssue()), true, progress::add);
             assertTrue(snapshot == store.snapshot());
-            assertEquals(List.of("validating", "building"), progress.stream().map(ImportProgress::phase).distinct().toList());
+            assertEquals(List.of("validating"), progress.stream().map(ImportProgress::phase).distinct().toList());
+            assertEquals(true, preview.get("graph_analysis_pending"));
+            assertEquals(false, preview.get("graph_rebuilt"));
+            assertEquals("document_structure_and_semantics", preview.get("validation_scope"));
+            assertEquals(2, ((Map<?, ?>) preview.get("stats")).get("documents"));
+            assertTrue(((Number) preview.get("issues_returned")).intValue() > 0);
 
             progress.clear();
-            store.importFiles(files, false, progress::add);
+            Map<String, Object> unchanged = store.importFiles(files, false, progress::add);
+            assertTrue(snapshot == store.snapshot());
+            assertEquals(false, unchanged.get("graph_rebuilt"));
             assertEquals(2L, progress.stream().filter(p -> p.message().contains("跳过")).count());
-            assertFalse(progress.stream().anyMatch(p -> p.phase().equals("writing") || p.phase().equals("committing")));
+            assertEquals(List.of("validating"), progress.stream().map(ImportProgress::phase).distinct().toList());
 
             progress.clear();
             assertThrows(IllegalArgumentException.class, () -> store.importFiles(List.of(files.get(0), files.get(0)), false, progress::add));
             assertTrue(progress.stream().allMatch(p -> p.phase().equals("validating")));
             assertEquals(2, store.snapshot().documents().size());
+        }
+    }
+
+    @Test
+    public void validationAndUnchangedImportsNeverAnalyzeSql() throws Exception {
+        var analyses = new java.util.concurrent.atomic.AtomicInteger();
+        LineageDocumentAdapter adapter = new LineageDocumentAdapter(new LineageJsonParser(),
+                new LineageSchemaValidator(), new LineageSemanticValidator());
+        try (LineageStore store = new LineageStore(repository(temporary.newFile("no-rebuild.sqlite3").toPath()),
+                adapter, relation -> { analyses.incrementAndGet(); return true; },
+                TableNameMapper.empty(), NameDictionary.empty())) {
+            List<ImportFile> files = List.of(file("one", "S.B::X", "S.A::X"));
+            store.importFiles(files, true);
+            assertEquals(0, analyses.get());
+            assertTrue(store.snapshot().documents().isEmpty());
+            store.importFiles(files, false);
+            int afterImport = analyses.get();
+            assertTrue(afterImport > 0);
+            var snapshot = store.snapshot();
+            store.importFiles(files, false);
+            store.importFiles(files, true);
+            assertEquals(afterImport, analyses.get());
+            assertTrue(snapshot == store.snapshot());
+            store.importFiles(List.of(fileWithIssue()), false);
+            var issues = store.snapshot().documents().get("east:review").issues();
+            assertFalse(issues.isEmpty());
+            assertTrue(issues.stream().allMatch(issue -> issue.document().equals("east:review")));
         }
     }
 
