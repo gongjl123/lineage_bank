@@ -77,6 +77,9 @@ public final class LineageGraph {
     private final List<LineageIssue> initialIssues;
     private final ColumnProjector columnProjector;
     private final boolean projected;
+    private final LineageGraph original;
+    private final Map<String, Integer> originalMemberCounts = new HashMap<>();
+    private final Map<String, String> originalIds = new HashMap<>();
 
     public LineageGraph(List<LineageDocument> documents, List<LineageIssue> initialIssues) {
         this(documents, initialIssues, relation -> true);
@@ -84,18 +87,19 @@ public final class LineageGraph {
 
     public LineageGraph(List<LineageDocument> documents, List<LineageIssue> initialIssues,
                         ValueLineageDecider valueLineageDecider) {
-        this(documents, initialIssues, valueLineageDecider, ColumnProjection::identity, false);
+        this(documents, initialIssues, valueLineageDecider, ColumnProjection::identity, null);
     }
 
     LineageGraph(List<LineageDocument> documents, List<LineageIssue> initialIssues,
                  ValueLineageDecider valueLineageDecider, ColumnProjector columnProjector,
-                 boolean projected) {
+                 LineageGraph original) {
         this.documentCount = documents.size();
         this.sourceDocuments = List.copyOf(documents);
         this.initialIssues = List.copyOf(initialIssues);
         this.valueLineageDecider = Objects.requireNonNull(valueLineageDecider, "valueLineageDecider");
         this.columnProjector = Objects.requireNonNull(columnProjector, "columnProjector");
-        this.projected = projected;
+        this.original = original;
+        this.projected = original != null;
         initialIssues.stream()
                 .filter(item -> !item.code().equals("EMPTY_SOURCES") && !item.code().equals("EMPTY_SOURCES_USED"))
                 .forEach(issues::add);
@@ -104,6 +108,14 @@ public final class LineageGraph {
             addDocument(document, targetDocuments);
         }
         finalizeSnapshot(targetDocuments);
+        if (original != null) {
+            original.nodeIds().stream().filter(id -> id.startsWith("column:"))
+                    .forEach(id -> {
+                        String projectedId = projectNodeId(id);
+                        originalMemberCounts.merge(projectedId, 1, Integer::sum);
+                        originalIds.put(projectedId, id);
+                    });
+        }
         this.business = new BusinessIndex(this);
     }
 
@@ -495,6 +507,27 @@ public final class LineageGraph {
 
     ValueLineageDecider valueLineageDecider() {
         return valueLineageDecider;
+    }
+
+    LineageGraph originalGraph() {
+        return original == null ? this : original;
+    }
+
+    String projectNodeId(String id) {
+        return id.startsWith("column:")
+                ? columnId(columnProjector.project(id.substring(7)).qualifiedName()) : id;
+    }
+
+    boolean mappingMerged(String id) {
+        return originalMemberCounts.getOrDefault(id, 1) > 1;
+    }
+
+    String originalNodeId(String id) {
+        return originalIds.getOrDefault(id, id);
+    }
+
+    boolean relationSuppliesValue(int index) {
+        return Boolean.TRUE.equals(valueRelationCache.get(index));
     }
 
     private void addDocument(LineageDocument document, Map<String, Set<String>> targetDocuments) {

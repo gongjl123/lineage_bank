@@ -8,6 +8,19 @@ public interface ValueLineageDecider {
 
     boolean suppliesTargetValue(Map<String, Object> relation);
 
+    /** Resolve a SQL column through its physical FROM alias; unknown bindings stay empty. */
+    default String businessReference(Map<String, Object> logic, String expression) {
+        return "";
+    }
+
+    default String businessLiteral(String expression) {
+        return "";
+    }
+
+    default boolean provesBusinessPassthrough(Map<String, Object> logic, String source, String label) {
+        return false;
+    }
+
     default ValueLineageDecision assess(Map<String, Object> relation) {
         return new ValueLineageDecision(suppliesTargetValue(relation), "json_explicit", "explicit_sources", "");
     }

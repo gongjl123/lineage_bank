@@ -267,9 +267,9 @@ function drawGraph(fit = false) {
       const curve = same ? 80 : Math.max(45, Math.abs(x2 - x1) / 2);
       path = "M " + x1 + " " + y1 + " C " + (x1 + (forward || same ? curve : -curve)) + " " + y1 + " " + (x2 + (forward ? -curve : curve)) + " " + y2 + " " + x2 + " " + y2;
     }
-    const matched = edge.business_match_count || 0;
+    const matched = edge.business_match_count || edge.business_path_count || 0;
     const businessTitle = matched
-      ? "当前业务直接命中的加工关系，点击查看关系明细"
+      ? (edge.business_path_count ? "已按透传证据筛选的上游业务路径，点击查看关系明细" : "当前业务直接命中的加工关系，点击查看关系明细")
       : "普通字段血缘上下文，未继承当前业务标签，点击查看关系明细";
     const edgeTitle = data.business_tag ? businessTitle : "点击查看关系明细";
     const businessClass = data.business_tag ? matched ? " business-match business-direct" : " business-context" : "";
@@ -304,7 +304,7 @@ function currentRelations(container) {
   const nodes = new Map(data.nodes.map((node) => [node.id, node]));
   const edges = [...data.edges].sort((a, b) => (Math.max(Math.abs(nodes.get(a.source)?.distance || 0), Math.abs(nodes.get(a.target)?.distance || 0)) - Math.max(Math.abs(nodes.get(b.source)?.distance || 0), Math.abs(nodes.get(b.target)?.distance || 0))) || a.id.localeCompare(b.id));
   const section = el("details", null, "current-relations"), list = el("div");
-  section.append(el("summary", "当前查询关系 · " + edges.length + " 条"), el("p", "红线只表示标签直接命中的加工分支；更深上游和下游是字段血缘上下文，不继承当前标签。", "detail-kv"), list);
+  section.append(el("summary", "当前查询关系 · " + edges.length + " 条"), el("p", "红线表示直接业务分支或有透传证据的上游路径；其余连线保留为字段血缘上下文。", "detail-kv"), list);
   container.append(section);
   const render = (offset = 0) => {
     list.replaceChildren();
@@ -316,8 +316,8 @@ function currentRelations(container) {
     const direction = edge.target === data.root ? "上游" : edge.source === data.root ? "下游" : source.distance < 0 ? "继续上游" : target.distance > 0 ? "继续下游" : "同层关系";
     const row = el("article", null, "evidence-card");
     row.append(el("small", sourceName + " → " + targetName), el("b", direction + " · " + distance + " 层"));
-    const matched = edge.business_match_count || 0;
-    row.append(el("small", matched ? "直接业务关系 " + matched + " / " + edge.evidence_count : "普通字段血缘上下文"));
+    const matched = edge.business_match_count || edge.business_path_count || 0;
+    row.append(el("small", matched ? (edge.business_path_count ? "已验证业务路径 " : "直接业务关系 ") + matched + " / " + edge.evidence_count : "普通字段血缘上下文"));
     row.append(button("查看依据", () => edgeDetails(edge))); list.append(row);
     }
     if (edges.length > 12) pager(list, offset, 12, edges.length, render);
@@ -371,13 +371,12 @@ async function selectNode(node) {
   if (node.mapping_pending) box.append(el("p", "原始字段：" + node.original_qualified_name + "；候选业务字段：" + node.mapping_candidate + "。" + node.mapping_message + "；保留原来的连接，暂不合并此字段。", "mapping-pending-note"));
   else if (node.pending_field_count) box.append(el("p", "本表有 " + node.pending_field_count + " 个字段待匹配。表级上下游已汇集；这些字段尚不能借助映射连接 B 的字段路径。", "mapping-pending-note"));
   box.append(el("p", "目标定义条线：" + (node.defined_lines?.map(x => x.toUpperCase()).join(" / ") || "当前未采集目标定义") + "；引用条线：" + (node.referenced_lines?.map(x => x.toUpperCase()).join(" / ") || "无"), "detail-kv"));
-  if (businessMode) box.append(el("p", "当前业务只标记直接命中的加工分支；更深上游和下游不继承标签。条件候选始终保留候选状态。", "detail-kv"));
   const actions = el("div", null, "detail-actions");
   // 汇报演示版暂时隐藏这三个高级操作，保留底层实现以便后续恢复。
   if (node.parent_id) actions.append(button("查看所属表", () => focusNode(node.parent_id)));
   if (node.self_reference_count) actions.append(button(node.type === "table" ? "查看表内依赖" : "查看自身引用", () => edgeDetails({ source: node.id, target: node.id })));
   if (actions.childElementCount) box.append(actions);
-  await businessDetails(box, node, revision);
+  await refreshBusinessAvailability(node, revision);
   if (revision !== detailRevision) return;
   if (node.type === "table") {
     const section = el("section", null, "detail-section");
@@ -509,7 +508,8 @@ async function edgeDetails(edge) {
   const internal = edge.source === edge.target;
   box.replaceChildren(el("h3", internal ? edge.source.startsWith("table:") ? "表内字段依赖" : "字段自身引用" : "当前连线详情"), el("p", displayEntityId(edge.source) + " → " + displayEntityId(edge.target), "detail-kv"));
   if (internal) box.append(el("p", "以下内容来自原始字段依赖记录，具体业务含义需结合 SQL 判断。", "detail-kv"));
-  await evidencePanel(box.appendChild(el("section")), edge.source, { source: edge.source, target: edge.target, business_tag: business.tag && edge.business_match_count > 0 ? business.tag : "" }, revision);
+  const scoped = edge.business_match_count > 0 || edge.business_path_count > 0;
+  await evidencePanel(box.appendChild(el("section")), edge.source, { source: edge.source, target: edge.target, business_tag: business.tag && scoped ? business.tag : "", scope_mode: state.graph?.business_filter?.mode || "proven" }, revision);
 }
 
 async function showImpact(id = state.selected?.id) {
@@ -660,7 +660,3 @@ run(async () => {
     if (initial.items.length) await focusNode(initial.items[0].id);
   }
 })();
-
-
-
-

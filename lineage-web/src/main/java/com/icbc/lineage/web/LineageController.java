@@ -113,11 +113,9 @@ public class LineageController {
                                                 @RequestParam(name = "max_nodes", defaultValue = "120") int maxNodes,
                                                 @RequestParam(name = "include_constants", defaultValue = "false") boolean includeConstants,
                                                 @RequestParam(name = "max_edges", defaultValue = "1000") int maxEdges,
-                                                @RequestParam(defaultValue = "mapped") String view) {
-        String root = resolve(id, view);
-        Map<String, Object> result = business(view).fieldUpstream(root, tag, depth,
-                bounded(maxNodes, 1, 1000), includeConstants, bounded(maxEdges, 1, 5000));
-        return decorateBusiness(result, view);
+                                                @RequestParam(defaultValue = "mapped") String view,
+                                                @RequestParam(name = "scope_mode", defaultValue = "proven") String scopeMode) {
+        return businessLineage(id, tag, "upstream", depth, maxNodes, includeConstants, maxEdges, view, scopeMode);
     }
 
     @GetMapping("/business-lineage")
@@ -127,12 +125,16 @@ public class LineageController {
                                                @RequestParam(name = "max_nodes", defaultValue = "120") int maxNodes,
                                                @RequestParam(name = "include_constants", defaultValue = "false") boolean includeConstants,
                                                @RequestParam(name = "max_edges", defaultValue = "1000") int maxEdges,
-                                               @RequestParam(defaultValue = "mapped") String view) {
+                                               @RequestParam(defaultValue = "mapped") String view,
+                                               @RequestParam(name = "scope_mode", defaultValue = "proven") String scopeMode) {
         requireDirection(direction, true);
-        String root = resolve(id, view);
-        Map<String, Object> result = business(view).fieldLineage(root, tag, direction, depth,
-                bounded(maxNodes, 1, 1000), includeConstants, bounded(maxEdges, 1, 5000));
-        return decorateBusiness(result, view);
+        var snapshot = store.snapshot();
+        boolean useMapped = mapped(view);
+        LineageGraph selected = useMapped ? snapshot.mapped().projectedGraph() : snapshot.raw();
+        String root = useMapped ? snapshot.mapped().resolve(id) : selected.resolve(id);
+        Map<String, Object> result = selected.business().fieldLineage(root, tag, direction, depth,
+                bounded(maxNodes, 1, 1000), includeConstants, bounded(maxEdges, 1, 5000), scopeMode);
+        return useMapped ? snapshot.mapped().decorateResult(result) : result;
     }
 
     @GetMapping("/business-branches")
@@ -247,15 +249,23 @@ public class LineageController {
                                         @RequestParam(defaultValue = "") String q,
                                         @RequestParam(name = "business_tag", defaultValue = "") String businessTag,
                                         @RequestParam(name = "business_root", defaultValue = "") String businessRoot,
-                                        @RequestParam(defaultValue = "mapped") String view) {
+                                        @RequestParam(defaultValue = "mapped") String view,
+                                        @RequestParam(name = "scope_mode", defaultValue = "proven") String scopeMode) {
+        if (!Set.of("proven", "legacy").contains(scopeMode)) {
+            throw new IllegalArgumentException("scope_mode must be proven or legacy");
+        }
+        var snapshot = store.snapshot();
+        boolean useMapped = mapped(view);
+        LineageGraph selected = useMapped ? snapshot.mapped().projectedGraph() : snapshot.raw();
         int pageSize = bounded(limit, 1, 100);
         Set<Integer> allowed = null;
         if (!businessTag.isBlank()) {
-            String root = businessRoot.isBlank() ? resolve(id, view) : resolve(businessRoot, view);
-            allowed = business(view).relationIndexes(businessTag, root);
+            String rootId = businessRoot.isBlank() ? id : businessRoot;
+            String root = useMapped ? snapshot.mapped().resolve(rootId) : selected.resolve(rootId);
+            allowed = selected.business().evidenceIndexes(businessTag, root, scopeMode);
         }
-        return mapped(view) ? store.snapshot().mapped().evidence(id, source, target, offset,
-                pageSize, q, allowed) : store.snapshot().raw().evidence(id, source, target, offset,
+        return useMapped ? snapshot.mapped().evidence(id, source, target, offset,
+                pageSize, q, allowed) : selected.evidence(id, source, target, offset,
                 pageSize, q, allowed);
     }
 
@@ -430,10 +440,6 @@ public class LineageController {
             throw new IllegalArgumentException("lineage view must be mapped or raw");
         }
         return view.equals("mapped");
-    }
-
-    private Map<String, Object> decorateBusiness(Map<String, Object> result, String view) {
-        return mapped(view) ? store.snapshot().mapped().decorateResult(result) : result;
     }
 
     private void requireDirection(String direction, boolean allowBoth) {

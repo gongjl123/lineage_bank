@@ -1,6 +1,7 @@
 package com.icbc.lineage.domain.graph;
 
 import com.icbc.lineage.domain.model.LineageSource;
+import com.icbc.lineage.domain.model.SourceKind;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,12 +39,17 @@ public final class BusinessIndex {
     private final Map<Integer, Map<String, Object>> relationBusiness = new HashMap<>();
     private final Map<Integer, Map<String, Map<String, Object>>> resolutions = new HashMap<>();
     private final Map<String, List<Integer>> definitionsByTarget = new HashMap<>();
+    private final Map<String, Integer> definitionPositions = new HashMap<>();
+    private final Map<Integer, List<Integer>> definitionRelations = new HashMap<>();
+    private final Map<List<String>, Scope> provenScopes = new ConcurrentHashMap<>();
 
     BusinessIndex(LineageGraph graph) {
         this.graph = graph;
         for (int index = 0; index < graph.definitionRecords().size(); index++) {
-            String target = text(graph.definitionRecords().get(index).get("target"));
+            Map<String, Object> definition = graph.definitionRecords().get(index);
+            String target = text(definition.getOrDefault("original_target", definition.get("target")));
             definitionsByTarget.computeIfAbsent(target.toUpperCase(Locale.ROOT), key -> new ArrayList<>()).add(index);
+            definitionPositions.put(text(definition.get("id")), index);
         }
         for (int index = 0; index < graph.definitionRecords().size(); index++) {
             Map<String, Map<String, Object>> resolved = resolveDefinition(index, new HashSet<>());
@@ -52,6 +59,7 @@ public final class BusinessIndex {
         for (int index = 0; index < graph.relationRecords().size(); index++) {
             Map<String, Object> relation = graph.relationRecords().get(index);
             int definitionIndex = definitionIndex(relation);
+            definitionRelations.computeIfAbsent(definitionIndex, key -> new ArrayList<>()).add(index);
             Map<String, Object> detail = resolutions.getOrDefault(definitionIndex, Map.of())
                     .get(text(relation.get("path")));
             if (detail == null || !acceptedStatus(text(detail.get("status")))) {
@@ -92,6 +100,19 @@ public final class BusinessIndex {
             indexes.removeIf(index -> !text(graph.relationRecords().get(index).get("target")).equals(root));
         }
         return indexes;
+    }
+
+    public Set<Integer> evidenceIndexes(String name, String root, String scopeMode) {
+        requireScopeMode(scopeMode);
+        if (scopeMode.equals("proven") && root != null && root.startsWith("column:")) {
+            Scope scope = provenScope(name, root);
+            if (scope.status().equals("applied")) {
+                Set<Integer> selected = new LinkedHashSet<>();
+                scope.constraints().values().forEach(selected::addAll);
+                return selected;
+            }
+        }
+        return relationIndexes(name, root);
     }
 
     public int edgeBusinessCount(String level, String source, String target, String name, String root) {
@@ -149,7 +170,9 @@ public final class BusinessIndex {
         return result("name", name, "table_count", tables.size(), "field_count", fields.size(),
                 "branch_count", selected.size(), "evidence_count", relationIndexes(name, root).size(),
                 "branches_without_sources", selected.stream()
-                        .filter(branch -> ((Number) branch.get("source_count")).intValue() == 0).count());
+                        .filter(branch -> ((Number) branch.get("source_count")).intValue() == 0).count(),
+                "candidate_branch_count", selected.stream()
+                        .filter(branch -> Set.of("candidate", "partial").contains(text(branch.get("label_status")))).count());
     }
 
     public Map<String, Object> catalog(String query, int offset, int limit, String root) {
@@ -234,6 +257,12 @@ public final class BusinessIndex {
 
     public Map<String, Object> fieldLineage(String root, String name, String direction, int depth,
                                             int maxNodes, boolean includeConstants, int maxEdges) {
+        return fieldLineage(root, name, direction, depth, maxNodes, includeConstants, maxEdges, "proven");
+    }
+
+    public Map<String, Object> fieldLineage(String root, String name, String direction, int depth,
+                                            int maxNodes, boolean includeConstants, int maxEdges, String scopeMode) {
+        requireScopeMode(scopeMode);
         if (!text(graph.node(root).get("type")).equals("column")) {
             throw new IllegalArgumentException("Select a column before querying business lineage");
         }
@@ -241,9 +270,19 @@ public final class BusinessIndex {
             throw new IllegalArgumentException("The selected column has no record for this business label");
         }
         Set<Integer> direct = relationIndexes(name, root);
-        LineageGraph.EdgePredicate allowed = (source, target, traversal) -> graph.valueEdge(source, target)
+        Scope scope = direction.equals("downstream")
+                ? new Scope("not_applicable", "下游按普通字段引用展示", Map.of(), List.of())
+                : scopeMode.equals("legacy")
+                ? new Scope("legacy", "保留原有跨层上下文", Map.of(), List.of()) : provenScope(name, root);
+        LineageGraph.EdgePredicate allowed = (source, target, traversal) -> {
+            if (traversal.equals("upstream") && scope.constraints().containsKey(target)) {
+                return graph.edgeRelationIndexes("column", source, target).stream()
+                        .anyMatch(scope.constraints().get(target)::contains);
+            }
+            return graph.valueEdge(source, target)
                 && (traversal.equals("downstream") || !target.equals(root)
                 || graph.edgeRelationIndexes("column", source, target).stream().anyMatch(direct::contains));
+        };
         Map<String, Object> data = graph.subgraph(root, direction, depth, maxNodes,
                 includeConstants, maxEdges, allowed);
         @SuppressWarnings("unchecked")
@@ -260,8 +299,22 @@ public final class BusinessIndex {
                     ? (int) graph.edgeRelationIndexes("column", text(edge.get("source")), root).stream()
                     .filter(direct::contains).count() : 0;
             Map<String, Object> item = new LinkedHashMap<>(edge);
+            int pathCount = 0;
+            String target = text(edge.get("target"));
+            boolean scoped = scope.constraints().containsKey(target);
+            if (scoped) {
+                int selectedCount = (int) graph.edgeRelationIndexes("column", text(edge.get("source")), target)
+                        .stream().filter(scope.constraints().get(target)::contains).count();
+                item.put("evidence_count", selectedCount);
+                if (target.equals(root)) {
+                    count = selectedCount;
+                } else {
+                    pathCount = selectedCount;
+                }
+            }
             item.putAll(result("business_match_count", count, "business_direct_count", count,
-                    "business_inherited_count", 0));
+                    "business_inherited_count", 0, "business_path_count", pathCount,
+                    "business_evidence_scoped", scoped));
             return item;
         }).toList();
         Map<String, Object> result = new LinkedHashMap<>(data);
@@ -271,7 +324,11 @@ public final class BusinessIndex {
         result.put("business_scope", direction.equals("upstream")
                 ? "selected_field_business_upstream" : "selected_field_business_lineage");
         result.put("business_summary", summary(name, root));
-        result.put("deeper_upstream_scope", "complete_lineage_of_selected_sources");
+        result.put("deeper_upstream_scope", scope.constraints().isEmpty()
+                ? "complete_lineage_of_selected_sources" : "proven_source_branches_then_context");
+        result.put("business_filter", result("mode", scopeMode, "status", scope.status(), "reason", scope.reason(),
+                "constrained_targets", scope.constraints().keySet().stream().sorted().toList(),
+                "proofs", scope.proofs(), "max_proven_hops", scope.constraints().isEmpty() ? 0 : 2));
         result.put("downstream_scope", "all_field_references_unfiltered");
         result.put("business_propagated", false);
         boolean candidate = records(name, root).stream()
@@ -353,13 +410,19 @@ public final class BusinessIndex {
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Object>> logic = (Map<String, Map<String, Object>>) definition.get("transform_logic");
         @SuppressWarnings("unchecked")
-        List<LineageSource> sources = (List<LineageSource>) definition.get("sources");
+        List<LineageSource> sources = (List<LineageSource>) definition.getOrDefault("original_sources", definition.get("sources"));
         Set<String> paths = new LinkedHashSet<>(logic.keySet());
         sources.forEach(source -> paths.add(source.path()));
         Map<String, Map<String, Object>> result = new LinkedHashMap<>();
         for (String path : paths.stream().sorted().toList()) {
             Map<String, Object> pathLogic = logic.getOrDefault(path, Map.of());
             LabelValue raw = rawLabel(pathLogic);
+            if (raw.value == null && BUSINESS_FIELDS.contains(lastIdentifier(text(definition.get("target"))))) {
+                String literal = graph.valueLineageDecider().businessLiteral(text(pathLogic.get("expression")));
+                if (!literal.isBlank()) {
+                    raw = new LabelValue("expression", "'" + literal.replace("'", "''") + "'");
+                }
+            }
             String kind = classify(raw.value);
             List<Map<String, Object>> labels = new ArrayList<>();
             List<String> issues = new ArrayList<>();
@@ -373,7 +436,7 @@ public final class BusinessIndex {
                             ? "technical" : "resolved";
                 }
             } else if (kind.equals("reference") || kind.equals("rule")) {
-                Set<String> candidates = dynamicLabels(text(raw.value), sources, trail);
+                Set<String> candidates = dynamicLabels(text(raw.value), pathLogic, sources, trail);
                 candidates.forEach(name -> labels.add(label(name)));
                 if (!labels.isEmpty()) {
                     status = "candidate";
@@ -414,7 +477,8 @@ public final class BusinessIndex {
         return result;
     }
 
-    private Set<String> dynamicLabels(String expression, List<LineageSource> sources, Set<Integer> trail) {
+    private Set<String> dynamicLabels(String expression, Map<String, Object> logic,
+                                      List<LineageSource> sources, Set<Integer> trail) {
         Set<String> labels = new LinkedHashSet<>();
         Matcher literals = QUOTED_LITERAL.matcher(expression);
         while (literals.find()) {
@@ -426,8 +490,12 @@ public final class BusinessIndex {
         String referencedField = lastIdentifier(expression);
         if (BUSINESS_FIELDS.contains(referencedField)) {
             List<String> references = new ArrayList<>();
+            String bound = graph.valueLineageDecider().businessReference(logic, expression);
+            if (!bound.isBlank()) {
+                references.add(bound);
+            }
             for (LineageSource source : sources) {
-                if (source.ref() != null
+                if (bound.isBlank() && source.ref() != null
                         && source.ref().toUpperCase(Locale.ROOT).endsWith("::" + referencedField)
                         && !references.contains(source.ref())) {
                     references.add(source.ref());
@@ -435,7 +503,7 @@ public final class BusinessIndex {
             }
             if (references.size() == 1) {
                 for (int definitionIndex : definitionsByTarget.getOrDefault(
-                        "column:" + references.get(0).toUpperCase(Locale.ROOT), List.of())) {
+                        "COLUMN:" + references.get(0).toUpperCase(Locale.ROOT), List.of())) {
                     for (Map<String, Object> row : resolveDefinition(definitionIndex, trail).values()) {
                         @SuppressWarnings("unchecked")
                         List<Map<String, Object>> values = (List<Map<String, Object>>) row.get("labels");
@@ -491,16 +559,147 @@ public final class BusinessIndex {
     }
 
     private int definitionIndex(Map<String, Object> relation) {
-        String document = text(relation.get("document"));
-        int index = ((Number) relation.get("derivation_index")).intValue();
-        for (int position = 0; position < graph.definitionRecords().size(); position++) {
-            Map<String, Object> definition = graph.definitionRecords().get(position);
-            if (text(definition.get("document")).equals(document)
-                    && ((Number) definition.get("index")).intValue() == index) {
-                return position;
+        return definitionPositions.get(text(relation.get("derivation_id")));
+    }
+
+    private void requireScopeMode(String mode) {
+        if (!Set.of("proven", "legacy").contains(mode)) {
+            throw new IllegalArgumentException("scope_mode must be proven or legacy");
+        }
+    }
+
+    private Scope provenScope(String name, String root) {
+        return provenScopes.computeIfAbsent(List.of(root, name), key -> proveScope(name, root));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Scope proveScope(String name, String root) {
+        if (graph.mappingMerged(root)) {
+            return fallback("映射节点包含多个原始字段，暂未跨层筛选");
+        }
+        LineageGraph original = graph.originalGraph();
+        BusinessIndex raw = original.business();
+        String originalRoot = graph.originalNodeId(root);
+        List<Integer> roots = raw.definitionsByTarget.getOrDefault(originalRoot.toUpperCase(Locale.ROOT), List.of());
+        if (roots.size() != 1) {
+            return fallback("当前字段存在多份定义，暂未跨层筛选");
+        }
+        if (BUSINESS_FIELDS.contains(lastIdentifier(originalRoot))) {
+            return fallback("标签字段本身暂未跨层筛选");
+        }
+        int rootIndex = roots.get(0);
+        Map<String, Object> record = original.definitionRecords().get(rootIndex);
+        List<LineageSource> sources = (List<LineageSource>) record.get("sources");
+        if (sources.size() != 1 || sources.get(0).kind() != SourceKind.COLUMN) {
+            return fallback("当前字段不是单一来源透传，暂未跨层筛选");
+        }
+        LineageSource source = sources.get(0);
+        Map<String, Map<String, Object>> logic = (Map<String, Map<String, Object>>) record.get("transform_logic");
+        Map<String, Object> pathLogic = logic.getOrDefault(source.path(), Map.of());
+        String labelRef = graph.valueLineageDecider().businessReference(pathLogic, text(rawLabel(pathLogic).value));
+        if (labelRef.isBlank()) {
+            return fallback("缺少值与标签同路透传证据，暂未跨层筛选");
+        }
+        if (!source.ref().split("::", 2)[0].equals(labelRef.split("::", 2)[0])) {
+            return fallback("取值与标签引用不同来源表，暂未跨层筛选");
+        }
+        Map<String, Object> resolution = raw.resolutions.get(rootIndex).getOrDefault(source.path(), Map.of());
+        Set<String> tags = labelNames(resolution);
+        if (!Set.of("candidate", "resolved").contains(text(resolution.get("status")))
+                || !((List<?>) resolution.getOrDefault("issues", List.of())).isEmpty() || !tags.contains(name)) {
+            return fallback("标签解析证据不完整，暂未跨层筛选");
+        }
+        String middleId = "column:" + source.ref();
+        List<Integer> middles = raw.definitionsByTarget.getOrDefault(middleId.toUpperCase(Locale.ROOT), List.of());
+        List<Integer> labels = raw.definitionsByTarget.getOrDefault("COLUMN:" + labelRef.toUpperCase(Locale.ROOT), List.of());
+        if (middles.size() != 1 || labels.size() != 1) {
+            return fallback("上游取值或标签定义缺失、多份，暂未跨层筛选");
+        }
+        int middleIndex = middles.get(0);
+        Map<String, Object> middle = original.definitionRecords().get(middleIndex);
+        Map<String, Object> label = original.definitionRecords().get(labels.get(0));
+        if (!middle.get("document").equals(label.get("document"))) {
+            return fallback("取值与标签定义不在同一文档，暂未跨层筛选");
+        }
+        Set<String> paths = new LinkedHashSet<>();
+        ((List<LineageSource>) middle.get("sources")).forEach(item -> paths.add(item.path()));
+        Map<String, Map<String, Object>> labelLogic = (Map<String, Map<String, Object>>) label.get("transform_logic");
+        Map<String, String> pathTags = new LinkedHashMap<>();
+        for (Map.Entry<String, Map<String, Object>> entry : raw.resolutions.get(middleIndex).entrySet()) {
+            String path = entry.getKey();
+            Map<String, Object> row = entry.getValue();
+            Set<String> names = labelNames(row);
+            if (!paths.contains(path) && names.isEmpty()) {
+                continue;
+            }
+            String literal = graph.valueLineageDecider().businessLiteral(
+                    text(labelLogic.getOrDefault(path, Map.of()).get("expression")));
+            if (!paths.contains(path) || !text(row.get("status")).equals("resolved")
+                    || !((List<?>) row.get("issues")).isEmpty() || names.size() != 1 || !names.contains(literal)) {
+                return fallback("上游业务分支与取值路径未完整对应，暂未跨层筛选");
+            }
+            pathTags.put(path, literal);
+        }
+        if (!pathTags.keySet().equals(paths) || !new HashSet<>(pathTags.values()).containsAll(tags)) {
+            return fallback("上游业务分支与取值路径未完整对应，暂未跨层筛选");
+        }
+        if (!graph.valueLineageDecider().provesBusinessPassthrough(pathLogic, source.ref(), labelRef)) {
+            return fallback("SQL尚不能证明值与标签来自同一行，暂未跨层筛选");
+        }
+        Set<String> selectedPaths = new LinkedHashSet<>();
+        pathTags.forEach((path, tag) -> { if (tag.equals(name)) selectedPaths.add(path); });
+        Set<Integer> selected = new LinkedHashSet<>();
+        for (int index : raw.definitionRelations.getOrDefault(middleIndex, List.of())) {
+            if (selectedPaths.contains(text(original.relationRecords().get(index).get("path")))
+                    && graph.relationSuppliesValue(index)) {
+                selected.add(index);
             }
         }
-        throw new IllegalStateException("Relation points to a missing derivation");
+        if (selected.isEmpty()) {
+            return fallback("所选分支暂无可展示的取值关系，保留原有来源");
+        }
+        String projectedMiddle = graph.projectNodeId(middleId);
+        Set<String> involved = new LinkedHashSet<>(List.of(root, projectedMiddle));
+        selected.forEach(index -> involved.add(text(graph.relationRecords().get(index).get("source"))));
+        if (involved.stream().anyMatch(graph::mappingMerged)) {
+            return fallback("映射节点包含多个原始字段，暂未跨层筛选");
+        }
+        if (Boolean.TRUE.equals(graph.node(root).get("cyclic"))
+                || Boolean.TRUE.equals(graph.node(projectedMiddle).get("cyclic"))) {
+            return fallback("当前透传链路存在循环，暂未跨层筛选");
+        }
+        Set<Integer> direct = new LinkedHashSet<>();
+        raw.definitionRelations.getOrDefault(rootIndex, List.of()).stream()
+                .filter(graph::relationSuppliesValue).forEach(direct::add);
+        if (direct.isEmpty()) {
+            return fallback("当前字段暂无可展示的取值关系，保留原有来源");
+        }
+        return new Scope("applied", "同一来源别名的值与标签透传，上游分支逐路径对应",
+                Map.of(root, Set.copyOf(direct), projectedMiddle, Set.copyOf(selected)), List.of(result(
+                "root", root, "middle", projectedMiddle, "original_middle", middleId,
+                "document", record.get("document"), "derivation_index", record.get("index"), "path", source.path(),
+                "upstream_document", middle.get("document"), "upstream_derivation_index", middle.get("index"),
+                "selected_paths", selectedPaths.stream().sorted().toList(), "label_field", labelRef)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<String> labelNames(Map<String, Object> resolution) {
+        Set<String> names = new LinkedHashSet<>();
+        ((List<Map<String, Object>>) resolution.getOrDefault("labels", List.of()))
+                .forEach(row -> names.add(text(row.get("name"))));
+        return names;
+    }
+
+    private Scope fallback(String reason) {
+        return new Scope("fallback", reason, Map.of(), List.of());
+    }
+
+    private record Scope(String status, String reason, Map<String, Set<Integer>> constraints,
+                         List<Map<String, Object>> proofs) {
+        private Scope {
+            constraints = Map.copyOf(constraints);
+            proofs = proofs.stream().map(Map::copyOf).toList();
+        }
     }
 
     private boolean acceptedStatus(String status) {

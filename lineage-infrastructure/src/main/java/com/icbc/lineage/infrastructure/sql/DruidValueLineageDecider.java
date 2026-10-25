@@ -4,6 +4,11 @@ import com.alibaba.druid.DbType;
 import com.alibaba.druid.sql.SQLUtils;
 import com.alibaba.druid.sql.ast.SQLExpr;
 import com.alibaba.druid.sql.ast.SQLStatement;
+import com.alibaba.druid.sql.ast.SQLObject;
+import com.alibaba.druid.sql.ast.SQLOver;
+import com.alibaba.druid.sql.ast.expr.SQLAggregateExpr;
+import com.alibaba.druid.sql.ast.expr.SQLCharExpr;
+import com.alibaba.druid.sql.ast.statement.SQLExprTableSource;
 import com.alibaba.druid.sql.ast.expr.SQLAllColumnExpr;
 import com.alibaba.druid.sql.ast.expr.SQLIdentifierExpr;
 import com.alibaba.druid.sql.ast.expr.SQLPropertyExpr;
@@ -46,6 +51,109 @@ import java.util.concurrent.ConcurrentMap;
 public class DruidValueLineageDecider implements ValueLineageDecider {
 
     private final ConcurrentMap<String, ParsedSql> cache = new ConcurrentHashMap<>();
+
+    @Override
+    public String businessReference(Map<String, Object> logic, String expression) {
+        try {
+            ParsedSql parsed = cache.computeIfAbsent(text(logic.get("sql_fragment")).trim(), this::parseSql);
+            SQLSelectQueryBlock block = parsed.failure.isEmpty() ? outputSelectBlock(parsed.statement) : null;
+            SQLExpr value = parseExpression(expression, parsed.dbType);
+            if (block == null || !(value instanceof SQLPropertyExpr column)) {
+                return "";
+            }
+            List<SQLExprTableSource> tables = new ArrayList<>();
+            collectBusinessTables(block.getFrom(), tables);
+            String alias = identifier(column.getOwner().toString());
+            List<SQLExprTableSource> matching = tables.stream().filter(table -> alias.equals(identifier(
+                    table.getAlias() == null ? table.getTableName() : table.getAlias()))).toList();
+            if (matching.size() != 1 || column.getName().equals("*")) {
+                return "";
+            }
+            return identifier(matching.get(0).getExpr().toString()) + "::" + identifier(column.getName());
+        } catch (RuntimeException exception) {
+            return "";
+        }
+    }
+
+    private void collectBusinessTables(SQLTableSource source, List<SQLExprTableSource> tables) {
+        if (source instanceof SQLExprTableSource table
+                && (table.getExpr() instanceof SQLIdentifierExpr || table.getExpr() instanceof SQLPropertyExpr)) {
+            tables.add(table);
+        } else if (source instanceof SQLJoinTableSource join) {
+            collectBusinessTables(join.getLeft(), tables);
+            collectBusinessTables(join.getRight(), tables);
+        }
+    }
+
+    @Override
+    public String businessLiteral(String expression) {
+        SQLExpr value = parseExpression(expression, DbType.postgresql);
+        return value instanceof SQLCharExpr literal ? literal.getText().trim() : "";
+    }
+
+    @Override
+    public boolean provesBusinessPassthrough(Map<String, Object> logic, String source, String label) {
+        try {
+            ParsedSql parsed = cache.computeIfAbsent(text(logic.get("sql_fragment")).trim(), this::parseSql);
+            if (parsed.fragment || !(parsed.statement instanceof SQLSelectStatement statement)) {
+                return false;
+            }
+            SQLSelect select = statement.getSelect();
+            if (select.getWithSubQuery() != null || !(select.getQuery() instanceof SQLSelectQueryBlock block)
+                    || !(block.getFrom() instanceof SQLExprTableSource) || block.getSelectList().size() != 1
+                    || block.isDistinct() || block.getGroupBy() != null || block.getQualify() != null
+                    || block.getWindows() != null && !block.getWindows().isEmpty()) {
+                return false;
+            }
+            String labelExpression = "";
+            for (String key : List.of("YWGSBM", "YSGSBM", "BIZ_LABEL")) {
+                for (Map.Entry<String, Object> entry : logic.entrySet()) {
+                    if (key.equalsIgnoreCase(entry.getKey()) && !text(entry.getValue()).isBlank()) {
+                        labelExpression = text(entry.getValue());
+                        break;
+                    }
+                }
+                if (!labelExpression.isEmpty()) break;
+            }
+            SQLExpr value = parseExpression(text(logic.get("expression")), parsed.dbType);
+            SQLExpr labelValue = parseExpression(labelExpression, parsed.dbType);
+            if (!(value instanceof SQLPropertyExpr column) || !(labelValue instanceof SQLPropertyExpr tag)
+                    || !identifier(column.getOwner().toString()).equals(identifier(tag.getOwner().toString()))
+                    || !source.equals(businessReference(logic, text(logic.get("expression"))))
+                    || !label.equals(businessReference(logic, labelExpression))
+                    || !block.getSelectList().get(0).getExpr().equals(value)) {
+                return false;
+            }
+            BusinessProofVisitor visitor = new BusinessProofVisitor(select, identifier(column.getOwner().toString()));
+            select.accept(visitor);
+            return visitor.valid;
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    private static final class BusinessProofVisitor extends SQLASTVisitorAdapter {
+        private final SQLSelect root;
+        private final String alias;
+        private boolean valid = true;
+
+        private BusinessProofVisitor(SQLSelect root, String alias) {
+            this.root = root;
+            this.alias = alias;
+        }
+
+        @Override
+        public void preVisit(SQLObject item) {
+            if (item instanceof SQLSelect && item != root || item instanceof SQLAggregateExpr
+                    || item instanceof SQLOver || item instanceof SQLSubqueryTableSource) {
+                valid = false;
+            }
+            if (item instanceof SQLPropertyExpr property && !(property.getParent() instanceof SQLExprTableSource)
+                    && !property.getOwner().toString().replace("\"", "").toUpperCase(Locale.ROOT).equals(alias)) {
+                valid = false;
+            }
+        }
+    }
 
     @Override
     public boolean suppliesTargetValue(Map<String, Object> relation) {

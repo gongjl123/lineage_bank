@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>多条线数据血缘 · V6</title>
-  <link rel="stylesheet" href="/assets/style.css?v=gaussdb-v6-7">
-  <script src="/assets/business.js?v=gaussdb-v6-7" defer></script>
+  <link rel="stylesheet" href="/assets/style.css?v=java-v6-20261025">
+  <script src="/assets/business.js?v=java-v6-20261025" defer></script>
   <script src="/assets/import.js?v=gaussdb-v6-1" defer></script>
   <script src="/assets/documents.js?v=gaussdb-v6-1" defer></script>
-  <script src="/assets/app.js?v=gaussdb-v6-9" defer></script>
+  <script src="/assets/app.js?v=java-v6-20261025" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -70,7 +70,7 @@
     <div class="pager"><button id="mapping-prev">上一页</button><span id="mapping-page"></span><button id="mapping-next">下一页</button></div>
   </dialog>
   <dialog id="business-dialog" class="business-dialog" aria-labelledby="business-title">
-    <div class="dialog-heading"><div><h2 id="business-title">选择当前字段的业务</h2><p id="business-dialog-field" class="detail-kv"></p><p class="detail-kv">列出该字段明确记录或可由父路径还原的业务。选择后只标记直接命中的加工分支，更深上游和下游作为普通字段血缘展示。</p></div><button data-close="business-dialog" aria-label="关闭业务选择">✕</button></div>
+    <div class="dialog-heading"><div><h2 id="business-title">选择当前字段的业务</h2><p id="business-dialog-field" class="detail-kv"></p><p class="detail-kv">选择要查询的业务。条件候选需人工核实，图中筛选范围见画布提示。</p></div><button data-close="business-dialog" aria-label="关闭业务选择">✕</button></div>
     <input id="business-search" type="search" placeholder="搜索业务名称，例如：票据、贷款、机构" aria-label="搜索业务标签">
     <p id="business-count" class="detail-kv" aria-live="polite"></p>
     <div id="business-list" class="business-list"></div>

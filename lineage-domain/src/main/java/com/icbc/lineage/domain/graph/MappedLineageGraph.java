@@ -48,7 +48,7 @@ public final class MappedLineageGraph {
         this.pendingFields = plan.pendingFields.stream().map(LinkedHashMap::new)
                 .<Map<String, Object>>map(Map::copyOf).toList();
         this.graph = new LineageGraph(original.sourceDocuments(), original.initialIssues(),
-                original.valueLineageDecider(), plan::project, true);
+                original.valueLineageDecider(), plan::project, original);
         this.nodeMetadata = buildNodeMetadata(plan);
         this.mappingSummary = buildSummary(plan);
         List<LineageIssue> projectedIssues = new ArrayList<>(graph.issues());
@@ -221,6 +221,9 @@ public final class MappedLineageGraph {
                     Map<String, Object> decorated = node(text(map.get("id")));
                     decorated.put("distance", map.get("distance"));
                     decorated.put("predecessor", map.get("predecessor"));
+                    if (map.containsKey("business_match")) {
+                        decorated.put("business_match", map.get("business_match"));
+                    }
                     nodes.add(decorated);
                 }
             }
@@ -235,6 +238,11 @@ public final class MappedLineageGraph {
                     Map<String, Object> edge = copy(map);
                     List<Integer> indexes = graph.edgeRelationIndexes(level,
                             text(edge.get("source")), text(edge.get("target")));
+                    if (Boolean.TRUE.equals(edge.get("business_evidence_scoped"))) {
+                        Set<Integer> selected = graph.business().evidenceIndexes(text(result.get("business_tag")),
+                                text(result.get("root")), "proven");
+                        indexes = indexes.stream().filter(selected::contains).toList();
+                    }
                     long mapped = indexes.stream().map(graph.relationRecords()::get)
                             .filter(item -> Boolean.TRUE.equals(item.get("mapping_applied"))).count();
                     Set<String> lines = new TreeSet<>();

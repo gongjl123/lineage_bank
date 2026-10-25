@@ -80,6 +80,57 @@ public class testLineageController {
     }
 
     @Test
+    public void businessScopeMatchesEvidenceAndRefreshesAfterImport() throws Exception {
+        var fixture = json.readTree(getClass().getResourceAsStream("/business-scope.json"));
+        String root = "column:S.ORG::X";
+        String middle = "column:S.ODS::X";
+        String source = "column:S.A::X";
+        String request = json.writeValueAsString(Map.of("documents", List.of(Map.of("filename", "scope.json", "content", fixture))));
+        mvc.perform(post("/api/import").contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isOk());
+        for (String view : List.of("raw", "mapped")) {
+            mvc.perform(get("/api/business-tags").param("id", root).param("view", view))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3))
+                    .andExpect(jsonPath("$.items[0].candidate_branch_count").value(1));
+            mvc.perform(get("/api/business-lineage").param("id", root).param("tag", "保函")
+                    .param("direction", "upstream").param("depth", "3").param("view", view))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.business_filter.status").value("applied"))
+                    .andExpect(jsonPath("$.nodes.length()").value(4)).andExpect(jsonPath("$.edges.length()").value(3))
+                    .andExpect(jsonPath("$.business_propagated").value(false)).andExpect(jsonPath("$.candidate_business").value(true));
+            mvc.perform(get("/api/business-lineage").param("id", root).param("tag", "保函")
+                    .param("direction", "upstream").param("depth", "3").param("view", view).param("scope_mode", "legacy"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.business_filter.status").value("legacy"))
+                    .andExpect(jsonPath("$.nodes.length()").value(5));
+            mvc.perform(get("/api/evidence").param("id", middle).param("source", source).param("target", middle)
+                    .param("business_root", root).param("business_tag", "保函").param("view", view))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].path").value("p1"));
+            for (String search : List.of("p1", "p3")) {
+                mvc.perform(get("/api/evidence").param("id", middle).param("source", source).param("target", middle)
+                        .param("business_root", root).param("business_tag", "保函").param("view", view).param("q", search))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(search.equals("p1") ? 1 : 0));
+            }
+            mvc.perform(get("/api/evidence").param("id", middle).param("source", source).param("target", middle)
+                    .param("business_root", root).param("business_tag", "保函").param("view", view).param("offset", "1"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+            mvc.perform(get("/api/business-upstream").param("id", root).param("tag", "信用证").param("depth", "3").param("view", view))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.nodes.length()").value(3));
+        }
+        for (String endpoint : List.of("/api/business-lineage", "/api/business-upstream", "/api/evidence")) {
+            mvc.perform(get(endpoint).param("id", root).param("tag", "保函").param("scope_mode", "invalid"))
+                    .andExpect(status().isUnprocessableEntity());
+        }
+        var previous = store.snapshot();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) fixture.at("/derivations/0/transform_logic/p"))
+                .put("expression", "COALESCE(T.X,'')");
+        request = json.writeValueAsString(Map.of("documents", List.of(Map.of("filename", "scope.json", "content", fixture))));
+        mvc.perform(post("/api/import").contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isOk());
+        mvc.perform(get("/api/business-lineage").param("id", root).param("tag", "保函").param("direction", "upstream").param("depth", "3"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.business_filter.status").value("fallback"))
+                .andExpect(jsonPath("$.nodes.length()").value(5));
+        assertEquals("applied", ((Map<?, ?>) previous.mapped().business().fieldLineage(root, "保函", "upstream", 3, 120, false, 1000)
+                .get("business_filter")).get("status"));
+    }
+
+    @Test
     public void servesV6QueryAndDocumentContractsWithoutE2eRoutes() throws Exception {
         mvc.perform(post("/api/import?line=east").contentType(MediaType.APPLICATION_JSON)
                         .content(importBody("sample", document("sample"))))
