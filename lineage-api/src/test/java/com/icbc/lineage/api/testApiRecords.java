@@ -22,6 +22,13 @@ public class testApiRecords {
         ImportFile file = new ImportFile(BusinessLine.EAST, "a.json", "{}");
         DocumentSelection selection = new DocumentSelection("east:a", "hash");
         ImportBatch batch = new ImportBatch("batch", 1, 0, 1, 3, Instant.EPOCH);
+        ImportProgress progress = new ImportProgress("validating", 1, 2, "a.json", "正在校验文件");
+        Map<?, ?> progressJson = new ObjectMapper().convertValue(progress, Map.class);
+        assertEquals("validating", progressJson.get("phase"));
+        assertEquals(1L, progressJson.get("completed"));
+        assertEquals(2L, progressJson.get("total"));
+        assertEquals("a.json", progressJson.get("filename"));
+        assertEquals("正在校验文件", progressJson.get("message"));
         ArrayList<com.icbc.lineage.domain.model.LineageIssue> issues = new ArrayList<>();
         StoredDocument stored = new StoredDocument("east:a", "east", file.filename(), selection.hash(),
                 new ObjectMapper().readTree("{}"),

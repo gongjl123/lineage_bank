@@ -1,6 +1,7 @@
 package com.icbc.lineage.app;
 
 import com.icbc.lineage.api.ImportFile;
+import com.icbc.lineage.api.ImportProgress;
 import com.icbc.lineage.api.DocumentSelection;
 import com.icbc.lineage.domain.exception.DataValidationException;
 import com.icbc.lineage.domain.model.BusinessLine;
@@ -57,14 +58,17 @@ public class ImportJobs implements AutoCloseable {
         if (value == null) {
             throw new JobNotFoundException("任务不存在或已过期，请刷新数据概览确认导入状态。");
         }
-        return new LinkedHashMap<>(value);
+        Map<String, Object> copy = new LinkedHashMap<>(value);
+        long finished = ((Number) value.getOrDefault("finished_at", System.currentTimeMillis())).longValue();
+        copy.put("elapsed_millis", Math.max(0, finished - ((Number) value.get("started_at")).longValue()));
+        return copy;
     }
 
     private void run(String id, List<ImportFile> files, boolean dryRun, Consumer<String> onFinish) {
         update(id, "status", "running", "phase", "validating");
         String status = "failed";
         try {
-            Map<String, Object> report = store.importFiles(files, dryRun);
+            Map<String, Object> report = store.importFiles(files, dryRun, progress -> reportProgress(id, progress));
             status = "succeeded";
             update(id, "status", status, "phase", "complete", "processed", files.size(),
                     "phase_total", files.size(), "phase_processed", files.size(), "result", report);
@@ -100,7 +104,7 @@ public class ImportJobs implements AutoCloseable {
         String id = UUID.randomUUID().toString().replace("-", "");
         jobs.put(id, result("id", id, "status", "queued", "phase", "queued", "total", total,
                 "processed", 0, "phase_total", total, "phase_processed", 0, "filename", "",
-                "line", line, "dry_run", dryRun, "operation", operation));
+                "line", line, "dry_run", dryRun, "operation", operation, "started_at", System.currentTimeMillis()));
         return id;
     }
 
@@ -118,6 +122,17 @@ public class ImportJobs implements AutoCloseable {
         Map<String, Object> job = jobs.get(id);
         for (int index = 0; index < values.length; index += 2) {
             job.put(String.valueOf(values[index]), values[index + 1]);
+        }
+        if ("succeeded".equals(job.get("status")) || "failed".equals(job.get("status"))) {
+            job.put("finished_at", System.currentTimeMillis());
+        }
+    }
+
+    private synchronized void reportProgress(String id, ImportProgress progress) {
+        update(id, "phase", progress.phase(), "phase_processed", progress.completed(),
+                "phase_total", progress.total(), "filename", progress.filename(), "message", progress.message());
+        if (progress.phase().equals("validating")) {
+            jobs.get(id).put("processed", progress.completed());
         }
     }
 

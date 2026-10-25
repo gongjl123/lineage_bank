@@ -1,5 +1,8 @@
 package com.icbc.lineage.infrastructure.storage;
 
+import com.icbc.lineage.api.ImportProgress;
+import java.util.function.Consumer;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -223,16 +226,29 @@ public final class JdbcLineageRepository implements LineageRepository {
 
     @Override
     public void replaceAll(List<StoredDocument> documents, LineageGraph graph, ImportBatch batch) {
+        replaceAll(documents, graph, batch, ignored -> { });
+    }
+
+    @Override
+    public void replaceAll(List<StoredDocument> documents, LineageGraph graph, ImportBatch batch,
+                           Consumer<ImportProgress> progress) {
+        progress.accept(new ImportProgress("writing", 0, 0, "", "正在准备写入数据"));
         try (Connection connection = connection()) {
             connection.setAutoCommit(false);
             try {
                 deleteProjection(connection);
+                progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入文档"));
                 insertDocuments(connection, documents);
+                progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入表和字段"));
                 insertEntities(connection, graph.entityRecords());
+                progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入加工定义"));
                 insertDerivations(connection, graph.derivationRecords());
+                progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入血缘关系"));
                 insertRelations(connection, graph.relationRecordsForStorage());
+                progress.accept(new ImportProgress("writing", 0, 0, "", "正在保存数据提示和导入记录"));
                 insertIssues(connection, graph.issues());
                 insertBatch(connection, batch);
+                progress.accept(new ImportProgress("committing", 0, 0, "", "正在提交数据，请等待完成"));
                 connection.commit();
             } catch (Exception exception) {
                 rollback(connection, exception);

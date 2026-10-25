@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>多条线数据血缘 · V6</title>
-  <link rel="stylesheet" href="/assets/style.css?v=java-v6-20261025">
+  <link rel="stylesheet" href="/assets/style.css?v=java-v6-import-progress-20261025">
   <script src="/assets/business.js?v=java-v6-20261025" defer></script>
-  <script src="/assets/import.js?v=gaussdb-v6-1" defer></script>
+  <script src="/assets/import.js?v=java-v6-import-progress-20261025" defer></script>
   <script src="/assets/documents.js?v=gaussdb-v6-1" defer></script>
   <script src="/assets/app.js?v=java-v6-20261025" defer></script>
 </head>
@@ -126,7 +126,7 @@
     </div>
     <div class="dialog-actions"><button id="validate-files">校验数据</button><button id="import-files" class="primary">确认导入</button><button id="import-cancel" hidden>取消上传</button><button id="import-errors" hidden>下载失败清单</button><button id="load-project" class="demo-hidden">加载项目数据</button></div>
     <section id="import-progress" hidden aria-label="导入进度">
-      <ol id="import-steps"><li>上传文件</li><li>校验文件</li><li>写入数据</li><li>构建血缘图</li><li>提交结果</li></ol>
+      <ol id="import-steps"><li>上传文件</li><li>校验文件</li><li>构建血缘图</li><li>写入数据</li><li>提交结果</li></ol>
       <div class="import-progress-heading"><strong id="import-progress-title">待上传</strong><span>当前阶段 <strong id="import-progress-percent">0%</strong></span></div>
       <progress id="import-progress-bar" aria-label="当前阶段进度"></progress>
       <div class="import-transfer-summary"><span id="import-upload-count"></span><span id="import-upload-bytes"></span></div>

@@ -1,6 +1,7 @@
 package com.icbc.lineage.app;
 
 import com.icbc.lineage.api.ImportFile;
+import com.icbc.lineage.api.ImportProgress;
 import com.icbc.lineage.api.DocumentSelection;
 import com.icbc.lineage.api.storage.LineageRepository;
 import com.icbc.lineage.domain.catalog.NameDictionary;
@@ -19,6 +20,7 @@ import org.sqlite.SQLiteDataSource;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
@@ -113,11 +115,45 @@ public class testLineageStore {
                 List.of(file("same", "S.B::X", "S.A::X"), file("same", "S.C::X", "S.B::X")), false));
         assertTrue(store.snapshot().documents().isEmpty());
 
-        doThrow(new RuntimeException("simulated commit failure")).when(repository).replaceAll(any(), any(), any());
+        doThrow(new RuntimeException("simulated commit failure")).when(repository).replaceAll(any(), any(), any(), any());
         assertThrows(RuntimeException.class,
                 () -> store.importFiles(List.of(file("failed", "S.B::X", "S.A::X")), false));
         assertTrue(store.snapshot().documents().isEmpty());
         assertFalse(store.snapshot().mapped().stats().isEmpty());
+    }
+
+    @Test
+    public void reportsRealPhasesWithoutPublishingBeforeCommit() throws Exception {
+        try (LineageStore store = store(repository(temporary.newFile("progress.sqlite3").toPath()))) {
+            List<ImportFile> files = List.of(file("one", "S.B::X", "S.A::X"), file("two", "S.C::X", "S.B::X"));
+            List<ImportProgress> progress = new ArrayList<>();
+            store.importFiles(files, false, event -> {
+                progress.add(event);
+                assertTrue("Online snapshot must remain unchanged until commit", store.snapshot().documents().isEmpty());
+            });
+            assertEquals(List.of("validating", "building", "writing", "committing"),
+                    progress.stream().map(ImportProgress::phase).distinct().toList());
+            assertTrue(progress.stream().anyMatch(p -> p.phase().equals("validating") && p.completed() == 1 && p.total() == 2));
+            assertTrue(progress.stream().anyMatch(p -> p.phase().equals("validating") && p.completed() == 2 && p.total() == 2));
+            assertTrue(progress.stream().filter(p -> !p.phase().equals("validating")).allMatch(p -> p.total() == 0));
+            assertEquals(2, store.snapshot().documents().size());
+
+            progress.clear();
+            var snapshot = store.snapshot();
+            store.importFiles(List.of(file("three", "S.D::X", "S.C::X")), true, progress::add);
+            assertTrue(snapshot == store.snapshot());
+            assertEquals(List.of("validating", "building"), progress.stream().map(ImportProgress::phase).distinct().toList());
+
+            progress.clear();
+            store.importFiles(files, false, progress::add);
+            assertEquals(2L, progress.stream().filter(p -> p.message().contains("跳过")).count());
+            assertFalse(progress.stream().anyMatch(p -> p.phase().equals("writing") || p.phase().equals("committing")));
+
+            progress.clear();
+            assertThrows(IllegalArgumentException.class, () -> store.importFiles(List.of(files.get(0), files.get(0)), false, progress::add));
+            assertTrue(progress.stream().allMatch(p -> p.phase().equals("validating")));
+            assertEquals(2, store.snapshot().documents().size());
+        }
     }
 
     @Test

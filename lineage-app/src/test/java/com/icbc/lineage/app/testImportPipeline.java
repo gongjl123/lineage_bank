@@ -1,6 +1,7 @@
 package com.icbc.lineage.app;
 
 import com.icbc.lineage.api.ImportFile;
+import com.icbc.lineage.api.ImportProgress;
 import com.icbc.lineage.api.DocumentSelection;
 import com.icbc.lineage.domain.catalog.NameDictionary;
 import com.icbc.lineage.domain.catalog.TableNameMapper;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -46,19 +48,39 @@ public class testImportPipeline {
         LineageStore mocked = mock(LineageStore.class);
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch building = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
         doAnswer(invocation -> {
+            Consumer<ImportProgress> progress = invocation.getArgument(2);
+            progress.accept(new ImportProgress("validating", 1, 2, "b.json", "正在校验文件"));
             entered.countDown();
             assertTrue(release.await(5, TimeUnit.SECONDS));
+            progress.accept(new ImportProgress("building", 0, 0, "", "正在分析 SQL 和字段关系"));
+            building.countDown();
+            assertTrue(finish.await(5, TimeUnit.SECONDS));
             return Map.of("changed", 1);
-        }).when(mocked).importFiles(any(), anyBoolean());
+        }).when(mocked).importFiles(any(), anyBoolean(), any());
         ImportJobs jobs = new ImportJobs(mocked);
-        List<ImportFile> files = List.of(new ImportFile(BusinessLine.EAST, "a.json", document("a")));
+        List<ImportFile> files = List.of(new ImportFile(BusinessLine.EAST, "a.json", document("a")),
+                new ImportFile(BusinessLine.EAST, "b.json", document("b")));
         String id = jobs.submit(files, false);
         assertTrue(entered.await(5, TimeUnit.SECONDS));
         assertEquals("running", jobs.get(id).get("status"));
+        Map<String, Object> validating = jobs.get(id);
+        assertEquals(1L, validating.get("phase_processed"));
+        assertEquals(2L, validating.get("phase_total"));
+        assertEquals("b.json", validating.get("filename"));
         assertThrows(IllegalStateException.class, () -> jobs.submit(files, false));
         assertThrows(ImportJobs.JobNotFoundException.class, () -> jobs.get("missing"));
         release.countDown();
+        assertTrue(building.await(5, TimeUnit.SECONDS));
+        assertEquals("building", jobs.get(id).get("phase"));
+        assertEquals(0L, jobs.get(id).get("phase_total"));
+        assertEquals("正在分析 SQL 和字段关系", jobs.get(id).get("message"));
+        assertEquals("running", jobs.get(id).get("status"));
+        assertEquals("validating", validating.get("phase"));
+        assertTrue(((Number) jobs.get(id).get("elapsed_millis")).longValue() >= 0);
+        finish.countDown();
         await(jobs, id);
         assertEquals("succeeded", jobs.get(id).get("status"));
         jobs.close();
@@ -66,7 +88,7 @@ public class testImportPipeline {
         LineageStore failing = mock(LineageStore.class);
         LineageIssue issue = LineageIssue.of("INVALID_JSON", "bad", "bad.json", "root",
                 LineageIssue.Severity.ERROR);
-        doThrow(new DataValidationException(List.of(issue))).when(failing).importFiles(any(), anyBoolean());
+        doThrow(new DataValidationException(List.of(issue))).when(failing).importFiles(any(), anyBoolean(), any());
         ImportJobs failedJobs = new ImportJobs(failing);
         String failedId = failedJobs.submit(files, true);
         await(failedJobs, failedId);

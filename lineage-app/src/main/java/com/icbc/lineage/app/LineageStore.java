@@ -2,6 +2,7 @@ package com.icbc.lineage.app;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.icbc.lineage.api.ImportFile;
+import com.icbc.lineage.api.ImportProgress;
 import com.icbc.lineage.api.DocumentSelection;
 import com.icbc.lineage.api.storage.ImportBatch;
 import com.icbc.lineage.api.storage.LineageRepository;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** Transactional document store and immutable online graph snapshot. */
 @Service
@@ -60,6 +62,11 @@ public class LineageStore implements AutoCloseable {
     }
 
     public synchronized Map<String, Object> importFiles(List<ImportFile> files, boolean dryRun) {
+        return importFiles(files, dryRun, ignored -> { });
+    }
+
+    public synchronized Map<String, Object> importFiles(List<ImportFile> files, boolean dryRun,
+                                                        Consumer<ImportProgress> progress) {
         long started = System.nanoTime();
         Map<String, StoredDocument> proposed = new LinkedHashMap<>(snapshot.documents());
         Set<String> batchIds = new java.util.HashSet<>();
@@ -67,7 +74,9 @@ public class LineageStore implements AutoCloseable {
         int added = 0;
         int updated = 0;
         int unchanged = 0;
+        int processed = 0;
         for (ImportFile file : files) {
+            progress.accept(new ImportProgress("validating", processed, files.size(), file.filename(), "正在校验文件"));
             NormalizedDocument normalized = adapter.parseAndNormalize(file.content(), file.filename(), file.line());
             String id = file.line().code() + ":" + normalized.document().datasetId();
             if (!batchIds.add(id)) {
@@ -77,6 +86,7 @@ public class LineageStore implements AutoCloseable {
             StoredDocument current = proposed.get(id);
             if (current != null && current.hash().equals(hash)) {
                 unchanged++;
+                progress.accept(new ImportProgress("validating", ++processed, files.size(), file.filename(), "文件未变化，已跳过"));
                 continue;
             }
             if (current == null) {
@@ -93,14 +103,16 @@ public class LineageStore implements AutoCloseable {
             proposed.put(id, new StoredDocument(id, file.line().code(), file.filename().replace('\\', '/'),
                     hash, original, graphDocument, issues, Instant.now()));
             changed++;
+            progress.accept(new ImportProgress("validating", ++processed, files.size(), file.filename(), "文件校验通过"));
         }
-        LineageSnapshot candidate = build(proposed);
+        LineageSnapshot candidate = build(proposed, progress);
         long elapsed = (System.nanoTime() - started) / 1_000_000L;
         ImportBatch batch = new ImportBatch(UUID.randomUUID().toString(), changed, unchanged,
                 files.size(), elapsed, Instant.now());
         if (!dryRun && changed > 0) {
             repository.replaceAll(candidate.documents().values().stream().sorted(
-                    Comparator.comparing(StoredDocument::id)).toList(), candidate.raw(), batch);
+                    Comparator.comparing(StoredDocument::id)).toList(), candidate.raw(), batch, progress);
+            progress.accept(new ImportProgress("committing", 0, 0, "", "数据已提交，正在更新查询视图"));
             snapshot = candidate;
         }
         Map<String, Object> report = report(candidate, batch, dryRun);
@@ -272,6 +284,11 @@ public class LineageStore implements AutoCloseable {
     }
 
     private LineageSnapshot build(Map<String, StoredDocument> documents) {
+        return build(documents, ignored -> { });
+    }
+
+    private LineageSnapshot build(Map<String, StoredDocument> documents, Consumer<ImportProgress> progress) {
+        progress.accept(new ImportProgress("building", 0, 0, "", "正在分析 SQL 和字段关系"));
         List<StoredDocument> ordered = documents.values().stream().sorted(Comparator.comparing(StoredDocument::id)).toList();
         List<LineageDocument> graphDocuments = ordered.stream().map(StoredDocument::normalized).toList();
         List<LineageIssue> issues = new ArrayList<>();
@@ -279,6 +296,7 @@ public class LineageStore implements AutoCloseable {
             issues.addAll(item.issues());
         }
         LineageGraph raw = new LineageGraph(graphDocuments, issues, valueLineageDecider);
+        progress.accept(new ImportProgress("building", 0, 0, "", "正在处理表映射和业务标签"));
         MappedLineageGraph mapped = new MappedLineageGraph(raw, mapper, dictionary);
         Map<String, StoredDocument> immutable = new LinkedHashMap<>();
         for (StoredDocument item : ordered) {
