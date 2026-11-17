@@ -1,0 +1,172 @@
+[
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageMappingConfigEntity.java",
+    "处理": "移除旧血缘文件",
+    "旧摘要": "30983db7ff5f48999d5b5e93a6a99ddb4604000e4a65fe811a98054aa2ed2d93"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageNameConfigEntity.java",
+    "处理": "移除旧血缘文件",
+    "旧摘要": "3228845de6bb19025e65421a35308eae3bb2dbc419e3b9d1acdbbb437327bd39"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageNameEntity.java",
+    "处理": "移除旧血缘文件",
+    "旧摘要": "ab20e09f5aece49ff51af1b4af4ab50e24a07c4a740419bc27403521e86dd661"
+  },
+  {
+    "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageWorkspaceGraphIntegrationTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageWorkspacePublicationIntegrationTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/test/java/com/icbc/val/domain/model/lineage/LineageWorkContextTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineagePublicationWorkspaceFactory.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageWorkCollections.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageWorkContext.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/workspace/LineageSqliteWorkCollectionsTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/BoundedPublicationJsonTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/workspace/LineagePublicationWorkspaces.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/workspace/LineageSqliteWorkCollections.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/BoundedPublicationJson.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineagePageDTO.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "旧摘要": "2a16f5e1979aa46e9e8c047e4d6447cd60961126189ebe5b1650c7f99b91bd1c"
+  },
+  {
+    "文件": "val-common/src/main/java/com/icbc/val/common/util/DigestUtils.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "旧摘要": "ed17efe230fd2b5c23ea58bc38d6c8b4c225cf235759f1b62bc7a9a7b70ad65b"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/exception/LineageDataValidationException.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "旧摘要": "ddfbcb266bfaeb19c0bcfa2af980515b097eade1ba77e9d1c1be4c4d6ca91fd9"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/JdbcDqcMetadataRepository.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "旧摘要": "c8d7f3b48716e2de2c670e40022176f08e3f3d644267998b3dc24cbf6b3e48fd"
+  },
+  {
+    "文件": "val-api/src/test/java/com/icbc/val/api/lineage/dto/LineageCatalogReleaseDTOTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "历史查看和回退功能已移除"
+  },
+  {
+    "文件": "val-api/src/test/java/com/icbc/val/api/lineage/dto/LineageCatalogReleaseSummaryDTOTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "历史查看和回退功能已移除"
+  },
+  {
+    "文件": "val-api/src/test/java/com/icbc/val/api/lineage/param/LineageCatalogRollbackParamTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "历史查看和回退功能已移除"
+  },
+  {
+    "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogReleaseDTO.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "历史查看和回退功能已移除"
+  },
+  {
+    "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogReleaseSummaryDTO.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "历史查看和回退功能已移除"
+  },
+  {
+    "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageCatalogRollbackParam.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "历史查看和回退功能已移除"
+  },
+  {
+    "文件": "val-web/src/main/java/com/icbc/val/web/filter/LineageInlineJsonRequestFilter.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-web/src/test/java/com/icbc/val/web/filter/LineageInlineJsonRequestFilterTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageImportParam.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageImportDocumentParam.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-api/src/test/java/com/icbc/val/api/lineage/param/LineageImportParamTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-api/src/test/java/com/icbc/val/api/lineage/param/LineageImportDocumentParamTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/InlineImportIdempotencyIntegrationTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "JSON正文直传入口及专用代码已移除；保留文件上传、后台任务和查询进度"
+  },
+  {
+    "文件": "val-web/src/main/java/com/icbc/val/web/utils/LineageApiPath.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "固定接口路径，读取请求识别由 LineageSnapshotReadInterceptor 承担"
+  },
+  {
+    "文件": "val-web/src/main/java/com/icbc/val/web/filter/LineageSnapshotReadFilter.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "改为登录校验之后执行的 LineageSnapshotReadInterceptor，删除旧过滤器注册，避免重复执行"
+  },
+  {
+    "文件": "val-web/src/test/java/com/icbc/val/web/filter/LineageSnapshotReadFilterTest.java",
+    "处理": "已迁过旧血缘包才需移除",
+    "原因": "改为登录校验之后执行的 LineageSnapshotReadInterceptor，删除旧过滤器注册，避免重复执行"
+  }
+]

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageRecordReadMapper">
+    <resultMap id="Metrics" type="com.icbc.val.infrastructure.entity.LineageRecordMetricsEntity"><constructor>
+        <arg column="total" javaType="_long"/><arg column="unfiltered" javaType="_long"/>
+        <arg column="upstream" javaType="_long"/><arg column="downstream" javaType="_long"/><arg column="internal" javaType="_long"/>
+    </constructor></resultMap>
+    <!-- Only fixed fields are selected here. Values and bounds always use parameter bindings. -->
+    <sql id="Source"><choose><when test="query.root.startsWith('table:')">r.source_parent</when><otherwise>r.source</otherwise></choose></sql>
+    <sql id="Target"><choose><when test="query.root.startsWith('table:')">r.target_parent</when><otherwise>r.target</otherwise></choose></sql>
+    <sql id="Scope">
+        r.view_name=#{query.view} AND
+        <!-- A literal ISSUE predicate also selects its partial index with a generic prepared plan. -->
+        <choose><when test="query.kind.name() == 'ISSUE'">r.kind='ISSUE'</when><otherwise>r.kind=#{query.kind}</otherwise></choose>
+        <choose>
+            <when test="query.kind.name() == 'DEFINITION'">AND <include refid="Target"/>=#{query.root}</when>
+            <when test="query.kind.name() == 'EVIDENCE'">
+                <if test="query.root.startsWith('table:')">AND r.source_parent IS NOT NULL AND r.target_parent IS NOT NULL</if>
+                AND (
+                <choose>
+                    <when test="query.source != '' and query.target != ''">
+                        <include refid="Source"/>=#{query.source} AND <include refid="Target"/>=#{query.target}
+                    </when>
+                    <otherwise><include refid="Source"/>=#{query.root} OR <include refid="Target"/>=#{query.root}</otherwise>
+                </choose>)
+            </when>
+        </choose>
+        <if test="query.kind.name().startsWith('BUSINESS_')">
+            <if test="query.kind.name() != 'BUSINESS_LINK'">AND r.kind IN ('BUSINESS_SUMMARY','BUSINESS_NODE','BUSINESS_PLAN','BUSINESS_BRANCH','BUSINESS_DIAGNOSTIC')</if>
+            <choose>
+                <when test="query.kind.name() == 'BUSINESS_BRANCH' or query.kind.name() == 'BUSINESS_DIAGNOSTIC'">AND (r.target=#{query.root} OR r.target_parent=#{query.root})</when>
+                <when test="query.root == ''">AND r.target IS NULL</when>
+                <otherwise>AND r.target=#{query.root}</otherwise>
+            </choose>
+        </if>
+        <if test="query.code != '' or query.kind.name() == 'BUSINESS_BRANCH'">AND <choose><when test="query.code == ''">r.code IS NULL</when><when test="query.kind.name() == 'ISSUE'">UPPER(r.code)=UPPER(#{query.code})</when><otherwise>r.code=#{query.code}</otherwise></choose></if>
+        <if test="query.kind.name() == 'EVIDENCE' and business != null">AND EXISTS (
+            SELECT 1 FROM ${table} l WHERE l.view_name=#{business.view} AND l.kind='BUSINESS_LINK'
+            AND l.source=#{business.root} AND l.code=#{business.tag} AND l.severity=#{evidenceMode} AND l.target=r.id)
+        </if>
+        <if test="query.severity != ''">AND UPPER(r.severity)=UPPER(#{query.severity})</if>
+    </sql>
+    <sql id="Matches">
+        <choose>
+            <when test="query.text == ''">1=1</when>
+            <when test="query.kind.name() == 'MAPPING_STATUS'">(r.source LIKE #{query.pattern} ESCAPE '!' OR r.target LIKE #{query.pattern} ESCAPE '!')</when>
+            <otherwise>r.search_text LIKE #{query.pattern} ESCAPE '!'</otherwise>
+        </choose>
+    </sql>
+    <select id="metrics" resultMap="Metrics" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) AS unfiltered,
+            COALESCE(SUM(CASE WHEN <include refid="Matches"/> THEN 1 ELSE 0 END),0) AS total,
+            <choose><when test="query.kind.name() == 'EVIDENCE'">
+                COALESCE(SUM(CASE WHEN <include refid="Matches"/> AND <include refid="Target"/>=#{query.root}
+                    AND (<include refid="Source"/> IS NULL OR <include refid="Source"/>!=#{query.root}) THEN 1 ELSE 0 END),0) AS upstream,
+                COALESCE(SUM(CASE WHEN <include refid="Matches"/> AND <include refid="Source"/>=#{query.root}
+                    AND (<include refid="Target"/> IS NULL OR <include refid="Target"/>!=#{query.root}) THEN 1 ELSE 0 END),0) AS downstream,
+                COALESCE(SUM(CASE WHEN <include refid="Matches"/> AND <include refid="Source"/>=#{query.root}
+                    AND <include refid="Target"/>=#{query.root} THEN 1 ELSE 0 END),0) AS internal
+            </when><otherwise>0 AS upstream,0 AS downstream,0 AS internal</otherwise></choose>
+        FROM ${table} r WHERE <include refid="Scope"/>
+    </select>
+    <select id="sizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT r.id,NULL AS detail,
+        <choose><when test="sqlite">length(CAST(r.detail AS BLOB))+COALESCE(length(CAST(c.detail AS BLOB)),0)</when>
+            <otherwise>octet_length(r.detail)+COALESCE(octet_length(c.detail),0)</otherwise></choose> AS bytes
+        FROM ${table} r JOIN ${orders} o ON o.id=r.id LEFT JOIN ${contents} c ON c.id=r.content_id
+        WHERE <include refid="Scope"/> AND <include refid="Matches"/>
+        ORDER BY
+        <choose><when test="query.kind.name() == 'ISSUE'">r.code,</when>
+            <when test="query.kind.name() == 'MAPPING_STATUS'">r.target,r.source,</when>
+            <when test="query.kind.name() == 'BUSINESS_SUMMARY'">r.code<if test="!sqlite"> COLLATE "C"</if>,</when>
+            <when test="query.kind.name() == 'BUSINESS_DIAGNOSTIC'">
+                <choose><when test="sqlite">json_extract(r.detail,'$.document'),json_extract(r.detail,'$.path'),</when>
+                    <otherwise>(CAST(r.detail AS json)-&gt;&gt;'document') COLLATE "C",(CAST(r.detail AS json)-&gt;&gt;'path') COLLATE "C",</otherwise></choose>
+            </when></choose> o.ordinal
+        LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <resultMap id="Detail" type="com.icbc.val.infrastructure.entity.LineageQueryDetailEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/><arg column="detail" javaType="java.lang.String"/>
+        <arg column="content_id" javaType="java.lang.String"/><arg column="shared_detail" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <select id="details" resultMap="Detail" useCache="false" flushCache="true" timeout="30">
+        SELECT r.id,r.detail,r.content_id,c.detail AS shared_detail FROM ${table} r
+        LEFT JOIN ${contents} c ON c.id=r.content_id WHERE r.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <resultMap id="CodeCount" type="com.icbc.val.infrastructure.entity.LineageCodeCountEntity"><constructor>
+        <arg column="code" javaType="java.lang.String"/><arg column="count" javaType="_long"/>
+    </constructor></resultMap>
+    <select id="statusCounts" resultMap="CodeCount" useCache="false" flushCache="true" timeout="30">
+        SELECT r.severity AS code,COUNT(*) AS count FROM ${table} r WHERE <include refid="Scope"/>
+        GROUP BY r.severity ORDER BY r.severity
+    </select>
+</mapper>

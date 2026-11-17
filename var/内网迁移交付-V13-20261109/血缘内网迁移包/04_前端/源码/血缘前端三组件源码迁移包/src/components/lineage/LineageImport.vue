@@ -1,0 +1,82 @@
+<script setup>
+import '@/assets/styles/lineage-components.scss';
+import { ref, provide, onMounted, onBeforeUnmount } from 'vue';
+import { createImportState, importKey } from '@/utils/lineage/import-state.js';
+import { LineageImportController } from '@/utils/lineage/controllers/import.js';
+import ImportDialog from '@/components/lineage/ImportDialog.vue';
+const props = defineProps({
+  standalone: Boolean,
+  initialData: {
+    type: Object,
+    default: null,
+  },
+  defaultApplication: {
+    type: String,
+    default: '',
+  },
+  buttonText: {
+    type: String,
+    default: '＋ 导入 JSON',
+  },
+});
+const emit = defineEmits(['error']);
+const root = ref(null);
+const context = createImportState();
+provide(importKey, context);
+let controller;
+let initialization = Promise.resolve();
+function run(action) {
+  return async (...args) => {
+    try {
+      return await action(...args);
+    } catch (error) {
+      controller?.showError(error);
+      emit('error', error);
+    }
+  };
+}
+const close = () => {
+  if (!props.standalone) {
+    root.value?.querySelector('#import-dialog')?.close();
+  }
+};
+const open = run(async () => {
+  await initialization;
+  if (!root.value || !controller) {
+    return;
+  }
+  if (!controller.metadata?.enabled && props.defaultApplication && !controller.session && !controller.busy) {
+    root.value.querySelector('#import-line').value = props.defaultApplication;
+  }
+  if (!props.standalone) {
+    root.value.querySelector('#import-dialog').showModal();
+  }
+});
+Object.assign(context.actions, {
+  close,
+  chooseFiles: run((event) => controller.choose(event)),
+  importFiles: run(() => controller.start(false)),
+  refreshMetadata: run(() => controller.refreshMetadata()),
+});
+onMounted(() => {
+  controller = new LineageImportController(root.value);
+  initialization = controller.init(props.initialData);
+});
+onBeforeUnmount(() => {
+  controller?.dispose();
+  close();
+});
+defineExpose({
+  open,
+  close,
+  ready: () => initialization,
+  isBusy: () => Boolean(controller?.busy),
+});
+</script>
+
+<template>
+  <div ref="root" class="lineage-feature" :class="standalone ? 'import-page' : 'lineage-import-control'">
+    <button type="button" v-if="!standalone" id="import-open" class="primary" @click="open">{{ buttonText }}</button>
+    <ImportDialog :standalone="standalone" />
+  </div>
+</template>

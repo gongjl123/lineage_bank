@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageFileMapper">
+    <resultMap id="content" type="com.icbc.val.infrastructure.entity.LineageFileContentEntity">
+        <constructor>
+            <arg column="storage_key" javaType="java.lang.String"/>
+            <arg column="content" javaType="_byte[]"/>
+        </constructor>
+    </resultMap>
+    <insert id="insert">
+        INSERT INTO ${table} (storage_key, owner_kind, owner_id, content)
+        SELECT #{key}, #{ownerKind}, #{ownerId}, #{content,jdbcType=BINARY}
+        FROM ${owners} WHERE kind=#{ownerKind} AND id=#{ownerId} AND active=1
+    </insert>
+    <select id="select" resultMap="content">
+        SELECT storage_key, content FROM ${table} WHERE storage_key=#{key}
+    </select>
+    <delete id="delete">
+        DELETE FROM ${table} WHERE storage_key=#{key}
+    </delete>
+    <delete id="deleteOwner">
+        DELETE FROM ${table} WHERE owner_kind=#{ownerKind} AND owner_id=#{ownerId}
+    </delete>
+</mapper>

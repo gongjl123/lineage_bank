@@ -1,0 +1,66 @@
+package com.icbc.val.web.controller.lineage;
+
+import com.icbc.val.domain.model.audit.AuditEventType;
+import com.icbc.val.web.audit.annotation.OperationAudit;
+import org.junit.Test;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.web.bind.annotation.RequestMapping;
+import java.util.HashSet;
+import java.util.Set;
+import static org.junit.Assert.*;
+
+/** Guards audit scope and prevents query payloads from being used as audit targets. */
+public class LineageQueryAuditTest {
+    @Test public void testEndpoints_KeepPollingAndPageBootstrapUnaudited() {
+        Set<String> quiet = Set.of("LineageController.lines", "LineageController.stats",
+                "LineageController.importLimits", "LineageController.importJobStatus", "LineageController.uploadStatus",
+                "LineageCatalogController.metadata", "LineageCatalogController.applications");
+        Set<String> remaining = new HashSet<>(quiet);
+        Set<String> codes = new HashSet<>();
+        for (Class<?> type : new Class<?>[]{LineageController.class, AssetLineageController.class, LineageCatalogController.class}) {
+            for (var method : type.getDeclaredMethods()) {
+                if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class)) continue;
+                String name = type.getSimpleName() + "." + method.getName();
+                var audit = method.getAnnotation(OperationAudit.class);
+                if (quiet.contains(name)) {
+                    assertNull("Polling/bootstrap must not create operation audit: " + name, audit);
+                    remaining.remove(name);
+                } else {
+                    assertNotNull("User operations must have an audit policy: " + name, audit);
+                    assertTrue("Function codes must be unique: " + name, codes.add(audit.functionCode()));
+                }
+            }
+        }
+        assertTrue("Exemptions must point to real endpoints", remaining.isEmpty());
+    }
+
+    @Test public void testQueries_RecordOnlyScalarIdentityAndNeverSearchOrResponsePayloads() {
+        Set<String> existingPreviews = Set.of("previewReassignment", "previewMetadata", "preview");
+        Set<String> allowed = Set.of("#id", "#nodeId", "#table", "#param.id", "#param.nodeId", "#param.tableEnName");
+        int queries = 0;
+        for (Class<?> type : new Class<?>[]{LineageController.class, AssetLineageController.class, LineageCatalogController.class}) {
+            for (var method : type.getDeclaredMethods()) {
+                var audit = method.getAnnotation(OperationAudit.class);
+                if (audit == null || audit.eventType() != AuditEventType.QUERY || existingPreviews.contains(method.getName())) continue;
+                queries++;
+                assertEquals("Do not feed entire requests into a custom resolver", "", audit.targetKey());
+                for (String expression : new String[]{audit.targetId(), audit.targetName()}) {
+                    assertFalse("Do not serialize the returned graph or SQL", expression.startsWith("#result"));
+                    if (expression.startsWith("#")) {
+                        assertTrue("Only scalar identity fields belong in audit: " + expression, allowed.contains(expression));
+                        String[] parts = expression.substring(1).split("\\.");
+                        var parameter = java.util.Arrays.stream(method.getParameters())
+                                .filter(p -> p.getName().equals(parts[0])).findFirst().orElseThrow();
+                        if (parts.length == 1) assertEquals(String.class, parameter.getType());
+                        else {
+                            String getter = "get" + Character.toUpperCase(parts[1].charAt(0)) + parts[1].substring(1);
+                            try { assertEquals(String.class, parameter.getType().getMethod(getter).getReturnType()); }
+                            catch (NoSuchMethodException failure) { throw new AssertionError(failure); }
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals("Asset/detail/list queries and current configuration are covered", 24, queries);
+    }
+}

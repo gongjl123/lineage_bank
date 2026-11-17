@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageReadMapper">
+    <resultMap id="Revision" type="com.icbc.val.domain.model.lineage.DatabaseRevision"><constructor>
+        <arg column="epoch" javaType="java.lang.String"/>
+        <arg column="revision" javaType="_long"/>
+        <arg column="document_revision" javaType="_long"/>
+        <arg column="catalog_version" javaType="_long"/>
+        <arg column="publication_id" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <resultMap id="Projection" type="com.icbc.val.infrastructure.entity.LineageProjectionEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/>
+        <arg column="detail" javaType="java.lang.String"/>
+        <arg column="bytes" javaType="_long"/>
+    </constructor></resultMap>
+    <resultMap id="Neighbor" type="com.icbc.val.infrastructure.entity.LineageNeighborEntity"><constructor>
+        <arg column="source" javaType="java.lang.String"/>
+        <arg column="target" javaType="java.lang.String"/>
+        <arg column="evidence_count" javaType="_long"/>
+    </constructor></resultMap>
+    <resultMap id="Metrics" type="com.icbc.val.infrastructure.entity.LineageNodeMetricsEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/>
+        <arg column="upstream" javaType="_long"/>
+        <arg column="downstream" javaType="_long"/>
+        <arg column="fields" javaType="_long"/>
+        <arg column="self_references" javaType="_long"/>
+        <arg column="multi_node_cycle" javaType="_boolean"/>
+    </constructor></resultMap>
+    <select id="revision" resultMap="Revision" useCache="false" flushCache="true" timeout="30">
+        SELECT epoch,revision,document_revision,catalog_version,publication_id FROM ${table} WHERE id=1
+    </select>
+    <sql id="ProjectionFilter">
+        <where>
+            <if test="!query.ids.isEmpty()">AND id IN <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach></if>
+            <if test="query.parentId != ''">AND parent_id=#{query.parentId}</if>
+            <if test="!query.sources.isEmpty()">AND source IN <foreach collection="query.sources" item="id" open="(" close=")" separator=",">#{id}</foreach></if>
+            <if test="!query.targets.isEmpty()">AND target IN <foreach collection="query.targets" item="id" open="(" close=")" separator=",">#{id}</foreach></if>
+        </where>
+    </sql>
+    <select id="projectionCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM ${table} <include refid="ProjectionFilter"/>
+    </select>
+    <select id="projectionSizes" resultMap="Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT id, NULL AS detail,
+        <choose><when test="sqlite">length(CAST(detail AS BLOB))</when><otherwise>octet_length(detail)</otherwise></choose> AS bytes
+        FROM ${table} <include refid="ProjectionFilter"/> ORDER BY id LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <select id="projectionDetails" resultMap="Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT id,detail,0 AS bytes FROM ${table} WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach> ORDER BY id
+    </select>
+    <!-- 分别沿 source/target 索引查找，both 用 UNION 按关系 ID 去重，避免跨两个 JOIN 的 OR 扫描全关系表。 -->
+    <sql id="NeighborCandidates">
+        <if test="query.direction == 'downstream' or query.direction == 'both'">
+            SELECT r.id,r.source,r.target <include refid="ValueFlag"/> FROM ${relations} r
+            <choose>
+                <when test="query.level == 'table'">
+                    JOIN ${entities} focus ON focus.id=r.source WHERE focus.parent_id IN
+                </when>
+                <otherwise>WHERE r.source IN</otherwise>
+            </choose>
+            <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+        <if test="query.direction == 'both'">UNION</if>
+        <if test="query.direction == 'upstream' or query.direction == 'both'">
+            SELECT r.id,r.source,r.target <include refid="ValueFlag"/> FROM ${relations} r
+            <choose>
+                <when test="query.level == 'table'">
+                    JOIN ${entities} focus ON focus.id=r.target WHERE focus.parent_id IN
+                </when>
+                <otherwise>WHERE r.target IN</otherwise>
+            </choose>
+            <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+    </sql>
+    <!-- 只提取 SQL 判定布尔值，不将 SQL/依据 JSON 传回 JVM。边的依据数仍统计全部显式来源。 -->
+    <sql id="ValueFlag">
+        <if test="query.valueOnly">,
+            <choose>
+                <when test="sqlite">CASE WHEN json_extract(r.detail,'$.sql_analysis.supplies_target_value')=1 THEN 1 ELSE 0 END</when>
+                <otherwise>CASE WHEN (CAST(r.detail AS json)-&gt;'sql_analysis'-&gt;&gt;'supplies_target_value')='true' THEN 1 ELSE 0 END</otherwise>
+            </choose> AS supplies_value
+        </if>
+    </sql>
+    <sql id="NeighborRows">
+        SELECT <choose><when test="query.level == 'table'">s.parent_id</when><otherwise>r.source</otherwise></choose> AS source,
+               <choose><when test="query.level == 'table'">t.parent_id</when><otherwise>r.target</otherwise></choose> AS target,
+               COUNT(*) AS evidence_count
+        FROM (<include refid="NeighborCandidates"/>) r JOIN ${entities} s ON s.id=r.source JOIN ${entities} t ON t.id=r.target
+        <where>
+            <if test="query.level == 'table'">s.parent_id IS NOT NULL AND t.parent_id IS NOT NULL
+                <if test="!query.includeSelf">AND s.parent_id != t.parent_id</if>
+            </if>
+            <if test="query.level == 'column' and !query.includeSelf">r.source != r.target</if>
+            <if test="!query.includeConstants">AND s.type != 'constant'</if>
+        </where>
+        GROUP BY <choose><when test="query.level == 'table'">s.parent_id,t.parent_id</when><otherwise>r.source,r.target</otherwise></choose>
+        <if test="query.valueOnly">HAVING MAX(r.supplies_value)=1</if>
+    </sql>
+    <select id="neighborCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM (<include refid="NeighborRows"/>) neighbors
+    </select>
+    <select id="neighbors" resultMap="Neighbor" useCache="false" flushCache="true" timeout="30">
+        <include refid="NeighborRows"/> ORDER BY source,target LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <!-- CYCLE 问题与节点/关系在同一发布事务生成；查询已发布分量，不能用展示局部图重算环路。 -->
+    <select id="nodeMetrics" resultMap="Metrics" useCache="false" flushCache="true" timeout="30">
+        WITH edges AS (<include refid="NeighborRows"/>)
+        SELECT e.id,
+            COUNT(DISTINCT CASE WHEN n.target=e.id AND n.source!=e.id THEN n.source END) AS upstream,
+            COUNT(DISTINCT CASE WHEN n.source=e.id AND n.target!=e.id THEN n.target END) AS downstream,
+            (SELECT COUNT(*) FROM ${entities} c WHERE c.parent_id=e.id) AS fields,
+            COALESCE(SUM(CASE WHEN n.source=e.id AND n.target=e.id THEN n.evidence_count ELSE 0 END),0) AS self_references,
+            EXISTS (SELECT 1 FROM ${issues} i WHERE i.code='CYCLE' AND
+                <choose>
+                    <when test="sqlite">
+                        json_array_length(i.data,'$.nodes')&gt;1 AND
+                        EXISTS (SELECT 1 FROM json_each(i.data,'$.nodes') member WHERE member.value=e.id)
+                    </when>
+                    <otherwise>
+                        json_array_length(CAST(i.data AS json)-&gt;'nodes')&gt;1 AND
+                        EXISTS (SELECT 1 FROM json_array_elements_text(CAST(i.data AS json)-&gt;'nodes') AS member(value) WHERE member.value=e.id)
+                    </otherwise>
+                </choose>
+            ) AS multi_node_cycle
+        FROM ${entities} e LEFT JOIN edges n ON n.source=e.id OR n.target=e.id
+        WHERE e.id IN <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        GROUP BY e.id ORDER BY e.id
+    </select>
+    <!-- field 只由下列静态 include 指定，不能来自请求参数。 -->
+    <sql id="NodeText">
+        <choose><when test="sqlite">json_extract(e.detail,'$.${field}')</when>
+            <otherwise>(CAST(e.detail AS json)-&gt;&gt;'${field}')</otherwise></choose>
+    </sql>
+    <sql id="NodeSearchConditions">
+            <if test="_parameter.containsKey('tag') and tag != ''">AND EXISTS (
+                SELECT 1 FROM ${records} b WHERE b.view_name='${businessView}'
+                AND b.kind='BUSINESS_NODE' AND b.code=#{tag} AND b.target=e.id)
+            </if>
+            <if test="query.kind != 'all'">AND e.type=#{query.kind}</if>
+            <if test="query.parentId != ''">AND e.parent_id=#{query.parentId}</if>
+            <if test="query.selectedId != ''">AND e.id=#{query.selectedId}</if>
+            <if test="query.namespace != ''">AND <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="namespace"/></include>=#{query.namespace}</if>
+            <if test="query.schema != ''">AND (
+                <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="schema"/></include>=#{query.schema}
+                OR (<include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="schema"/></include> IS NULL AND
+                    (<include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="namespace"/></include>=#{query.schema}
+                    OR substr(<include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="namespace"/></include>,length(<include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="namespace"/></include>)-length(#{query.schema}))='.' || #{query.schema})))
+            </if>
+            <if test="query.application != ''">AND UPPER(<include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="application"/></include>)=#{query.application}</if>
+            <if test="query.name != ''">AND <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="name"/></include>=#{query.name}</if>
+            <if test="query.status != 'all'">AND
+                <choose>
+                    <when test="sqlite">json_extract(e.detail,'$.defined')=<choose><when test="query.status == 'defined'">1</when><otherwise>0</otherwise></choose></when>
+                    <otherwise>(CAST(e.detail AS json)-&gt;&gt;'defined')=<choose><when test="query.status == 'defined'">'true'</when><otherwise>'false'</otherwise></choose></otherwise>
+                </choose>
+            </if>
+            <if test="query.line != ''">AND EXISTS (
+                <choose>
+                    <when test="sqlite">SELECT 1 FROM json_each(e.detail,'$.defined_lines') member WHERE member.value=#{query.line}</when>
+                    <otherwise>SELECT 1 FROM json_array_elements_text(CAST(e.detail AS json)-&gt;'defined_lines') AS member(value) WHERE member.value=#{query.line}</otherwise>
+                </choose>)
+            </if>
+    </sql>
+    <sql id="NodeSearchFilter">
+        <where>
+            <include refid="NodeSearchConditions"><property name="businessView" value="raw"/></include>
+            <if test="query.text != ''">AND (
+                UPPER(e.id) LIKE #{query.pattern} ESCAPE '!' OR
+                UPPER(<include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="qualified_name"/></include>) LIKE #{query.pattern} ESCAPE '!'
+                <foreach collection="query.names" item="name">OR (
+                    <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="application"/></include>=#{name.application}
+                    AND <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="schema"/></include>=#{name.schema}
+                    <if test="name.column != ''">AND e.type='column' AND <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="name"/></include>=#{name.column}</if>
+                    AND EXISTS (SELECT 1 FROM ${entities} p WHERE p.type='table' AND (p.id=e.id OR p.id=e.parent_id) AND
+                        <choose><when test="sqlite">json_extract(p.detail,'$.name')</when><otherwise>(CAST(p.detail AS json)-&gt;&gt;'name')</otherwise></choose>=#{name.table})
+                )</foreach>
+            )</if>
+        </where>
+    </sql>
+    <select id="nodeSearchCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM ${entities} e <include refid="NodeSearchFilter"/>
+    </select>
+    <select id="nodeSearchSizes" resultMap="Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT e.id,NULL AS detail,0 AS bytes FROM ${entities} e <include refid="NodeSearchFilter"/>
+        ORDER BY (CASE WHEN e.type='constant' THEN <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeText"><property name="field" value="qualified_name"/></include>
+            ELSE substr(e.id,length(e.type)+2) END)<if test="!sqlite"> COLLATE "C"</if>,e.id
+        LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <select id="relatedFieldCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM ${entities} e WHERE e.parent_id=#{id} AND
+            (EXISTS (SELECT 1 FROM ${relations} r WHERE r.source=e.id)
+             OR EXISTS (SELECT 1 FROM ${relations} r WHERE r.target=e.id))
+    </select>
+</mapper>

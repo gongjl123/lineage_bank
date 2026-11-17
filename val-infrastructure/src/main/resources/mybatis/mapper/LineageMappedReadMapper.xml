@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageMappedReadMapper">
+    <select id="formatVersion" resultType="int" useCache="false" flushCache="true" timeout="30">
+        SELECT format_version FROM ${table} WHERE id=1
+    </select>
+    <select id="resolve" resultType="string" useCache="false" flushCache="true" timeout="30">
+        SELECT canonical FROM ${aliases} WHERE id=#{id}
+    </select>
+    <sql id="SearchFilter">
+        <where>
+        <include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeSearchConditions"><property name="businessView" value="mapped"/></include>
+        <if test="query.text != ''">AND EXISTS (
+            <choose>
+                <when test="sqlite">SELECT 1 FROM json_each(e.search_terms) term WHERE term.value LIKE #{query.pattern} ESCAPE '!'</when>
+                <otherwise>SELECT 1 FROM json_array_elements_text(CAST(e.search_terms AS json)) AS term(value) WHERE term.value LIKE #{query.pattern} ESCAPE '!'</otherwise>
+            </choose>)
+        </if>
+        </where>
+    </sql>
+    <select id="searchCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM ${entities} e <include refid="SearchFilter"/>
+    </select>
+    <select id="searchSizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT e.id,NULL AS detail,
+        <choose><when test="sqlite">length(CAST(e.detail AS BLOB))</when><otherwise>octet_length(e.detail)</otherwise></choose> AS bytes
+        FROM ${entities} e <include refid="SearchFilter"/>
+        ORDER BY e.sort_key<if test="!sqlite"> COLLATE "C"</if>,e.id LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <!-- Asset identity accepts either the published name or an original table name, then deduplicates canonical IDs. -->
+    <sql id="AssetCandidates">
+        SELECT e.id FROM ${entities} e <where><include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeSearchConditions"><property name="businessView" value="mapped"/></include></where>
+        UNION
+        SELECT a.canonical AS id FROM ${raw} e JOIN ${aliases} a ON a.id=e.id
+        <where><include refid="com.icbc.val.infrastructure.mapper.LineageReadMapper.NodeSearchConditions"><property name="businessView" value="mapped"/></include></where>
+    </sql>
+    <select id="assetCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM (<include refid="AssetCandidates"/>) c <if test="selected != ''">WHERE c.id=#{selected}</if>
+    </select>
+    <select id="assetSizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT e.id,NULL AS detail,
+        <choose><when test="sqlite">length(CAST(e.detail AS BLOB))</when><otherwise>octet_length(e.detail)</otherwise></choose> AS bytes
+        FROM ${entities} e JOIN (<include refid="AssetCandidates"/>) c ON c.id=e.id
+        <if test="selected != ''">WHERE e.id=#{selected}</if>
+        ORDER BY e.id<if test="!sqlite"> COLLATE "C"</if> LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <!-- Both directions use separate indexed lookups; UNION also removes a self edge seen twice. -->
+    <sql id="Candidates">
+        <if test="query.direction == 'downstream' or query.direction == 'both'">
+            SELECT id,source,target,value_edge FROM ${edges} WHERE level=#{query.level} AND source IN
+            <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+        <if test="query.direction == 'both'">UNION</if>
+        <if test="query.direction == 'upstream' or query.direction == 'both'">
+            SELECT id,source,target,value_edge FROM ${edges} WHERE level=#{query.level} AND target IN
+            <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+    </sql>
+    <sql id="EdgeFilter">
+        <where>
+            <if test="!query.includeSelf">candidate.source!=candidate.target</if>
+            <if test="!query.includeConstants">AND candidate.source NOT LIKE 'constant:%'</if>
+            <if test="query.valueOnly">AND candidate.value_edge=1</if>
+        </where>
+    </sql>
+    <select id="neighborCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM (<include refid="Candidates"/>) candidate <include refid="EdgeFilter"/>
+    </select>
+    <select id="neighborSizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT e.id,NULL AS detail,
+        <choose><when test="sqlite">length(CAST(e.detail AS BLOB))</when><otherwise>octet_length(e.detail)</otherwise></choose> AS bytes
+        FROM (<include refid="Candidates"/>) candidate JOIN ${edges} e ON e.id=candidate.id <include refid="EdgeFilter"/>
+        ORDER BY candidate.source,candidate.target LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+</mapper>

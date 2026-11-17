@@ -1,0 +1,39 @@
+{
+  "name": "lineage-bank-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../tools/preview-frontend-components.cjs",
+    "build": "node ../tools/preview-frontend-components.cjs --build",
+    "build:java": "npm run build && node scripts/sync-java.mjs",
+    "build:components": "node ../tools/check-frontend-quality.cjs && node ../tools/check-frontend-components.cjs",
+    "test:delivery": "node ../tools/check-frontend-components.cjs",
+    "preview": "node ../tools/preview-frontend-components.cjs --preview",
+    "test": "npm run build:components",
+    "test:browser": "node ../tools/check-frontend-components.cjs",
+    "test:components": "node ../tools/check-frontend-components.cjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "axios": "1.21.0",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@babel/generator": "7.29.14",
+    "@babel/parser": "7.29.14",
+    "@babel/traverse": "7.29.14",
+    "@babel/types": "7.29.14",
+    "@stylistic/eslint-plugin": "5.10.0",
+    "@vitejs/plugin-vue": "5.2.4",
+    "eslint": "9.39.5",
+    "eslint-plugin-sonarjs": "4.2.2",
+    "eslint-plugin-vue": "10.12.1",
+    "playwright": "1.64.1",
+    "prettier": "3.10.1",
+    "sass": "1.108.2",
+    "vite": "6.4.5"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "runtime": {
+    "vue": "3.x（需支持 script setup）",
+    "axios": "1.x"
+  },
+  "build": {
+    "sass": "1.x（宿主已支持 SCSS 时复用现有版本）"
+  },
+  "validatedVersions": {
+    "vue": "3.5.44",
+    "axios": "1.21.0",
+    "sass": "1.108.2"
+  },
+  "note": "复用宿主 Vue、统一 request 和 Sass 构建；缺少时再补运行/构建依赖，不覆盖宿主请求配置。@ 别名指向 src。本文件不是独立应用启动配置。"
+}

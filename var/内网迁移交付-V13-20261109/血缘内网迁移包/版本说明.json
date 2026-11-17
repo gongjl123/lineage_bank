@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 14,
+  "queryFormatVersion": 5,
+  "lineageTables": 22,
+  "frontendSource": "var/前端三组件交付-20261111/血缘前端三组件源码迁移包/血缘前端三组件源码迁移包",
+  "note": "目录名称中的V13是保留的历史名称，实际版本以本文件、源码及SQL为准；前端来自当前三组件维护目录。"
+}

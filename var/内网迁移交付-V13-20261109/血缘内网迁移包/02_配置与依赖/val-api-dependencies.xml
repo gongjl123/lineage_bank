@@ -1,0 +1,5 @@
+<!-- 只将缺失项合并到现有 dependencies；已有依赖和 BOM 以内网为准。 -->
+<dependencies>
+  <dependency><groupId>jakarta.validation</groupId><artifactId>jakarta.validation-api</artifactId></dependency>
+  <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+</dependencies>

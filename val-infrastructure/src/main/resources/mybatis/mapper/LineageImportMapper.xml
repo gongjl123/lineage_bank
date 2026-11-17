@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageImportMapper">
+    <resultMap id="documentKeys" type="com.icbc.val.infrastructure.entity.LineageImportDocumentEntity">
+        <constructor>
+            <arg column="id" javaType="java.lang.String"/>
+            <arg column="original_key" javaType="java.lang.String"/>
+            <arg column="normalized_key" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="detail" type="com.icbc.val.infrastructure.entity.LineageImportDetailEntity">
+        <constructor><arg column="id" javaType="java.lang.String"/><arg column="detail" javaType="java.lang.String"/></constructor>
+    </resultMap>
+    <resultMap id="issue" type="com.icbc.val.infrastructure.entity.LineageImportIssueEntity">
+        <constructor>
+            <arg column="id" javaType="java.lang.String"/><arg column="code" javaType="java.lang.String"/>
+            <arg column="severity" javaType="java.lang.String"/><arg column="document_id" javaType="java.lang.String"/>
+            <arg column="location" javaType="java.lang.String"/><arg column="message" javaType="java.lang.String"/>
+            <arg column="data" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="queryRecord" type="com.icbc.val.infrastructure.entity.LineageImportRecordEntity">
+        <constructor>
+            <arg column="id" javaType="java.lang.String"/><arg column="view_name" javaType="java.lang.String"/>
+            <arg column="kind" javaType="java.lang.String"/><arg column="ordinal" javaType="_int"/>
+            <arg column="source" javaType="java.lang.String"/><arg column="target" javaType="java.lang.String"/>
+            <arg column="source_parent" javaType="java.lang.String"/><arg column="target_parent" javaType="java.lang.String"/>
+            <arg column="code" javaType="java.lang.String"/><arg column="severity" javaType="java.lang.String"/>
+            <arg column="search_text" javaType="java.lang.String"/><arg column="detail" javaType="java.lang.String"/>
+            <arg column="content_id" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <!-- ResultHandler 逐行消费大表；禁用缓存，避免保留载荷或读到 JDBC 批写前的旧结果。 -->
+    <select id="selectDocumentKeys" resultMap="documentKeys" fetchSize="500" useCache="false" flushCache="true">
+        SELECT id,original_key,normalized_key FROM ${table}
+    </select>
+    <select id="selectProjectionSignatures" resultMap="detail" fetchSize="500" useCache="false" flushCache="true">
+        SELECT id,<choose><when test="serverDigest">md5(detail)</when><otherwise>detail</otherwise></choose> AS detail
+        FROM ${table}
+    </select>
+    <select id="selectProjectionDetails" resultMap="detail" useCache="false" flushCache="true">
+        SELECT id,detail FROM ${table} WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="selectIssues" resultMap="issue" fetchSize="500" useCache="false" flushCache="true">
+        SELECT id,code,severity,document_id,location,message,data FROM ${table}
+    </select>
+    <select id="hasQueryRecords" resultType="boolean" useCache="false" flushCache="true">
+        SELECT EXISTS (SELECT 1 FROM ${table} WHERE kind NOT IN ('STATS','LINES','MAPPING_SUMMARY') LIMIT 1)
+    </select>
+    <select id="selectQueryRecords" resultMap="queryRecord" useCache="false" flushCache="true">
+        SELECT id,view_name,kind,ordinal,source,target,source_parent,target_parent,code,severity,
+        <choose><when test="serverDigest">CASE WHEN search_text IS NULL OR length(search_text)=0 THEN NULL ELSE md5(search_text) END AS search_text,md5(detail) AS detail</when>
+        <otherwise>search_text,detail</otherwise></choose>,content_id
+        FROM ${table} WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <delete id="deleteQueryRecords">
+        DELETE FROM ${table} WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+    <delete id="clearProjection">DELETE FROM ${table}</delete>
+    <select id="selectContentIds" resultType="string" useCache="false" flushCache="true">
+        SELECT id FROM ${table} WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <delete id="deleteUnusedContents">
+        DELETE FROM ${table} WHERE NOT EXISTS (SELECT 1 FROM ${records} r WHERE r.content_id=${table}.id)
+    </delete>
+</mapper>

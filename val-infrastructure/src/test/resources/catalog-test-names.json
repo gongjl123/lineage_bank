@@ -1,0 +1,9 @@
+{
+  "format_version": 2,
+  "sources": [{"file": "synthetic-test.xlsx"}],
+  "entries": [{
+    "source_type": "east", "table_name_en": "ACCOUNT", "table_name_cn": "测试账户",
+    "field_name_en": "ID", "field_name_cn": "测试编号", "source_file": "synthetic-test.xlsx",
+    "source_locations": ["A2"]
+  }]
+}

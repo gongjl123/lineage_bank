@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "date": "2026-11-17",
+  "scope": "Git范围独立复制、七模块离线编译打包、最新三组件验证与构建",
+  "backend": {
+    "modules": 7,
+    "jdk": 17,
+    "command": "mvn -o -DskipTests package",
+    "result": "BUILD SUCCESS",
+    "testsExecuted": false
+  },
+  "frontend": {
+    "dependencies": "npm ci --offline",
+    "quality": "passed",
+    "browser": "passed; mocked HTTP",
+    "productionBuild": "passed",
+    "javaPreviewSync": "passed in isolated checkout"
+  },
+  "databaseWrites": false,
+  "serviceStarted": false,
+  "hostReference": "read-only source comparison; no full host build",
+  "note": "本轮未执行真实数据库回归；历史数据库验证报告不作为本轮完整验收。"
+}

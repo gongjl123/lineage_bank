@@ -6,7 +6,47 @@ target/
 .idea/
 .vscode/
 uploads/
-var/
+# Keep only the two confirmed delivery trees under version control.
+/var/*
+!/var/内网迁移交付-V13-20261109/
+!/var/前端三组件交付-20261111/
+/var/内网迁移交付-V13-20261109/*.zip
+/var/前端三组件交付-20261111/*.zip
+/var/前端三组件交付-20261111/SHA256.txt
+/var/前端三组件交付-20261111/验证报告.json
+/var/前端三组件交付-20261111/**/交付清单.json
+# Personal cloud folders and real data exports are never source inputs.
+WPS云盘/
+**/*_有数据.sql
+**/lineage_manual_test_无数据.sql
+**/连接配置.json
+**/connection.json
+**/local-start.json
+/.mvn/maven.config
+# Superseded component exports stay local; use the confirmed delivery source.
+/integration/frontend-components/
+/integration/standalone/
+/integration/standalone-frontend/
+/tools/build-frontend-components.cjs
+/tools/export-independent-lineage.cjs
+# Former local frontend entries; current commands read the delivery source.
+/frontend/src/
+/frontend/*.html
+/frontend/vite.config.js
+/frontend/.env.example
+/frontend/tests/*.mjs
+/frontend/tests/fixtures/components.html
+/frontend/tests/fixtures/components.js
+# Superseded empty-install scripts; retain the upgrade/rollback chain.
+/deploy/血缘首次建表V12查询V4.sql
+/deploy/血缘首次建表V13查询V4.sql
+/deploy/血缘首次建表V14查询V4.sql
+/deploy/血缘系统初始化V13查询V4.sql
+/deploy/血缘系统初始化V14查询V4.sql
+# Rebuilt from the current Vue components before packaging the local Java preview.
+/val-start/src/main/resources/static/assets/vue/
+/val-start/src/main/resources/static/*.html
+*.docx
 sources.local.json
 application-local.yml
 application-local.yaml
@@ -14,3 +54,8 @@ application-local.properties
 *.xlsx
 *.xls
 node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+__pycache__/
+deploy/.env

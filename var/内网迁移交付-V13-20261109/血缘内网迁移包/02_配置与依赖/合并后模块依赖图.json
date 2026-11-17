@@ -1,0 +1,32 @@
+{
+  "val-api": [
+    "val-common",
+    "val-domain",
+    "val-infrastructure"
+  ],
+  "val-app": [
+    "val-api",
+    "val-common",
+    "val-domain",
+    "val-infrastructure"
+  ],
+  "val-common": [
+    "val-domain"
+  ],
+  "val-domain": [],
+  "val-infrastructure": [
+    "val-common",
+    "val-domain"
+  ],
+  "val-start": [
+    "val-app",
+    "val-infrastructure",
+    "val-web"
+  ],
+  "val-web": [
+    "val-api",
+    "val-app",
+    "val-common",
+    "val-domain"
+  ]
+}

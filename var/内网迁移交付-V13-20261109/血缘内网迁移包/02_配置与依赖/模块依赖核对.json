@@ -1,0 +1,263 @@
+[
+  {
+    "模块": "val-api",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-common",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-api",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-domain",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-api",
+    "groupId": "jakarta.validation",
+    "artifactId": "jakarta.validation-api",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-api",
+    "groupId": "com.fasterxml.jackson.core",
+    "artifactId": "jackson-databind",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-app",
+    "groupId": "org.slf4j",
+    "artifactId": "slf4j-api",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-app",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-common",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-app",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-domain",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-app",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-api",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-app",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-infrastructure",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-app",
+    "groupId": "org.springframework",
+    "artifactId": "spring-context",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-common",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-domain",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-domain",
+    "groupId": "com.fasterxml.jackson.core",
+    "artifactId": "jackson-databind",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "org.mybatis",
+    "artifactId": "mybatis",
+    "version": "3.5.19",
+    "scope": "",
+    "本轮验证版本": "3.5.19",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "org.mybatis",
+    "artifactId": "mybatis-spring",
+    "version": "3.0.3",
+    "scope": "",
+    "本轮验证版本": "3.0.3",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "org.slf4j",
+    "artifactId": "slf4j-api",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "org.springframework.boot",
+    "artifactId": "spring-boot-autoconfigure",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-common",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-domain",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "org.springframework",
+    "artifactId": "spring-context",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "org.springframework",
+    "artifactId": "spring-jdbc",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "com.alibaba",
+    "artifactId": "druid",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "1.2.16",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-infrastructure",
+    "groupId": "com.networknt",
+    "artifactId": "json-schema-validator",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "2.0.0",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "org.slf4j",
+    "artifactId": "slf4j-api",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-common",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-domain",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-api",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "com.icbc.val",
+    "artifactId": "val-app",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "${project.version}",
+    "处理": "已有直接依赖，复用内网版本"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "org.springframework.boot",
+    "artifactId": "spring-boot-starter-web",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "由现有 BOM 管理",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "org.springframework.boot",
+    "artifactId": "spring-boot-starter-validation",
+    "version": "",
+    "scope": "",
+    "本轮验证版本": "3.5.7",
+    "处理": "核对现有传递依赖后，按需补充直接依赖"
+  }
+]

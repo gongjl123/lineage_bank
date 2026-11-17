@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageBusinessReadMapper">
+    <resultMap id="Edge" type="com.icbc.val.infrastructure.entity.LineageBusinessEdgeEntity"><constructor>
+        <arg column="source" javaType="java.lang.String"/><arg column="target" javaType="java.lang.String"/>
+        <arg column="evidence" javaType="_long"/><arg column="matched" javaType="_long"/><arg column="direct" javaType="_long"/>
+        <arg column="selected" javaType="_long"/><arg column="mapped" javaType="_long"/><arg column="selected_mapped" javaType="_long"/>
+        <arg column="scoped" javaType="_boolean"/><arg column="bytes" javaType="_long"/>
+    </constructor></resultMap>
+    <resultMap id="Lines" type="com.icbc.val.infrastructure.entity.LineageEdgeLinesEntity"><constructor>
+        <arg column="source" javaType="java.lang.String"/><arg column="target" javaType="java.lang.String"/><arg column="lines" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <sql id="Candidates">
+        <if test="query.direction == 'downstream' or query.direction == 'both'">
+            SELECT r.id,r.source,r.target,r.source_parent,r.target_parent,r.detail FROM ${table} r
+            WHERE r.view_name=#{business.view} AND r.kind='EVIDENCE' AND
+            <choose><when test="query.level == 'table'">r.source_parent</when><otherwise>r.source</otherwise></choose> IN
+            <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+        <if test="query.direction == 'both'">UNION</if>
+        <if test="query.direction == 'upstream' or query.direction == 'both'">
+            SELECT r.id,r.source,r.target,r.source_parent,r.target_parent,r.detail FROM ${table} r
+            WHERE r.view_name=#{business.view} AND r.kind='EVIDENCE' AND
+            <choose><when test="query.level == 'table'">r.target_parent</when><otherwise>r.target</otherwise></choose> IN
+            <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+    </sql>
+    <sql id="Link">
+        EXISTS (SELECT 1 FROM ${table} l WHERE l.view_name=#{business.view} AND l.kind='BUSINESS_LINK'
+            AND ${sourceFilter} AND l.code=#{business.tag} AND l.severity='${mode}' AND l.target=f.id)
+    </sql>
+    <sql id="Flags">
+        SELECT
+        <choose><when test="query.level == 'table'">f.source_parent</when><otherwise>f.source</otherwise></choose> AS source,
+        <choose><when test="query.level == 'table'">f.target_parent</when><otherwise>f.target</otherwise></choose> AS target,
+        CASE WHEN <include refid="Link"><property name="sourceFilter" value="l.source IS NULL"/><property name="mode" value="DIRECT"/></include> THEN 1 ELSE 0 END AS matched,
+        CASE WHEN <include refid="Link"><property name="sourceFilter" value="l.source=#{business.root}"/><property name="mode" value="DIRECT"/></include> THEN 1 ELSE 0 END AS direct,
+        <choose><when test="!constrained.isEmpty() and query.level == 'column'">
+            CASE WHEN f.target IN <foreach collection="constrained" item="id" open="(" close=")" separator=",">#{id}</foreach> THEN 1 ELSE 0 END AS scoped,
+            CASE WHEN <include refid="Link"><property name="sourceFilter" value="l.source=#{business.root}"/><property name="mode" value="PROVEN"/></include> THEN 1 ELSE 0 END AS selected,
+        </when><otherwise>0 AS scoped,0 AS selected,</otherwise></choose>
+        <choose><when test="sqlite">
+            CASE WHEN json_extract(f.detail,'$.sql_analysis.supplies_target_value')=1 THEN 1 ELSE 0 END AS supplies,
+            CASE WHEN json_extract(f.detail,'$.mapping_applied')=1 THEN 1 ELSE 0 END AS mapped,
+            json_extract(f.detail,'$.business_line') AS line
+        </when><otherwise>
+            CASE WHEN (CAST(f.detail AS json)-&gt;'sql_analysis'-&gt;&gt;'supplies_target_value')='true' THEN 1 ELSE 0 END AS supplies,
+            CASE WHEN (CAST(f.detail AS json)-&gt;&gt;'mapping_applied')='true' THEN 1 ELSE 0 END AS mapped,
+            (CAST(f.detail AS json)-&gt;&gt;'business_line') AS line
+        </otherwise></choose>
+        FROM (<include refid="Candidates"/>) f
+        <where>
+            <if test="query.level == 'table'">f.source_parent IS NOT NULL AND f.target_parent IS NOT NULL
+                <if test="!query.includeSelf">AND f.source_parent!=f.target_parent</if>
+            </if>
+            <if test="query.level == 'column' and !query.includeSelf">f.source!=f.target</if>
+            <if test="!query.includeConstants">AND f.source NOT LIKE 'constant:%'</if>
+        </where>
+    </sql>
+    <sql id="UpstreamAllowed">
+        ((MAX(scoped)=1 AND SUM(selected)&gt;0) OR
+        (MAX(scoped)=0 AND MAX(supplies)=1 AND (target!=#{business.root} OR SUM(direct)&gt;0)))
+    </sql>
+    <sql id="Allowed">
+        <choose><when test="business.purpose.name() == 'FIELD'">
+            <choose><when test="query.direction == 'upstream'"><include refid="UpstreamAllowed"/></when>
+                <when test="query.direction == 'downstream'">MAX(supplies)=1</when>
+                <otherwise>((source IN <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach> AND MAX(supplies)=1)
+                    OR (target IN <foreach collection="query.ids" item="id" open="(" close=")" separator=",">#{id}</foreach> AND <include refid="UpstreamAllowed"/>))</otherwise></choose>
+        </when><when test="query.valueOnly">MAX(supplies)=1</when><otherwise>1=1</otherwise></choose>
+    </sql>
+    <sql id="Grouped">
+        SELECT source,target,COUNT(*) AS evidence,SUM(matched) AS matched,SUM(direct) AS direct,
+            SUM(selected) AS selected,SUM(mapped) AS mapped,SUM(CASE WHEN selected=1 THEN mapped ELSE 0 END) AS selected_mapped,
+            MAX(scoped) AS scoped
+        FROM (<include refid="Flags"/>) flags GROUP BY source,target HAVING <include refid="Allowed"/>
+    </sql>
+    <sql id="LineArray">
+        <choose><when test="sqlite">json_group_array</when><otherwise>json_agg</otherwise></choose>
+        (DISTINCT CASE WHEN length(line)&gt;0 AND (scoped=0 OR selected=1) THEN line ELSE NULL END)
+    </sql>
+    <select id="count" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM (<include refid="Grouped"/>) edges
+    </select>
+    <select id="edges" resultMap="Edge" useCache="false" flushCache="true" timeout="30">
+        SELECT source,target,COUNT(*) AS evidence,SUM(matched) AS matched,SUM(direct) AS direct,
+            SUM(selected) AS selected,SUM(mapped) AS mapped,SUM(CASE WHEN selected=1 THEN mapped ELSE 0 END) AS selected_mapped,
+            MAX(scoped) AS scoped,
+            <choose><when test="business.view != 'mapped'">0</when>
+                <when test="sqlite">length(CAST(<include refid="LineArray"/> AS BLOB))</when>
+                <otherwise>octet_length(CAST(<include refid="LineArray"/> AS text))</otherwise></choose> AS bytes
+        FROM (<include refid="Flags"/>) flags GROUP BY source,target HAVING <include refid="Allowed"/>
+        ORDER BY source,target LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <select id="lines" resultMap="Lines" useCache="false" flushCache="true" timeout="30">
+        SELECT source,target,CAST(<include refid="LineArray"/> AS text) AS lines FROM (<include refid="Flags"/>) flags
+        WHERE (source,target) IN <foreach collection="pairs" item="pair" open="(" close=")" separator=",">(#{pair.source},#{pair.target})</foreach>
+        GROUP BY source,target ORDER BY source,target
+    </select>
+    <select id="nodeSizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT id,NULL AS detail,
+        <choose><when test="sqlite">length(CAST(detail AS BLOB))</when><otherwise>octet_length(detail)</otherwise></choose> AS bytes
+        FROM ${table} WHERE view_name=#{business.view} AND kind='BUSINESS_NODE' AND code=#{business.tag} AND target IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach> ORDER BY id LIMIT 201
+    </select>
+</mapper>

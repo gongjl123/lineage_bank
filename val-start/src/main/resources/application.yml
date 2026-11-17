@@ -1,0 +1,40 @@
+server:
+  port: ${LINEAGE_PORT:8770}
+
+spring:
+  config:
+    # 本地凭据不进入源码；兼容项目根目录及 val-start 目录启动。
+    import:
+      - optional:file:./var/gaussdb-test/application-local.yml
+      - optional:file:../var/gaussdb-test/application-local.yml
+  application:
+    name: lineage-bank
+  servlet:
+    multipart:
+      max-file-size: 64MB
+      max-request-size: 256MB
+
+# 独立本地启动所需的连接信息；内网迁入不复制本文件。
+# 查询、发布、规模、缓存和调度参数使用 Java 默认值，需要时按属性名覆盖。
+lineage:
+  database:
+    managed-data-source: false
+    table-prefix: ${LINEAGE_DB_TABLE_PREFIX:lineage_}
+    initialize-schema: ${LINEAGE_INITIALIZE_SCHEMA:false}
+    backend: ${LINEAGE_DB_BACKEND:gaussdb}
+    url: ${LINEAGE_DB_URL:jdbc:postgresql://192.168.127.128:5432/regulation}
+    schema: ${LINEAGE_DB_SCHEMA:lineage_manual_test}
+    username: ${LINEAGE_DB_USERNAME:${lineage.local.username:}}
+    password: ${LINEAGE_DB_PASSWORD:${lineage.local.password:}}
+    connect-timeout-seconds: ${LINEAGE_DB_CONNECT_TIMEOUT_SECONDS:10}
+    socket-timeout-seconds: ${LINEAGE_DB_SOCKET_TIMEOUT_SECONDS:0}
+    pool:
+      max-active: ${LINEAGE_DB_POOL_MAX_ACTIVE:8}
+      max-wait-millis: ${LINEAGE_DB_POOL_MAX_WAIT_MILLIS:5000}
+      validation-timeout-seconds: ${LINEAGE_DB_VALIDATION_TIMEOUT_SECONDS:3}
+  catalog:
+    dqc-enabled: ${LINEAGE_DQC_ENABLED:true}
+    dqc-schema: ${LINEAGE_DQC_SCHEMA:}
+    # 仅供本地离线初始化工具导入种子，业务运行不依赖这些文件。
+    mapping-file: ${LINEAGE_MAPPING_FILE:}
+    name-dictionary-file: ${LINEAGE_NAME_DICTIONARY_FILE:}

@@ -1,0 +1,1698 @@
+{
+  "参考工程": "F:\\大模型\\项目\\工商银行\\project\\val-app\\val-app",
+  "说明": "按相对路径增量合入；公共类复用；不覆盖内网 Application、公共异常、POM 或整个配置文件。",
+  "统计": {
+    "新增": 260,
+    "复用内网，不覆盖": 13,
+    "仅本地验证，不迁入": 5
+  },
+  "文件": [
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/AssetLineageQueryService.java",
+      "源码摘要": "285668a2f8471545e1d3543d2eec7b98ae0c0c272e3809cb4a8b6f6255b30430",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/AssetLineageRelationDTO.java",
+      "源码摘要": "027b8003b1afe07a07ae5ad0c00ce943a22ba71c8c464a3b456e3053e81393fc",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/AssetLineageResolutionDTO.java",
+      "源码摘要": "8d88bde7d2883046987e8d8ebbe552a02916f444ba8df3a085713c906e8cf504",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/AssetLineageResultDTO.java",
+      "源码摘要": "dc6b4de97248d232427aa0249d3a04d22befdf6ce6dca390a141e171ae5e70db",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/AssetLineageSummaryDTO.java",
+      "源码摘要": "eefa9dfe13ca35ef3a536db952f1e17aac6a1aa3a10bd7c75b39459900c7a243",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageAssociatedTablesDTO.java",
+      "源码摘要": "3d71cbec7b802f3cdbd11a41b54bce07e9a78a7da5f381ae819557d3ce352780",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageAssociatedTablesSummaryDTO.java",
+      "源码摘要": "5081969cc2b44d3c0cbee9602ddbd6b434db3330ba656307eecb6b1b41a8dae1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessBranchDTO.java",
+      "源码摘要": "14d5bfe9b148d22567a57d0593abf92454cfa8383fca8215986f0b295a31f812",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessBranchesDTO.java",
+      "源码摘要": "dc8e5afdc4b83b9a0025b5ae51b5b18610362475b6f9cc386418943c0e177dbb",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessEvidenceDTO.java",
+      "源码摘要": "6f3ce51c1dd1af3df53600f8a96b3aaa210854dd52f705640eb91764250e8e1f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessFilterDTO.java",
+      "源码摘要": "a77695fbeef9a07c2c7fa3cf3270cae69fcbcb41e1d0740240927fe9e775b0c2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessGraphDTO.java",
+      "源码摘要": "259290b6d3611d3756a03322018fd28a041d0c3d0215daa70f680887def52349",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessLabelDTO.java",
+      "源码摘要": "c4bf8e3d122d2a785971c5b7e12f471a135f78bbf72241b1e15442416c94966b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessLabelEvidenceDTO.java",
+      "源码摘要": "aa4dfcc65c4bfc275552c706c139ab2e01632013d1444219e7afcb30893a4abb",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessLabelSourceDTO.java",
+      "源码摘要": "22da26f420a9c0765022405ceb894af0d0080d16c9853a999a60aa946738610f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessProofDTO.java",
+      "源码摘要": "0d8441c768b53c4ffdda315050c1278daffe5c04039ac6142a1bbd339c3059ad",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessTagDTO.java",
+      "源码摘要": "f9b70f720c2c5ec14d56bb66a169dcece37b470d9120515018142f84be9a2461",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageBusinessTagsDTO.java",
+      "源码摘要": "42985d9e9f40617e49416283cc17e8691e1cf3b3251e2d01160aecbada3a83af",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogChangeDTO.java",
+      "源码摘要": "106887179ffef3f1edad11cb3a74f600630fdafd0b2aae11692cf5ec3beff9a4",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogDTO.java",
+      "源码摘要": "c583209af321a2dcd99ee30b905b3c92cb95a3b2ad6d7089f6ea87b490fe4959",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogPreviewDiffDTO.java",
+      "源码摘要": "b02896d91ca183d2fd387274933ae2bed4f336521d9db802d2154dd52310fad9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogPreviewDiffMappingsDTO.java",
+      "源码摘要": "03ab5e61218af0760100e1e0ac61fccf6dc753d6fc349937461e80b388c843a7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogPreviewDiffNamesDTO.java",
+      "源码摘要": "1b2e855e850862f74ce835e6ce7871f80009fb59f4b02c7938b2933e38e4d791",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogPreviewDTO.java",
+      "源码摘要": "f2a8fdfc3af3d00948afca01def72ecd21ab0f5dc0419f345fe77373a752c46a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageCatalogPublicationDTO.java",
+      "源码摘要": "b3f7937b54f7ef022ef5e470b482477b1ea10b150ba2da9de9de9761e08e44a8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageClusterStatusDTO.java",
+      "源码摘要": "a2bec96f1ab38b3137361b3e759d42ac1ffaff1ff93c10082b34cd9337d4a15a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageDefinitionDTO.java",
+      "源码摘要": "6ab6fd4e3db1331e050f194bed51b8d272641622d0aa492887c37db1a0f976e2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageDefinitionsPageDTO.java",
+      "源码摘要": "ccddc5b7662f7ba6ff7aac8ed37d2d9659897fc376c1ada24e5e86d9f875d973",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageDirectionSummaryDTO.java",
+      "源码摘要": "0fc16000b8c1b43e5f6d2804289084fe21505012d8aef079fe95b4b91fe4734e",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageDocumentDetailDTO.java",
+      "源码摘要": "aa9fe39822a26d80e5479eafde3b462ca9a93859dee72218bded85e200d3bd53",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageDocumentDTO.java",
+      "源码摘要": "8bb0e6f09a009dd257fbbf57247bf0ea59f3007cb130f4ad6d8cf87666bdc50f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageDocumentsDTO.java",
+      "源码摘要": "5ae4ac84ae46ae235ef1aef786e9741b4dcba20369239895dd46395adf96092c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageEdgeDTO.java",
+      "源码摘要": "5b73c7a8f226b7d0b17df257b7e156fc470be37210a6480cba89609bdaeaeaf2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageEvidenceDTO.java",
+      "源码摘要": "dd17eaf98f87091ad17df9066e099d76e56c255ac365119aac2b71332e9af4b5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageEvidencePageDTO.java",
+      "源码摘要": "2dc11403f950c23b1b01e45679608658e63c43585e6e2fb6eeb33f063d2842e1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageGraphDTO.java",
+      "源码摘要": "e62edacfc8f2e72aa82f87e8e6cf88e6719a0c2ac284cc68372711d5d741ca95",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageImpactDTO.java",
+      "源码摘要": "35cac74ead7bac28e31ce68602f1feda28f42f3ccebac95b911ed9ca73377ef6",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageImportJobDTO.java",
+      "源码摘要": "5235489ddc482f17485922b38d3667e945170573947d539ebfdc5690da07b5e7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageIssueDTO.java",
+      "源码摘要": "b4f79aa269015d20e29aef44103e601778fe51e87c269873633d168ee33b94f4",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageJobStatusDTO.java",
+      "源码摘要": "d3ffd2ae77d3de1a43ba6e07e52676191fa77f9f08b26caabf0371006cb5dbad",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageJobSubmissionDTO.java",
+      "源码摘要": "69af20054a0967adce5e188ca2c002760e6f8aa0dc88afb06336fb507bdbcacf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageLineDTO.java",
+      "源码摘要": "975f97a1b9ca3984851fd48e0a7eedec2e3be24af144a595d2d490ac1d88701e",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageLinesDTO.java",
+      "源码摘要": "698e13a428d864f4083a9ca87974ed7ccaa8ae7f9a4311f0ca9e521e267745e0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingBasisDTO.java",
+      "源码摘要": "ab6784dcdc032c2a03d77191ef1a0e9e6a78b204ec0d6a5227602c328b3a37c7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingBasisRowDTO.java",
+      "源码摘要": "2b29e392ca90f859da8c74509363b3a3a9df98ed00a3754be406ef2cbc9b7800",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingConnectivityDTO.java",
+      "源码摘要": "843c986b4361ef5f52e7ab164a850d87dbfa1721173b1f8254ad496fb8e7925b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingMemberDTO.java",
+      "源码摘要": "f6812cc73e8ad91f2d3211a7b517a63a4e54b4f8876c8c6cdefb2938dd671b42",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingStatusDTO.java",
+      "源码摘要": "cd23557dfdc8780f013c7cd8d624319332e8669cce02b877db764b282724c89d",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingStatusItemDTO.java",
+      "源码摘要": "40ddb364d9bff3ac860b9f83fb0bee8e099e21d3ec15bf3f9952a63c387e4061",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMappingSummaryDTO.java",
+      "源码摘要": "df1f49c262a9080559d669dd39e15f5c71fe1d8d597102ba7e56ab8f85d8e7d4",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMetadataDTO.java",
+      "源码摘要": "be5c1e831803900e997d1c1c0822c3dc0fe98056a57f5e9cbffcab82180255c9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageMetadataPreviewDTO.java",
+      "源码摘要": "38d8fb30dd57eb753fe0a38aac3ef7a38e14c52eabe92deaf0f149ea25e4d623",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageNameDictionarySummaryDTO.java",
+      "源码摘要": "5a485bd5144464bb3126bd3ba066872b0887cb7801f6be15b6e54f05f83ffd82",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageNodeDTO.java",
+      "源码摘要": "92b18b1fb7512c73fbe2dd60113e6e6b0294653104a74a6a05dc4c7f2b06d1d3",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageNullableFieldDTO.java",
+      "源码摘要": "4ca7630189f15545bd8852d6776f4d413cd5b1e40bac94e74eb26d64016d12be",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageOriginalCountsDTO.java",
+      "源码摘要": "282856f3ffc87949efc8f75e2268b4b95b5ea8ff8cc41434e399407c508ba072",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageReassignmentItemDTO.java",
+      "源码摘要": "fc75ba1042317eb8e5d244acb4c1b65ef936550bb25347b10d2ca9ee39d1a4e1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageReassignmentPreviewDTO.java",
+      "源码摘要": "048d6f9feb53271a5e3ae81cd38887e3854ccc2ee03f27c41bb25caef644219b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageRevisionDTO.java",
+      "源码摘要": "a3ea0c89fda78c1c8ee5e8da724d719057df2977a208443956ad780b37ba88f9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageSourceDTO.java",
+      "源码摘要": "9047afc8142fbe2da84368797ea79466da7021d97ccf5352993c25965cd53ff4",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageSqlAnalysisDTO.java",
+      "源码摘要": "980737476cda7db52786aef6c9ee2e0dc484c036144de7a8f8a5fc7a6c08c254",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageSqlStatisticsDTO.java",
+      "源码摘要": "c2ac2ada19fa840b4ffc7588e575da23d2998b72ce14f213eba037d417dba67a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageStatsDTO.java",
+      "源码摘要": "633fe7a6faf2f9c52e8e8659035b0f00bf27770498d16856586dd44afdcdd1ba",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageTableMappingDTO.java",
+      "源码摘要": "66659b59bb166e8ed9601b80b953fc44daeb2ad777e0ab291e1d554d2bcbf6c8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageTableMappingsDTO.java",
+      "源码摘要": "3b5adb76141f71454f8097387ed88effd3426970d9dbbdcb84ebafc8a6a5ac4f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageTablePathDTO.java",
+      "源码摘要": "98d2aa9596c29576b0dd6e69b4d122258769f840a2b50a37f5893b7bcf8137d2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageUploadCancellationDTO.java",
+      "源码摘要": "83822657d85f3d430f5a9de34e63a3c0491b7147a0a5835fb9ac989edd9e858e",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageUploadFileDTO.java",
+      "源码摘要": "ffce39cbac44ffc5ac7f011bf40c890b4c5ecfed7b2a27cdb20f959699df04c0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageUploadLimitsDTO.java",
+      "源码摘要": "84110e59dff00c6918a15d97b0ce88c88e2031ab6eda433e45f400031a5877c8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageUploadReceiptDTO.java",
+      "源码摘要": "f0b4dd00b8d3ecf5b9ac710b453799ca1fc8c10c03afde2803b964e61cfa38e5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageUploadSessionDTO.java",
+      "源码摘要": "d09847edd40961bd46b4f8227f030398661d3c5d1b77e443531e29adbe2e29dd",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageValueCorrectionDTO.java",
+      "源码摘要": "1e60a63da0fd57243d8f757a65e55747c8499bb6f95bfc21832d4848ac9bcf16",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/dto/LineageWriteResultDTO.java",
+      "源码摘要": "435a255110f9dae0dbd1b12d7e2e8f6f3c510d02672a9ac42796956ded10fbbc",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/LineageImportJobNotFoundException.java",
+      "源码摘要": "06dc8bd913ffca574e53b0a39535dd3a0044c52ee92692bd973e135bc8c9c52c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/LineageImportJobService.java",
+      "源码摘要": "81d750305f72549a4298d9a5db7ab5305d08f95000db1d2c451f31c3934f2417",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/LineageQueryService.java",
+      "源码摘要": "979e0d3a2d9161f9dc99d8ff84de60f11c8b344eae018b86c07753bf7f972d5b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/LineageService.java",
+      "源码摘要": "d2547d54c62a8307830851a5c3910c72901b28ea8db3f9fca26a4c6c639c150f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/LineageUploadException.java",
+      "源码摘要": "c48d73da0dbac5e48cab6ef0a1741be6508580a9f5f2c4041baad833b0696993",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/LineageUploadService.java",
+      "源码摘要": "a1175cf2c0c4349e5f230008b2b09a830724f21a2159519856ceb3f5dc9cdaba",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/AssetLineagePageParam.java",
+      "源码摘要": "3a2b88a2ce421f2a08403988a2216d48931311286d618b60321ea9058644354c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/AssetLineageTableParam.java",
+      "源码摘要": "d1bf06cb8e0b077e3f1e5fee5108e74ca500dadea6385fd4af00674d10e727f9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/AssetLineageTagQueryParam.java",
+      "源码摘要": "bae17ca5adaabf4d949902c4c05cf020db6cd677a288736957d21d2cb30c7b71",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageBranchQueryParam.java",
+      "源码摘要": "3ce46c40925aae9ec356f1083c6de529e8f74bf169ee1da00cbd45824b4ed291",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageBusinessEvidenceQueryParam.java",
+      "源码摘要": "071e596ed215552b04a02c63df6e2c58d180123bba92cf1678ea50d9736ec56c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageCatalogPublicationParam.java",
+      "源码摘要": "ff8f203e46b13f350a8eeefee285251054c1e99a9c433eff5c939a0c30efad57",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageDefinitionQueryParam.java",
+      "源码摘要": "1a1d95b3654d6e53832cbef4bab22498741193d5c488f269b7010d5533b64d77",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageDeleteDocumentsParam.java",
+      "源码摘要": "9baa5116fc97110429d18adaf61f473b56a4dc64cf449480958a1441dc939de9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageDocumentQueryParam.java",
+      "源码摘要": "b7592b12d55367eee546bfac169f03d449f0cefab1e75248869d7face0a8eba4",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageDocumentSelectionParam.java",
+      "源码摘要": "5e15d3f7b8c1e1041c793e0287584236dcab0c3e46fd8dc8770f091237c52774",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageEvidenceQueryParam.java",
+      "源码摘要": "6d3aece5e6c957737b14da34c2769c1eae50e19fc8b275c378dff50a8ef9206c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageImportDecisionParam.java",
+      "源码摘要": "de4cd35b8cba4343c12806be09e31e5032782b861f894b22ff4481f79289425f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageImportDecisionsParam.java",
+      "源码摘要": "bff6eee8557bdc459f0769d4ffda68bc0b289a2174eba21450c6cfb172990aaf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageIssueQueryParam.java",
+      "源码摘要": "771d2b97c70148c3e86782499c5f9024028d2ffcb5d32f37751dada6e9a36035",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageMappingQueryParam.java",
+      "源码摘要": "a01dbc39fa459adbf1b490d6d0aab75e8f1d0719ccc46bb90482fcf8cd8508ee",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageMetadataPublicationParam.java",
+      "源码摘要": "afe7560ce4768650cac5ebfee432897d5f5e47e33f25291ef1c2eeab8d277bb0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageNodeQueryParam.java",
+      "源码摘要": "4a2eb0bd1a35e5f67c3ab0f7a052b03ee57a51f3530c6ab3169369906ef873d7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineagePageParam.java",
+      "源码摘要": "ba5f5e603aa8dc3272151e8de0b306ed535271221aa8dedd9f94e59d57f85b43",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageReassignmentParam.java",
+      "源码摘要": "d28a64023cff5885465d326b93b490b8f37ae3d57d92d2739a8595126030d13e",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageReassignmentSubmission.java",
+      "源码摘要": "81531dbd61b149ec62b8c755cf730dbad76bd83e688f6d29c4669757171e3bfc",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageTagQueryParam.java",
+      "源码摘要": "8febb13bcbe48edc3ba2bd3b41a24c91647b0d97e799e7d2a93cebe019b5aaf3",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageUploadFileParam.java",
+      "源码摘要": "0816c1751b57e9fac96ad1c293397c3a4a182fd425a157d7acb93e7588636a60",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-api/src/main/java/com/icbc/val/api/lineage/param/LineageUploadManifestParam.java",
+      "源码摘要": "b9996ea65f045afa131cd6f10ab3ecddce094dbf72a0239a5fb8fa88429355dd",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/AssetLineageQueryServiceImpl.java",
+      "源码摘要": "a0175b2de57d78b268ec66f3e9f6acb586b9b0b063e3cac84a105f611cf1797b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/CommitUncertainException.java",
+      "源码摘要": "696a77400288d8f44e41290526a642ebdf71e47d1b00c86d2d5164181678e46a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/converter/LineageJobResultPersistence.java",
+      "源码摘要": "ee6f1be875f931809842aba4c99eea4248db78332e205c8b72f2c64b30d0dea0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/converter/LineagePages.java",
+      "源码摘要": "d3f336f8687c806a852e6953b19def2a0021ce351fb206aa13e4891f537d8b3d",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/converter/LineageResponseConverter.java",
+      "源码摘要": "3845d62f8fae22dbaa209be85aa907c4106f23a5cf3fb88b96d9a473fc682d34",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/ImportConflictResolver.java",
+      "源码摘要": "0775df95d6f3fbf52cba0dd4477740cf1547fa91391211b8a35e7735d8c08fb6",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageImportJobServiceImpl.java",
+      "源码摘要": "84c8048cf64b92271e7b9d6045bb1bf71355cc941a810d168824934f2e720f24",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineagePublicationBudget.java",
+      "源码摘要": "d06d1d8300f4661b9d66a72a2e7e8f3d0bc13f54da0c859747ca7cc172f52333",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageQueryServiceImpl.java",
+      "源码摘要": "235feeebd97309d05569ef4b70442c7f0954a7cbb148f62826ce46db3006a0a8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageReadAssetQueries.java",
+      "源码摘要": "fab1c3a8a19d0a111b46c372978bc71f8b225594460cd109fc5987c7481ad568",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageServiceImpl.java",
+      "源码摘要": "4fa7ce8ad462d4cbaa2eb8b1739be45c24178b52775095a5c1070ff75e6f222a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageUploadServiceImpl.java",
+      "源码摘要": "50f156c09cb492c46b5d12496fe15c74f79b63b829bf5cc9a7b0f8e48ab1ac03",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/PublicationAlreadyCommitted.java",
+      "源码摘要": "6abff4fbb0a426301e16390c3b109244fa034e323368b8194ba311211af77752",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/SharedFiles.java",
+      "源码摘要": "81d2ae142bd8af9945860c4a5c3906f0419abc90878a1a974699e1099cba136c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/WriteSession.java",
+      "源码摘要": "f490d58065598020a6005d544606e58bfcf3786b41c0c87ea0c02aeda12c6ed9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-app/src/main/java/com/icbc/val/app/config/LineageSchedulingConfig.java",
+      "源码摘要": "64100a8b3d3213ee8f8fff96e5d4174d8ef66e53b0a241399d704204d9bd171f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/error/CommonErrorCode.java",
+      "源码摘要": "415d86019d248c98c5003cbd481420d252234cc23b6b1985fa77e850e2dca864",
+      "内网原文件摘要": "415d86019d248c98c5003cbd481420d252234cc23b6b1985fa77e850e2dca864",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/error/IErrorCode.java",
+      "源码摘要": "52b33849e4df75a8a77279fa950286c1387e0836ec9327591f9896460e7a5915",
+      "内网原文件摘要": "52b33849e4df75a8a77279fa950286c1387e0836ec9327591f9896460e7a5915",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/error/LineageErrorCode.java",
+      "源码摘要": "133d8cd0b648b11fbe637b831ce89a1e40e0cead523f55985e9d75f37f5ab508",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/exception/BizException.java",
+      "源码摘要": "845da424fd54a1c8893b80189a751ef35814b064004d51e52efcd81ce2c582ed",
+      "内网原文件摘要": "845da424fd54a1c8893b80189a751ef35814b064004d51e52efcd81ce2c582ed",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/exception/LineageBizException.java",
+      "源码摘要": "176420bbafeeb7c15f1484f359616a0e238843b7230d15d5a1ac750ce862be48",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/exception/LineageDataValidationException.java",
+      "源码摘要": "d60665e3d70852ea31eed142af97f13dc8c40d1c1de01f42b1f2505bc3ee9ef0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/exception/LineageStorageException.java",
+      "源码摘要": "c149d70d0e607de9443022ed062340a280c9785c01a1d87f94426fed1e36ce6f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/PlainPage.java",
+      "源码摘要": "362d648499f7d18a2422a125ad2a582ed8ffdb38226bf31af7b34a25eea4a1e8",
+      "内网原文件摘要": "bdf54f7c570e4cb8491de6238450f5ca247b1804105ecd6a6e5a83b41a5d109d",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/PlainResult.java",
+      "源码摘要": "9da37c646d8aa2600f3fe8b5cfd427200ba97e7cd30e50cf81dcb908b864ecb0",
+      "内网原文件摘要": "9da37c646d8aa2600f3fe8b5cfd427200ba97e7cd30e50cf81dcb908b864ecb0",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/success/CommonSuccCode.java",
+      "源码摘要": "0e11c54da71e09f005013ba93ad6dddd23460912fa2915a2a84c0b4a5bb6a255",
+      "内网原文件摘要": "0e11c54da71e09f005013ba93ad6dddd23460912fa2915a2a84c0b4a5bb6a255",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/success/ISuccessCode.java",
+      "源码摘要": "f94d8a987f452e8f661349a465e7e8db1d38ff65227c79708400a8a447591fd1",
+      "内网原文件摘要": "f94d8a987f452e8f661349a465e7e8db1d38ff65227c79708400a8a447591fd1",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/audit/AuditEventType.java",
+      "源码摘要": "6933e354097ecc9542d0df707e97e59bc6d6b64510f359b838936583ce923c70",
+      "内网原文件摘要": "6933e354097ecc9542d0df707e97e59bc6d6b64510f359b838936583ce923c70",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/CatalogBundle.java",
+      "源码摘要": "e6df06c99f9220d6af06d3801b3a71121d566d813aa3b4916e3e01e0d4fe2a22",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/DqcColumn.java",
+      "源码摘要": "910b7cb5bb4f527da8d2eeeb52771f3606004bebb50386c5c7fa12be21fde333",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/DqcMetadataCatalog.java",
+      "源码摘要": "bf149d61b33e0f7f567ffaf19be5e3c13557067415fb23835b8c290d3513f7cf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/DqcTable.java",
+      "源码摘要": "931953abdc036152105647eb36390481a9c7fe5de8d47b0d8883eed6321c39ae",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/NameDictionary.java",
+      "源码摘要": "f5b40dc3a317219ea13a18b0a31737105f2c56d2edc0641faee3805621b1f50c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/QualifiedReference.java",
+      "源码摘要": "6047404e2e402210b405c8c7690736bceb30627e17b04aa72d02913166078735",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/catalog/TableNameMapper.java",
+      "源码摘要": "78c89d204280188928cc9d5c404631265c85ef393c991c7646df9a2a1d52a870",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/DatabaseRevision.java",
+      "源码摘要": "1d2b4d4a6e001b68692798779496374f71e3fb6428950cf75e631ae282ac0ffa",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/Derivation.java",
+      "源码摘要": "badc5950eefc02f36608a5de2c0abef49125fc58483648029ce8f8820ee6d193",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/enums/BusinessLine.java",
+      "源码摘要": "ebdf18fdc0b1867ee5ae5cf58676d2cb648fae5cdd227242738ab1c4421a19d2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/enums/SourceKind.java",
+      "源码摘要": "0db63e7e1a1c93289651713c5f87517b87d3a43aceb7a47ca8e3f04ffba22c86",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/exception/LineagePublicationLimitException.java",
+      "源码摘要": "a17b486a6119825f7a030c12e56452456630a15ee7c6535ebaafd2f9ca8cf0f5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/exception/LineageReadLimitException.java",
+      "源码摘要": "5bb3df54601f9eac858124c33cb4268cffcf317fdc0089cc218ca08e6f3d18f9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/exception/LineageReadProjectionException.java",
+      "源码摘要": "6ec40082b8e68690e8eaac08cd4749f88217cc727ad49e89a196ca2798ce8fd0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/exception/LineageReadVersionException.java",
+      "源码摘要": "9f7354d3dceaa6037ee5da7b5057549b95c9b78146432fc7c3adbe3c1f8606a3",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/exception/WriterBusyException.java",
+      "源码摘要": "251524c35e680e49eed3cad9ab96d9997f7dfb0568fe51aa45b3a053fe5b2424",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/BusinessIndex.java",
+      "源码摘要": "25c94f9424977cb85784ef4b1b8f3102333572c24c021d3b3fcedcffecb7f090",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/BusinessLabelResolver.java",
+      "源码摘要": "54e79c32e5b7dafd7f63eea881e88cc3c05b3bbd13c7686dbd7a33114841d08d",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/GraphRecord.java",
+      "源码摘要": "d584ddc99c0adf64c4f006b2ac111e11f94e6ac6d11fb229fdb02eab11ff818b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/LineageGraph.java",
+      "源码摘要": "666a090ebbebbc5724041d9f9c4edad2fecec0730126c37cc75017cf6005b6bf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/LineageReadBusinessGraph.java",
+      "源码摘要": "f3f7f66f821073b820242925b7a4422fb1de879220274587ce1e66779ceb1e80",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/LineageReadGraph.java",
+      "源码摘要": "e003d7a45f3b741211be3f1fd86948ff8a2cc07a525c9d1baffc756c5a2fd408",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/MappedLineageGraph.java",
+      "源码摘要": "310109167131d52648a73c4d0a07601c10d14a6d3b6b40f6db014d182b0f5896",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/ScopedReference.java",
+      "源码摘要": "5f5ddf203479ea9be88958362f364e3c14630c5e7448f26a529c7b99e74fea36",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/ValueLineageDecider.java",
+      "源码摘要": "bd99dea2012b2141f89142968b4314354a5ce71ff6d3116e3cb35c8b5bd48223",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/graph/ValueLineageDecision.java",
+      "源码摘要": "0fec9d356b7279158b142275202f5d539c4e378365c2d2ee570178365bbe675c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/ImportBatch.java",
+      "源码摘要": "c3ae876be285c2b9b72473db64afe0a5686cf5cb6e70b10b025a887b710514c6",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/ImportDecision.java",
+      "源码摘要": "c4c45f7c0442abb12f84d020a075296ed416e0632fe73d476a66bd13d6267edf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/ImportFile.java",
+      "源码摘要": "b47241653f15885a4da910e432d1e572adf0606a6b171dd0638f85770d994596",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/ImportProgress.java",
+      "源码摘要": "b8698b5768e907be35370c21e3eaceaaebc561509bca7004a4e4cb1fd92cc5a8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/ImportScope.java",
+      "源码摘要": "8c1dabb0720f469408ef1d3215b1266662b58a02dedc1b654393b793da6b79f5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageDocumentDO.java",
+      "源码摘要": "4fbd61b17f2b2d30a568c5b5c0b1ccc46da79cf8df90588851647395fa2146b5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageDocumentIds.java",
+      "源码摘要": "753ad0e71881016592ea9076bc156aeead2f96d768e25b862ba74d879bf2f7e1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageIssue.java",
+      "源码摘要": "1ab058210d3f685b470d694920d36ca63367927d202a4176e3782a738c223b80",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineagePublicationInputDO.java",
+      "源码摘要": "9b602006285924a6af4d5c7fc0104e03e2b63805972e69357a1ff06b6cf5d0d2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineagePublicationLimitsDO.java",
+      "源码摘要": "ce38f2323d667558d0c477baa92509860a226a7e2af28c998cf069b2d0586976",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineagePublicationSizeDO.java",
+      "源码摘要": "db64cd6cd43ea2e5845fb357e24bc1be61fdb58350065bd5194bbab158d3b5c7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageQueryMode.java",
+      "源码摘要": "1b831b1bda77a2370f7790eb63f6ec892bb18a92e130275f269939e0f26184ec",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageSharedRecordDO.java",
+      "源码摘要": "2eab654e856cd93bb631c6122c1a06ec1bd97aa0d6c647f8dc99406b4d0295c3",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageSnapshot.java",
+      "源码摘要": "a4cf8f7cfee07cc9cca55828a6a74ac853b801c1a1761e01d8f923c9dbc7510a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageSource.java",
+      "源码摘要": "6a7f1cf0579a9264079982b239ec775010b5b25a28bc089c0c9f9c1a126a8582",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageStoredDocumentDO.java",
+      "源码摘要": "db71793de286f7d0492a5717c929aae7a382906391b701fc074bd1df49568ad7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LoadedState.java",
+      "源码摘要": "549c71ccb893f6622b89f7de1cc8237a4db155c81c7feb72e93a6d91fcc434e4",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/NormalizedDocument.java",
+      "源码摘要": "a019ff7616e92ece5fc4dfcf91a4b7150ee8b82f47210d7361d60c6675e4557c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageBusinessQueryDO.java",
+      "源码摘要": "2f6ca62ba2597731099bbbc34fe8a0530ae1fa7020edea4daa709ec0193fd7bf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageDocumentMatchDO.java",
+      "源码摘要": "18f0f48a66036a554247f03a480ea551616cd659c8983a833bc7e5ee406107f6",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageDocumentPageDO.java",
+      "源码摘要": "dc19fb20b3da7f06addc51aae3d6c52b8c7b70d9a9d808ca914b97d9d6555dae",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageDocumentQueryDO.java",
+      "源码摘要": "ffda1de03d6f2510632dfffb5abbfc7aae13c2f76bb31f0136f8972471cbb1a9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNameMatchDO.java",
+      "源码摘要": "853c41f91a38a774c596c3d90c8aeec0ad926fc5546fc171c6f31bf938dfb650",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNeighborDO.java",
+      "源码摘要": "57fc500648a6d412eb339f82c8aa6e04ca68a93c62908fe708d9318abe2271cc",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNeighborQueryDO.java",
+      "源码摘要": "473492fbebc45c98ec14031b42bb16d81fb82240aa7d30fc700e15d7703373cc",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNodeSearchDO.java",
+      "源码摘要": "7f2c5b765b03f8ea636644fa2c53439efafd01b1400f9e9266c7e0dcc04d02f3",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageProjectionQueryDO.java",
+      "源码摘要": "d2b19e2bc5f2cbf72ab5eb50de0f5e680e90409fbf37195f174568caa7336598",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageProjectionRecordDO.java",
+      "源码摘要": "74b8036632a371cfd01f95377c784eff8902aa5b33382963694f7d00f1f190ce",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageQueryRecordDO.java",
+      "源码摘要": "ce469a7269cd73371a3b859f6baa9059cc50fbb06ed84ddeaebaaa3857a971d9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageReadPageDO.java",
+      "源码摘要": "4c1122c0ea278552997f192f2cafb9ee3c8b762962758e4ae101fa23df055a3a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageRecordPageDO.java",
+      "源码摘要": "3819d9402176c742828741419cb90b0ef302d4263fad515cc46c71aa917a3447",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageRecordQueryDO.java",
+      "源码摘要": "454daa7de9ce96c830bda80f0f2860456c21157006d2e5e1f867d1bbad9a4866",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/repository/DqcMetadataRepository.java",
+      "源码摘要": "55dc62f88d34d7fea7ee82e24f86be6bee4c043d9af65ce9c4cd273534b017a7",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/repository/LineageFileRepository.java",
+      "源码摘要": "39900a9e4d9e0708d94c2dd3286fd121c46824425d111454fb4bcd7adc2c9a78",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/repository/LineageReadRepository.java",
+      "源码摘要": "0033f26ab42c2d0ad1f2b1ba18030858bf595c376a3efe68c68a9a96334aee28",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/repository/LineageRepository.java",
+      "源码摘要": "3a1ad301ddce380627247c7eb58332cb1a5c51beba07069c071a3d552ae9d49f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/util/LineageDigestUtils.java",
+      "源码摘要": "7456c58576e582de403f2dd6b4d096c7ad5e2c237c29b62044cac9126ab38032",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/WriteLease.java",
+      "源码摘要": "129b086cb19b5de31570198d3c33d27fc7c4d14d8d2f5c583a0df56e78d46da1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/PageQueryParam.java",
+      "源码摘要": "d8ffbf2cfed7d7f6dc04495579f9cc39b93b45816cd9167da5719c48273961f8",
+      "内网原文件摘要": "22346b8d41a9f4cedadefe7f15205c802b3a5d6f7ef18dd49755eeb24ea539b2",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/config/LineageStorageConfig.java",
+      "源码摘要": "e965952df403e7bb958a3786f623e8de53dedc3ca153bfc00c3b24d5437a053f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageBusinessEdgeEntity.java",
+      "源码摘要": "325b0ffe78a0c4b5bba10fd9333b654685e0c083417dfca54fe17a3485620c23",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageCatalogReleaseEntity.java",
+      "源码摘要": "066dbb40aa67c437a0616347bc16f4c8e4a06eff9da5371218f49a8f2520d118",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageCodeCountEntity.java",
+      "源码摘要": "0d3ffdf384afb19a8b386b1d6d30bbde695b44025eab601aa9574f329b502a90",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageDocumentContentEntity.java",
+      "源码摘要": "73a0e482984f26ed0324549958e9f07f0f8c74476743bf9216d3d5d2293fe392",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageDocumentEntity.java",
+      "源码摘要": "40a90716d927dc734b6ea106c11a55a1bdeea13759ec09874a1d0a38610572d2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageDocumentHashEntity.java",
+      "源码摘要": "15574f3162f0fb0b6fe0636ef887b7851bf12672644c65227726f93682d7b5de",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageDocumentManifestEntity.java",
+      "源码摘要": "58ba66a1f3db7a6cbbca8e9f13df79438db26d9835a5091b9359f75d85fb602a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageDqcColumnEntity.java",
+      "源码摘要": "55835b08dd99d9b58f5e40bebf8f8cbec2fec563baf5e46e282842e9828d7a52",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageDqcTableEntity.java",
+      "源码摘要": "978e71e5c37bc6b5e6d1f7672fa87b0075de270a4684b61345418697e089e4c0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageEdgeLinesEntity.java",
+      "源码摘要": "c8d38bba7b6aad2bf3dd66176a79c321659b1e802c683288fe6296169caadb3d",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageFileContentEntity.java",
+      "源码摘要": "2f82104a2fc732bc292ede50349b2eb89506dc846673dfd9925cc477cc30ca16",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageImportDetailEntity.java",
+      "源码摘要": "c54534bdb9b5925723f4b45a59e84f3d0413ee4f69d807ba38adf9022c4793d6",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageImportDocumentEntity.java",
+      "源码摘要": "68f93864ba0249e58bcb38b8c48fe9c7c228ff9b052d224df74da9c9a1526f9c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageImportIssueEntity.java",
+      "源码摘要": "f4f4d8912417f2fd292af05f77ee63a2e585b084ac692d6c964f887ef39f7c7d",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageImportRecordEntity.java",
+      "源码摘要": "ba693dbf87bb18186568b2b52ad2bc686e2da798fbd5eb5efbc39b76ac4424b9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageNeighborEntity.java",
+      "源码摘要": "a6d20ba36f4d295ee252ee26ea57369a04c324131a1bab241f8c000719cba3e5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageNodeMetricsEntity.java",
+      "源码摘要": "b4b37dcc4cd829291fbdf474a9451b9febfea83b3bf0e3c6b93ba63a526ab5d1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineagePayloadEntity.java",
+      "源码摘要": "ee021d7a909541c3be3860ffd42d81caf995089ca636efe9c4d6277cd3b4c454",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageProjectionEntity.java",
+      "源码摘要": "09c3ed5dcbf3a3f37921304bf1dd15f5df9477a7f543ccc891ec7b25e0894a30",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineagePublicationEntryEntity.java",
+      "源码摘要": "5143367c12daa9360deb04162de5ed729406109cb23844923167fb3a3a0868c8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageQueryDetailEntity.java",
+      "源码摘要": "d1bdba60f3b9788175d60314ae722edcc6fd1ba3bd4d5cef74fd93237b9e214f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageReadTotalsEntity.java",
+      "源码摘要": "bbc1fbf17ccdb9fc318cfd9c1e92ac0363734d40473df44af5e8b73d858b6dcb",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageRecordMetricsEntity.java",
+      "源码摘要": "c448e7540df47e8292a429c18086d81e8ea5b21f02a6b2d0c46495098ebba63c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageStoredDocumentEntity.java",
+      "源码摘要": "30239a14a576459f20adb824b7fbb0afef341b25260e08072fffbffdb66ace98",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/entity/LineageTableMappingEntity.java",
+      "源码摘要": "221d5ee539a5938ddde74e7c5ef0c91d37c294c439f722e9bbbbf063828d1e06",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/converter/LineageDocumentConverter.java",
+      "源码摘要": "970eba39430a41f894d9aaee3070a3668a0fca6c0bb2e83eeecdbe91de43f86a",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/converter/LineageDocumentReadConverter.java",
+      "源码摘要": "594d77b9b832fcea66306c92cdc789eb7f057c7ee8c2b6fb47d3996c9b82c73c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/converter/LineageReadConverter.java",
+      "源码摘要": "24a0268f9e54e786e3e13cceaabe5c61e2179f2c675f0419edc3bbb8df9d137f",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/local/LineageLocalMyBatis.java",
+      "源码摘要": "298b87613eb561a8976aaeb577e9f706d14d6259b6b75ed61af5b199c2c81270",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/local/LineageLocalStorage.java",
+      "源码摘要": "d518fece7312bf1d0c2ff438148f9a1111b9f89d484a36cd7e3c55a53dfae450",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/parser/LineageJsonParser.java",
+      "源码摘要": "acd1d731046c7b313e2a2aa22bed0e7dd30e90b16bf9abffc0ecb31818f78823",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/BoundedJdbcBatch.java",
+      "源码摘要": "30db68a7675eb4938add7d48e36716b68fda7aa0313124941ec77ea57bc9fbe1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/CoordinationJdbcScope.java",
+      "源码摘要": "31427e6d0b4019296c8a79b31a85a9b9e43372a0a91dd3a0bf9394bd69b89fb9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/DqcMetadataRepositoryImpl.java",
+      "源码摘要": "e1fbab6eef7fc38ac6f5edc34bb222218af441c1e2030ace546d226649f03281",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/IncrementalProjectionWriter.java",
+      "源码摘要": "75a03eba17acbc0fc92be27e5886dd3743bed69e6d42eb2903fd75b1376e0828",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageFileRepositoryImpl.java",
+      "源码摘要": "ccaa37b840d44052fb26a9a7cebfaae41b85d61081c2cd13f0d09189253cacf9",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageQueryContentCodec.java",
+      "源码摘要": "49027f4c6298e09f622d0a6080ef3d90f599e47928aac6bbc09368bcb52dadba",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageQueryProjectionWriter.java",
+      "源码摘要": "ea129c95ff1eaac421dcdd8135864a56b3f89a4846121dc483853b09630d8e99",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageQueryRecordWriter.java",
+      "源码摘要": "d3410f6eb922afd0da0c55d653615a6dbb8728262a26a74ec67866cada301ae1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageReadRepositoryImpl.java",
+      "源码摘要": "80b3182c2aac5ef67d004d4b40a116078f1adf5fa76d70770a19c9e5f1fcc61d",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageRepositoryImpl.java",
+      "源码摘要": "6456451823062101d0ea94119086064f9f9d098173b6aaed4ce42c0ed3b92a17",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/sql/DruidBusinessLabelPlanner.java",
+      "源码摘要": "dc1dfdbb7ed71d4f22aa56eee54adb8dd2f74c0e53821a07e9b07e7baa8d9a0c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/sql/DruidValueLineageDecider.java",
+      "源码摘要": "daebbe3f487832fad742a081473ae78a8307b76936c44e020d3cdaf2f479957c",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/sql/SqlParseCache.java",
+      "源码摘要": "a26f8c574d8020fd0beb5058d3b2ddb07f60c53f24416266d8421172d55b7dd2",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/sql/SqlSyntaxCompatibility.java",
+      "源码摘要": "803db943d27a08f30227f6b62716223f1fe9db9a266d8931c44e6d39190a08e8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/validator/LineageSchemaValidator.java",
+      "源码摘要": "5788d298182992a7b8f10b2c81d142ab73e0bad03750df5e41aa6d30b39b9fdf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/validator/LineageSemanticValidator.java",
+      "源码摘要": "bb80e97a6de020ff57dfc03a0f9362ef56a488c7420e391f04cb0c136a22f7d5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageBusinessReadMapper.java",
+      "源码摘要": "d7022660143a19cea8c23328db40b7ea72df42f73e140f32e6822aa52ab726b8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageDocumentReadMapper.java",
+      "源码摘要": "47b0dbbc854b16aaf670ea8b7f2cc8a20284b45f738b6500d24dd8f50a0f099b",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageDqcMetadataMapper.java",
+      "源码摘要": "818bf65cfe2901c52d641d504af946463baddbf05f294d1ae98e5fca55f03dd1",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageFileMapper.java",
+      "源码摘要": "47bdff3d8d9c36cfae77581c194bbd45adb551ced1c8217272f4c0793f9dd2da",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageImportMapper.java",
+      "源码摘要": "4daf890ca8f2429250a5ccf21726cac01d62ab83050deef4cf27c8acc8e639b8",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageMappedReadMapper.java",
+      "源码摘要": "396388768ae80b0a1e636abdf21e1cf9f4ffee289e75079a3d8c7ce9f1568eb0",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageReadMapper.java",
+      "源码摘要": "700fc663fe822aa581d893328495c9f9748c79fcc5c25e3e744266c5df0ccb41",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageRecordReadMapper.java",
+      "源码摘要": "1cd3c9d7f4fcd5c7683479123a14bbb6629141154e5ffff3cfeac67570c40259",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/mapper/LineageStorageMapper.java",
+      "源码摘要": "845a2e14a611792e35723368b52301780dbc732fb20478d0dfb8d6e06fc2ec88",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-start/src/main/java/com/icbc/val/start/local/LineageCatalogSeedLoader.java",
+      "源码摘要": "a3efe182afa3536aacaf976fe6d4fe7d3a7482464cebc116bd37b7c4a1c4f04a",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-start/src/main/java/com/icbc/val/start/local/LineageLocalApplication.java",
+      "源码摘要": "ae6207b26575ff1fd9e6983e1b3638a7b4ed8ae944dfe6c72ca674499fa1ff55",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-start/src/main/java/com/icbc/val/start/local/LineageLocalDataSourceConfig.java",
+      "源码摘要": "dd4cb3cd5ab7315095d3eca28d17e41749df9231bdd16a1f2cfdd59e67173185",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/advice/LineageSnapshotRevisionAdvice.java",
+      "源码摘要": "1b82bb2ed2735f943f9c040429b7bf19d109ac293594334f8fe212bf6eed3c10",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/annotation/OperationAudit.java",
+      "源码摘要": "b9d782b29694939809c6f67e3d50c4bed121c7d077cdecd27c0b8719b577ce37",
+      "内网原文件摘要": "b9d782b29694939809c6f67e3d50c4bed121c7d077cdecd27c0b8719b577ce37",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/targetAudit/AuditTarget.java",
+      "源码摘要": "673af79ff45292b4f7f9d478d64d92b9fe17b4bd50f26f63a7d2c26ab00081c1",
+      "内网原文件摘要": "673af79ff45292b4f7f9d478d64d92b9fe17b4bd50f26f63a7d2c26ab00081c1",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/targetAudit/AuditTargetResolver.java",
+      "源码摘要": "1ecdd13424a9cfa8a1850d04f850f9431509151b7a2daf74ac935afb86d15770",
+      "内网原文件摘要": "1ecdd13424a9cfa8a1850d04f850f9431509151b7a2daf74ac935afb86d15770",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/targetAudit/NoOpAuditTargetResolver.java",
+      "源码摘要": "1fff58270a743c3da6d03ee44e5c3d9b61f6efe40268f7e4fdbc8416f15edc8a",
+      "内网原文件摘要": "1fff58270a743c3da6d03ee44e5c3d9b61f6efe40268f7e4fdbc8416f15edc8a",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/config/LineageWebConfig.java",
+      "源码摘要": "5576018ce717ad41483361395f0ae8ef2d2cb8cc833347456336d25fd00ff384",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/controller/lineage/AssetLineageController.java",
+      "源码摘要": "eb021080cf3c4375d41bd23b37b336b42ecbe8f2882976557bed8532fd2f8c04",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/controller/lineage/LineageCatalogController.java",
+      "源码摘要": "cf2f222e7422c24546dc2f239f87c64aa299457374ed36150a8e4ec94fc17020",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/controller/lineage/LineageController.java",
+      "源码摘要": "ccacebf8afd7209e7b69327504c7b58378434fdaa9e46dfd7fb0ac27648ecd17",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/exception/LineageExceptionHandler.java",
+      "源码摘要": "f7a3f718b45f0e3c94a73148a74fea04ba782b001d3eb964927f92f89f5dfff3",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/interceptors/LineageSnapshotReadInterceptor.java",
+      "源码摘要": "b3aab1da92c586272d80ba322ab2a42b4d907aae276f73807c1c73de9b12b298",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/response/LineageErrorResponses.java",
+      "源码摘要": "0a613eb0115b8db2d1f54c973353d56149c5d7093ce69c7d98a977770aeaf366",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageBusinessReadMapper.xml",
+      "源码摘要": "db30ca91cf75ae0296af4315b72803aefc959583c8e528cd750266c81d49cf7e",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageDocumentReadMapper.xml",
+      "源码摘要": "950e3c2aacbe99bb2300c873160a2a7b814a89013aea57650ae44db2eec65474",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageDqcMetadataMapper.xml",
+      "源码摘要": "d8cc147a5ae78ae228b09b037a64523ec26c417cd65c833cc0be8ad97e850e6e",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageFileMapper.xml",
+      "源码摘要": "f47f1ab62fbdb748babc74153521cef94e1b41f1ffef79300adcc5a8bcc01431",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageImportMapper.xml",
+      "源码摘要": "1111bd9ca335ae60c64ceb9d98b37266dd49cc336b148a8280a56ecb25ff7e64",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageMappedReadMapper.xml",
+      "源码摘要": "fb51c52741f6c142b98a5f21d802605725dea6148a70fa917009091a9e2bf2bf",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageReadMapper.xml",
+      "源码摘要": "a48e2c63a5de713c4e0f9addd1d9f232f3d7145f365965840fc68c547de1d9c5",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageRecordReadMapper.xml",
+      "源码摘要": "e942fb672d5e6ec8b95a8581f2fe3e3aba212ef5643c8452638f7a96faba9925",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/mybatis/mapper/LineageStorageMapper.xml",
+      "源码摘要": "f54204ae6105b671e975af1677be0839ac85846d62686432d10ae9dae87ccd66",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/schemas/legacy.schema.json",
+      "源码摘要": "b863f4bbcd670dcaea53f71f74aa7d1476e44934581888e9731c4c4d04787d62",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    },
+    {
+      "文件": "val-infrastructure/src/main/resources/schemas/lineage.schema.json",
+      "源码摘要": "68236032609584373e402ae030ff04de4c60ed131639e893942372de37e2a396",
+      "处理": "新增",
+      "原因": "参考内网工程中不存在该路径"
+    }
+  ],
+  "已有配置合并": [
+    "接口路径固定为 /lineage-service，无需新增 lineage.web 配置",
+    "按模块依赖核对补充缺失依赖，复用内网 BOM",
+    "将新接口和页面资源纳入现有登录鉴权与权限配置，沿用真实登录身份",
+    "复用现有 OperationAuditAspect、操作者提供器和审计记录服务"
+  ]
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "模块": "父POM（由各模块继承）",
+    "groupId": "junit",
+    "artifactId": "junit",
+    "version": "",
+    "scope": "test",
+    "处理": "核对宿主已继承依赖后补充缺失 test 依赖；版本以内网 BOM 为准"
+  },
+  {
+    "模块": "父POM（由各模块继承）",
+    "groupId": "org.mockito",
+    "artifactId": "mockito-core",
+    "version": "",
+    "scope": "test",
+    "处理": "核对宿主已继承依赖后补充缺失 test 依赖；版本以内网 BOM 为准"
+  },
+  {
+    "模块": "父POM（由各模块继承）",
+    "groupId": "org.hamcrest",
+    "artifactId": "hamcrest-library",
+    "version": "",
+    "scope": "test",
+    "处理": "核对宿主已继承依赖后补充缺失 test 依赖；版本以内网 BOM 为准"
+  },
+  {
+    "模块": "val-domain",
+    "groupId": "com.fasterxml.jackson.datatype",
+    "artifactId": "jackson-datatype-jsr310",
+    "version": "",
+    "scope": "test",
+    "处理": "复用内网已声明依赖"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "org.springframework.boot",
+    "artifactId": "spring-boot-starter-test",
+    "version": "",
+    "scope": "test",
+    "处理": "核对宿主已继承依赖后补充缺失 test 依赖；版本以内网 BOM 为准"
+  },
+  {
+    "模块": "val-web",
+    "groupId": "org.junit.vintage",
+    "artifactId": "junit-vintage-engine",
+    "version": "",
+    "scope": "test",
+    "处理": "核对宿主已继承依赖后补充缺失 test 依赖；版本以内网 BOM 为准"
+  }
+]

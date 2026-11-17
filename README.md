@@ -1,83 +1,59 @@
-# lineage-bank
+# 血缘系统
 
-V6 血缘系统的 Java 17 / Spring Boot 3.2.3 迁移工程。运行时完全使用 Java，不启动或调用 Python 服务；原系统中的 `sqlglot` 已由 Druid 1.2.16 和 Java 图算法替代。
+当前基线：七个 `val-*` Java 模块、Vue 3 三个独立组件、GaussDB 基础结构 **V14**／查询格式 **V5**（22 张血缘表）。更新日期：2026-11-17。
 
-工程结构、JDK、Spring、Maven、JUnit 和编码风格参考内网备份工程 `val-app/val-app`。本工程不包含端到端血缘差异报告功能，也不注册 `/api/e2e/*` 接口。
+## 源码入口
 
-## 构建与运行
-
-```powershell
-$env:JAVA_HOME='C:\Program Files\Java\jdk-17'
-$env:PATH="$env:JAVA_HOME\bin;$env:PATH"
-mvn clean install
-java -jar lineage-start\target\lineage-start-1.0.0-SNAPSHOT.jar
-```
-
-首次在本机使用时，从根目录的 `pom.xml` 导入完整 Maven 工程，并执行一次 `mvn clean install`。
-`verify` 负责校验和打包；`install` 还会把父 POM 和七个本工程模块安装到本地仓库，供单独构建子模块、依赖分析及 IDE 使用。
-`com.icbc.lineage:*:1.0.0-SNAPSHOT` 是本工程模块，不从公共仓库下载。
-
-IDEA 的 Project SDK、Maven Importer JDK 和 Maven Runner JRE 均使用 JDK 17；Maven 的 Home、settings.xml 和 Local repository 应与命令行实际使用的配置一致。
-可以先运行 `mvn -version` 核对 JDK 和 Maven，再在安装完成后运行 `mvn -o dependency:tree` 检查离线依赖解析。
-若 IDEA 自带 Maven 与命令行使用不同的 settings.xml 或仓库，可在本机的 `.mvn/maven.config` 中设置 `--settings` 和 `-Dmaven.repo.local=...`，并在 IDEA 启用读取该文件后重新加载根 POM。
-机器专用路径应留在本地配置中，其他机器使用自己的 Maven 仓库路径。
-根 POM 已固定清理、资源复制、打包、安装和依赖分析插件的版本，避免命令行 Maven 3.8 与 IDEA 自带 Maven 3.9 选择不同的默认插件。
-
-默认访问地址为 `http://127.0.0.1:8769/`，默认使用 `./var/lineage.sqlite3`。生产 GaussDB 通过环境变量配置：
-
-```text
-LINEAGE_DB_BACKEND=gaussdb
-LINEAGE_DB_URL=jdbc:postgresql://host:port/database
-LINEAGE_DB_SCHEMA=lineage
-LINEAGE_DB_USERNAME=...
-LINEAGE_DB_PASSWORD=...
-```
-
-首次建库时可把 V6 的表映射 Excel 和名称字典 JSON 作为外部配置传入：
-
-```text
-LINEAGE_MAPPING_FILE=/secure-config/FSIS湖表映射.xlsx
-LINEAGE_NAME_DICTIONARY_FILE=/secure-config/name_dictionary_seed.json
-```
-
-Java 使用与参考工程兼容的 Apache POI 5.2.5 读取 Excel。初始化数据会写入数据库；以后重启以数据库内容为准，不要求配置文件一直存在。映射文件含内部业务信息，不随源码提交到 Git。
-
-密码不写入配置文件。上传目录和大小限制可通过 `LINEAGE_UPLOAD_DIR`、`LINEAGE_MAX_FILE_MB`、`LINEAGE_MAX_BATCH_MB`、`LINEAGE_MAX_STAGED_MB` 和 `LINEAGE_UPLOAD_TTL_SECONDS` 调整。
-
-## 增量与更新语义
-
-- Java 服务在 SQLite 或 GaussDB 中保存历史文档和图快照。
-- 第二次只需提交新增或本次要更新的 JSON，不用再次提交第一次的文件。
-- 同一条线、同一 `dataset_id` 且摘要相同会跳过；摘要变化会覆盖更新。
-- 新文件、覆盖更新、批量删除和条线更正均在事务提交后原子切换在线快照。
-- 仅校验和失败导入不改变数据库与在线查询结果。
-- 服务重启后从持久化文档恢复相同的血缘结果。
-- 后台导入按实际流程显示“校验 → 构图 → 写入 → 提交”：校验显示完成文件数，构图和写库显示当前工作、处理动画及已用时间；事务提交并更新查询视图后才显示成功。“校验数据”只检查文件结构和语义，不构图、不写库；“确认导入”自动完成全部流程，可直接点击。全部文件未变化时跳过构图和写库。
-
-首次从 Python V6 切换到 Java 时，应建立新的 Java 数据库并将当前有效 JSON 全量导入一次。两边都标记为 schema 7，但内部缓存列不同，Java 会明确拒绝直接打开 Python V6 数据库，防止误读。首次迁移完成后的日常导入继续使用上述增量语义。
-
-## 模块
-
-业务查询已对齐 2026-10-25 的 V6：默认 `scope_mode=proven`，值与标签的 SQL 透传证据完整时筛选上一层业务来源，证据不足则保留原来源。`legacy` 可对照原来的直接分支行为。连线计数和证据详情使用相同原始路径，候选标签保持候选；普通字段图和下游引用规则不变。顶部统一选择和切换业务，右侧保留对象与来源依据。此次更新不迁移数据库结构、不自动导入数据；重新构建并启动 `LineageBankApplication`，刷新页面即可。详见 [本次同步说明](docs/V6_BUSINESS_SCOPE_SYNC.md)。
-
-| 模块 | 职责 |
+| 内容 | 维护位置 |
 | --- | --- |
-| `lineage-common` | 通用摘要工具 |
-| `lineage-domain` | 图、查询、映射、名称和业务标签算法 |
-| `lineage-api` | 跨层 DTO 与存储接口 |
-| `lineage-infrastructure` | JSON 校验、Druid SQL 分析、POI 配置初始化、SQLite/GaussDB JDBC |
-| `lineage-app` | 增量导入、事务快照、任务和分片上传 |
-| `lineage-web` | V6 非 E2E HTTP 接口 |
-| `lineage-start` | Spring Boot 启动、配置和 V6 静态前端 |
+| 后端源码、测试及 POM | 根目录七个 `val-*` 模块 |
+| 前端三个组件、独立页面和接口封装 | [var/前端三组件交付-20261111/血缘前端三组件源码迁移包/血缘前端三组件源码迁移包](var/前端三组件交付-20261111/血缘前端三组件源码迁移包/血缘前端三组件源码迁移包/README.md) |
+| 内网完整迁移包 | [var/内网迁移交付-V13-20261109/血缘内网迁移包](var/内网迁移交付-V13-20261109/血缘内网迁移包/00_迁移指南.md) |
+| 当前首次安装 SQL | `deploy/血缘首次建表V14查询V5.sql`、`血缘系统初始化V14查询V5.sql`、`湖表映射初始化FSIS.sql` |
+| 当前迁移操作 | [内网手工迁移指南](docs/内网手工迁移指南.md) |
+| Git 纳管范围 | [Git纳管说明](docs/Git纳管说明.md) |
 
-`mvn verify` 强制检查每个含生产代码和测试的模块：行覆盖率不低于 70%，方法覆盖率为 100%。
+两个交付目录保留原名称。完整包目录名中的 V13 是历史名称，实际内容以包内 `版本说明.json` 为准。前端直接维护上述三组件目录，再由工具生成完整包中的前端副本；不要修改旧 `integration/frontend-components`，也不要由旧 `frontend/src` 覆盖回来。
 
-进一步说明：
+## 前端开发与验证
 
-- [V6 Java 迁移计划](docs/V6_JAVA_MIGRATION_PLAN.md)
-- [迁移与部署说明](docs/MIGRATION_AND_DEPLOYMENT.md)
-- [V6 对照验收报告](docs/V6_PARITY_REPORT.md)
-- [SQL 解析兜底与核查](docs/SQL_FALLBACK_STRATEGY.md)
-- [离线中间结果兼容方案](docs/OFFLINE_INTERMEDIATE_FORMAT.md)
-- [核心类与方法调用关系图（PNG）](docs/JAVA_CLASS_METHOD_CALLS.png)
-- [类图源文件（PlantUML）](docs/JAVA_CLASS_METHOD_CALLS.puml)
+`frontend/` 提供依赖锁、构建入口和验证夹具。Node.js >=20，安装 `frontend/package-lock.json` 锁定的依赖：
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+预览入口：`/lineage-import.html`、`/lineage-detail.html`、`/lineage-summary.html`。后两者的业务表参数由宿主传入；详情示例可从宿主路由取参数。默认代理后端 `http://127.0.0.1:8770`，可通过环境变量 `LINEAGE_DEV_API` 修改。独立导入页自行加载应用列表，与摘要、详情页面独立。
+
+```sh
+npm test
+npm run build
+# 需要让本地 Java 提供预览页面时：
+npm run build:java
+```
+
+浏览器检查使用模拟接口，不写业务数据库。Windows 默认使用 Edge；其他环境通过 `LINEAGE_BROWSER_PATH` 指定可用 Chromium 浏览器。内网按源码集成到已有 Vue 工程，不复制 Java 静态发布文件。
+
+在仓库根目录打包三组件：
+
+```sh
+python -X utf8 tools/package-frontend-components.py
+```
+
+打包要求源码质量和浏览器验证通过，并核对验证时的源码摘要。
+
+## 后端开发与迁入
+
+使用 JDK 17 和 Maven，从根目录构建七模块：
+
+```sh
+mvn -DskipTests package
+```
+
+此命令编译并打包后端，不自动构建前端。完整 `mvn verify` 中的真实 GaussDB 测试需要先配置独立测试连接，见 [本地测试配置](docs/本地开发与验证.md)。本机 Maven settings、真实账号密码、连接文件和测试数据不提交。
+
+内网复用宿主启动类、数据源和鉴权；按 [迁移指南](docs/内网手工迁移指南.md) 逐文件合并。首次接入依次执行三个当前 SQL；已有库按版本升级，勿重跑首次初始化。`LINEAGE_INITIALIZE_SCHEMA=false` 表示启动时不自动创建表。
+
+完整迁移包生成命令及 Git 范围见 [Git纳管说明](docs/Git纳管说明.md)。Word 按约定留待最后整理。

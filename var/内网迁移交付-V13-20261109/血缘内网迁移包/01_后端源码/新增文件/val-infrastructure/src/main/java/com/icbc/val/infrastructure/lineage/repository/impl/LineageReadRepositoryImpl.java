@@ -1,0 +1,636 @@
+package com.icbc.val.infrastructure.lineage.repository.impl;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.icbc.val.common.exception.LineageStorageException;
+import com.icbc.val.domain.model.lineage.DatabaseRevision;
+import com.icbc.val.domain.model.lineage.LineagePublicationLimitsDO;
+import com.icbc.val.domain.model.lineage.LineageStoredDocumentDO;
+import com.icbc.val.domain.model.lineage.exception.LineageReadLimitException;
+import com.icbc.val.domain.model.lineage.exception.LineageReadProjectionException;
+import com.icbc.val.domain.model.lineage.exception.LineageReadVersionException;
+import com.icbc.val.domain.model.lineage.query.LineageBusinessQueryDO;
+import com.icbc.val.domain.model.lineage.query.LineageDocumentMatchDO;
+import com.icbc.val.domain.model.lineage.query.LineageDocumentPageDO;
+import com.icbc.val.domain.model.lineage.query.LineageDocumentQueryDO;
+import com.icbc.val.domain.model.lineage.query.LineageNeighborDO;
+import com.icbc.val.domain.model.lineage.query.LineageNeighborQueryDO;
+import com.icbc.val.domain.model.lineage.query.LineageNodeSearchDO;
+import com.icbc.val.domain.model.lineage.query.LineageProjectionQueryDO;
+import com.icbc.val.domain.model.lineage.query.LineageProjectionRecordDO;
+import com.icbc.val.domain.model.lineage.query.LineageReadPageDO;
+import com.icbc.val.domain.model.lineage.query.LineageRecordPageDO;
+import com.icbc.val.domain.model.lineage.query.LineageRecordQueryDO;
+import com.icbc.val.domain.model.lineage.repository.LineageReadRepository;
+import com.icbc.val.infrastructure.entity.LineageNodeMetricsEntity;
+import com.icbc.val.infrastructure.entity.LineageProjectionEntity;
+import com.icbc.val.infrastructure.lineage.converter.LineageDocumentReadConverter;
+import com.icbc.val.infrastructure.lineage.converter.LineageReadConverter;
+import com.icbc.val.infrastructure.mapper.LineageBusinessReadMapper;
+import com.icbc.val.infrastructure.mapper.LineageDocumentReadMapper;
+import com.icbc.val.infrastructure.mapper.LineageMappedReadMapper;
+import com.icbc.val.infrastructure.mapper.LineageReadMapper;
+import com.icbc.val.infrastructure.mapper.LineageRecordReadMapper;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import javax.sql.DataSource;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+
+
+/** 按需读取仓储：同一事务固定发布版本，分页读取前检查载荷预算。 */
+public final class LineageReadRepositoryImpl implements LineageReadRepository {
+    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private final LineageReadMapper mapper;
+    private final LineageMappedReadMapper mappedMapper;
+    private final LineageRecordReadMapper recordMapper;
+    private final LineageBusinessReadMapper businessMapper;
+    private final LineageDocumentReadMapper documentMapper;
+    private final LineageDocumentReadConverter documentConverter;
+    private final LineageReadConverter converter;
+    private final TransactionTemplate reads;
+    private final boolean sqlite;
+    private final String namespace;
+    private final String prefix;
+    private final int maxRows;
+    private final long maxBytes;
+
+    public LineageReadRepositoryImpl(DataSource source, SqlSessionTemplate sessions,
+            PlatformTransactionManager transactions, String backend, String schema, String tablePrefix,
+            int maxRows, long maxBytes, int timeoutSeconds) {
+        String normalized = Objects.requireNonNull(backend).toLowerCase(Locale.ROOT);
+        if (!Set.of("sqlite", "gaussdb").contains(normalized) || maxRows < 1 || maxRows > 1000000
+                || maxBytes < 1 || maxBytes > 1024L * 1024 * 1024 || timeoutSeconds < 1 || timeoutSeconds > 300) {
+            throw new IllegalArgumentException("按需读取配置无效");
+        }
+        this.sqlite = normalized.equals("sqlite");
+        this.prefix = tablePrefix == null ? "" : tablePrefix;
+        if (!prefix.isEmpty() && (!IDENTIFIER.matcher(prefix).matches() || prefix.length() > 20)
+                || !sqlite && (schema == null || !IDENTIFIER.matcher(schema).matches())) {
+            throw new IllegalArgumentException("按需读取 schema 或表前缀无效");
+        }
+        if (sessions.getSqlSessionFactory().getConfiguration().getEnvironment().getDataSource() != source) {
+            throw new IllegalArgumentException("按需读取必须复用宿主数据源");
+        }
+        this.namespace = sqlite ? "" : '"' + schema + "\".";
+        this.mapper = sessions.getMapper(LineageReadMapper.class);
+        this.mappedMapper = sessions.getMapper(LineageMappedReadMapper.class);
+        this.recordMapper = sessions.getMapper(LineageRecordReadMapper.class);
+        this.businessMapper = sessions.getMapper(LineageBusinessReadMapper.class);
+        this.documentMapper = sessions.getMapper(LineageDocumentReadMapper.class);
+        this.documentConverter = new LineageDocumentReadConverter();
+        this.converter = new LineageReadConverter(new ObjectMapper().findAndRegisterModules());
+        this.maxRows = maxRows;
+        this.maxBytes = maxBytes;
+        this.reads = new TransactionTemplate(transactions);
+        reads.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        reads.setIsolationLevel(sqlite ? TransactionDefinition.ISOLATION_SERIALIZABLE : TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        reads.setReadOnly(true);
+        reads.setTimeout(timeoutSeconds);
+    }
+
+    @Override
+    public <T> T read(DatabaseRevision expected, Function<ReadSession, T> query) {
+        return readInternal(expected,maxRows,maxBytes,query);
+    }
+
+    @Override public <T> T readForPreparation(DatabaseRevision expected,
+            LineagePublicationLimitsDO limits,Function<ReadSession,T> query) {
+        
+        Objects.requireNonNull(limits);
+        var preparation=new TransactionTemplate(reads.getTransactionManager(),reads);
+        preparation.setTimeout(limits.maxCalculationSeconds());
+        return readInternal(expected,Math.addExact(Math.multiplyExact(limits.maxDocuments(),4),10000),
+                Math.addExact(Math.multiplyExact(limits.maxPayloadBytes(),4),maxBytes),preparation,query);
+    }
+
+    private <T> T readInternal(DatabaseRevision expected,int allowedRows,long allowedBytes,Function<ReadSession,T> query) {
+        return readInternal(expected,allowedRows,allowedBytes,reads,query);
+    }
+
+    private <T> T readInternal(DatabaseRevision expected,int allowedRows,long allowedBytes,TransactionTemplate transaction,Function<ReadSession,T> query) {
+        Objects.requireNonNull(query, "读取回调不能为空");
+        return transaction.execute(status -> {
+            DatabaseRevision revision = mapper.revision(table("data_state"));
+            if (revision == null) throw new LineageStorageException("Database revision is missing");
+            if (expected != null && !expected.equals(revision)) throw new LineageReadVersionException();
+            Session session = new Session(revision,allowedRows,allowedBytes);
+            try {
+                return query.apply(session);
+            } finally {
+                session.active = false;
+            }
+        });
+    }
+
+    private String table(String suffix) {
+        if (!Set.of("entities", "relations", "derivations", "data_state", "issues",
+                "query_nodes", "query_edges", "query_aliases", "query_state", "query_records", "query_contents", "query_record_order", "documents", "payloads").contains(suffix)) {
+            throw new IllegalArgumentException("Unsupported read table");
+        }
+        return namespace + '"' + prefix + suffix + '"';
+    }
+
+    private final class Session implements ReadSession {
+        private final DatabaseRevision revision;
+        private final Thread owner = Thread.currentThread();
+        private boolean active = true;
+        private long rows;
+        private long bytes;
+        private final int allowedRows;
+        private final long allowedBytes;
+
+        private Session(DatabaseRevision revision,int allowedRows,long allowedBytes) {
+            this.revision = revision;this.allowedRows=allowedRows;this.allowedBytes=allowedBytes;
+        }
+
+        private void check() {
+            if (!active || owner != Thread.currentThread()) throw new IllegalStateException("按需读取会话已结束或跨线程使用");
+        }
+
+        private void reserve(long addedRows, long addedBytes) {
+            if (addedRows < 0 || addedBytes < 0 || addedRows > allowedRows - rows || addedBytes > allowedBytes - bytes) {
+                throw new LineageReadLimitException("本次血缘读取超过行数或载荷上限，请缩小查询范围");
+            }
+            rows += addedRows;
+            bytes += addedBytes;
+        }
+
+        @Override
+        public DatabaseRevision revision() {
+            check();
+            return revision;
+        }
+
+        @Override public LineageDocumentPageDO documents(LineageDocumentQueryDO query) {
+            check(); Objects.requireNonNull(query);
+            String documents = table("documents"), payloads = table("payloads");
+            long total = documentMapper.count(documents,payloads,query,sqlite);
+            long allTotal = documentMapper.allCount(documents);
+            reserve(2,16);
+            var sizes = documentMapper.sizes(documents,payloads,query,sqlite);
+            for (var row : sizes) reserve(1,row.bytes());
+            var found = new HashMap<String,LineageProjectionRecordDO>();
+            if (!sizes.isEmpty()) for (var row : documentMapper.manifests(documents,payloads,
+                    sizes.stream().map(LineageProjectionEntity::id).toList(),sqlite)) {
+                found.put(row.id(),documentConverter.manifest(row));
+            }
+            var items = new java.util.ArrayList<LineageProjectionRecordDO>();
+            for (var row : sizes) {
+                if (!found.containsKey(row.id())) throw new LineageStorageException("Document changed inside its read transaction");
+                items.add(found.get(row.id()));
+            }
+            return new LineageDocumentPageDO(total,allTotal,query.offset(),items);
+        }
+
+        @Override public LineageProjectionRecordDO document(String id, boolean original) {
+            check();
+            if (id == null || id.isBlank() || id.length() > 4096) throw new IllegalArgumentException("文档 ID 无效");
+            var size = documentMapper.contentSize(table("documents"),table("payloads"),id,original,sqlite);
+            if (size == null) throw new IllegalArgumentException("Unknown document: " + id);
+            if (size.bytes() < 0) throw new LineageStorageException("Missing document payload: " + id);
+            reserve(1,size.bytes());
+            var row = documentMapper.content(table("documents"),table("payloads"),id,original);
+            if (row == null) throw new LineageStorageException("Document changed inside its read transaction");
+            return documentConverter.content(row,original);
+        }
+
+        @Override public long legacyDocumentCount() {
+            check(); reserve(1,8);
+            return documentMapper.legacyCount(table("documents"),table("payloads"),sqlite);
+        }
+
+        @Override public List<LineageStoredDocumentDO> storedDocuments(List<String> ids) {
+            check();
+            if (ids==null || ids.size()>200 || ids.stream().anyMatch(id->id==null || id.isBlank() || id.length()>4096)) {
+                throw new IllegalArgumentException("文档批量读取必须指定不超过 200 个有效 ID");
+            }
+            if(ids.isEmpty()) return List.of();
+            return stored(documentMapper.storedSizes(table("documents"),table("payloads"),ids.stream().distinct().toList(),sqlite));
+        }
+
+        @Override public List<LineageStoredDocumentDO> documentMatches(LineageDocumentMatchDO query) {
+            check(); Objects.requireNonNull(query);
+            var sizes=documentMapper.matchSizes(table("documents"),table("payloads"),query,sqlite);
+            if(sizes.size()>200) throw new LineageReadLimitException("同名文档候选超过 200 份，请缩小归属或先清理重复来源");
+            return stored(sizes);
+        }
+
+        private List<LineageStoredDocumentDO> stored(List<LineageProjectionEntity> sizes) {
+            if(sizes.isEmpty()) return List.of();
+            if(allowedBytes>maxBytes && sizes.stream().mapToLong(LineageProjectionEntity::bytes).sum()>maxBytes)
+                throw new LineageReadLimitException("单批准备载荷超过读取上限，请拆分文件或缩小同名候选范围");
+            for(var row:sizes) {
+                if(row.bytes()<0) throw new LineageStorageException("Missing preparation document payload: "+row.id());
+                reserve(1,row.bytes());
+            }
+            var found=new HashMap<String,LineageStoredDocumentDO>();
+            for(var row:documentMapper.storedRows(table("documents"),table("payloads"),sizes.stream().map(LineageProjectionEntity::id).toList())) {
+                found.put(row.id(),documentConverter.stored(row));
+            }
+            return sizes.stream().map(row->{
+                if(!found.containsKey(row.id())) throw new LineageStorageException("Preparation document changed inside its read transaction");
+                return found.get(row.id());
+            }).sorted(java.util.Comparator.comparing(LineageStoredDocumentDO::id)).toList();
+        }
+
+        @Override public String documentFingerprint(String prefix) {
+            check(); String selected=prefix==null ? "" : prefix;
+            reserve(0,4L*selected.length());
+            var totals=documentMapper.hashTotals(table("documents"));
+            reserve(1,16); reserve(totals.rows(),totals.bytes());
+            var hashes=documentMapper.hashes(table("documents"),allowedRows);
+            if(hashes.size()!=totals.rows()) throw new LineageStorageException("Document identities changed inside their read transaction");
+            return documentConverter.fingerprint(hashes,selected);
+        }
+
+        @Override
+        public ReadSession mapped() {
+            requireProjection();
+            return new MappedSession(this);
+        }
+
+        private void requireProjection() {
+            check();
+            try {
+                Integer format = mappedMapper.formatVersion(table("query_state"));
+                if (!Integer.valueOf(5).equals(format) || !revision.equals(mapper.revision(table("query_state")))) {
+                    throw new LineageReadProjectionException();
+                }
+            } catch (org.springframework.dao.DataAccessException missingLayout) {
+                Throwable cause = missingLayout;
+                while (cause.getCause() != null) cause = cause.getCause();
+                if (!(cause instanceof java.sql.SQLException sql) || !("42P01".equals(sql.getSQLState())
+                        || "42703".equals(sql.getSQLState()) || sqlite && sql.getErrorCode() == 1
+                        && (String.valueOf(sql.getMessage()).contains("no such table") || String.valueOf(sql.getMessage()).contains("no such column")))) {
+                    throw missingLayout;
+                }
+                // 固定的版本标记查询也用于识别可选查询扩展是否缺失或准备不完整。
+                var failure = new LineageReadProjectionException();
+                failure.initCause(missingLayout);
+                throw failure;
+            }
+        }
+
+        @Override public LineageRecordPageDO records(LineageRecordQueryDO query) {
+            return records(query,null,"DIRECT");
+        }
+
+        private LineageRecordPageDO records(LineageRecordQueryDO query,LineageBusinessQueryDO business,String evidenceMode) {
+            requireProjection();
+            String root = query.root(), source = query.source(), target = query.target();
+            if (!root.isEmpty()) {
+                if (query.view().equals("mapped")) {
+                    var view = new MappedSession(this);
+                    root = view.resolve(root);
+                    if (!source.isEmpty()) source = view.resolve(source);
+                    if (!target.isEmpty()) target = view.resolve(target);
+                } else {
+                    var scope = new LineageProjectionQueryDO(LineageProjectionQueryDO.Kind.NODE, List.of(root), null, null, null, 0, 1);
+                    if (projections(scope).items().isEmpty()) throw new IllegalArgumentException("Unknown lineage node: " + root);
+                }
+            }
+            var selected = new LineageRecordQueryDO(query.kind(), query.view(), root, source, target,
+                    query.text(), query.code(), query.severity(), query.offset(), query.limit());
+            String name = table("query_records");
+            var metrics = recordMapper.metrics(name, selected,business,evidenceMode);
+            reserve(1, 40);
+            var statusCounts=new java.util.TreeMap<String,Long>();
+            if (query.kind()==LineageRecordQueryDO.Kind.BUSINESS_DIAGNOSTIC) {
+                for (var row:recordMapper.statusCounts(name,selected)) {
+                    String code = row.code() == null ? "" : row.code();
+                    reserve(1,4L*code.length()+16);statusCounts.put(code,row.count());
+                }
+            }
+            var sizes = recordMapper.sizes(name, table("query_contents"), table("query_record_order"), selected, sqlite,business,evidenceMode);
+            for (var row : sizes) reserve(1, row.bytes());
+            var items = new java.util.ArrayList<LineageProjectionRecordDO>();
+            if (!sizes.isEmpty()) {
+                var found = new HashMap<String, LineageProjectionRecordDO>();
+                recordMapper.details(name, table("query_contents"), sizes.stream().map(LineageProjectionEntity::id).toList())
+                        .stream().map(converter::queryRecord).forEach(row -> found.put(row.id(), row));
+                for (var row : sizes) {
+                    if (!found.containsKey(row.id())) throw new LineageStorageException("Query record changed inside its read transaction");
+                    items.add(found.get(row.id()));
+                }
+            }
+            return new LineageRecordPageDO(metrics.total(), metrics.unfiltered(), metrics.upstream(), metrics.downstream(), metrics.internal(), query.offset(), items,statusCounts);
+        }
+
+        @Override public ReadSession business(LineageBusinessQueryDO query) {
+            requireProjection();return new BusinessSession(this,query);
+        }
+
+        @Override
+        public List<LineageProjectionRecordDO> nodes(List<String> ids) {
+            var query = new LineageProjectionQueryDO(LineageProjectionQueryDO.Kind.NODE, ids, null, null, null, 0, 200);
+            if (query.ids().isEmpty()) throw new IllegalArgumentException("节点读取必须指定 ID");
+            var records = projections(query).items();
+            var metrics = new HashMap<String, LineageNodeMetricsEntity>();
+            for (String level : List.of("table", "column")) {
+                var selected = records.stream().filter(row -> level.equals("table") == "table".equals(row.detail().get("type")))
+                        .map(LineageProjectionRecordDO::id).toList();
+                if (selected.isEmpty()) continue;
+                var scope = new LineageNeighborQueryDO(selected, level, "both", true, true, 0, 200);
+                for (var metric : mapper.nodeMetrics(table("entities"), table("relations"), table("issues"), scope, sqlite)) {
+                    reserve(1, 4L * metric.id().length() + 48);
+                    metrics.put(metric.id(), metric);
+                }
+            }
+            return records.stream().map(row -> {
+                var metric = metrics.get(row.id());
+                if (metric == null) throw new LineageStorageException("Node metrics are missing");
+                return converter.node(row, metric);
+            }).toList();
+        }
+
+        @Override
+        public LineageReadPageDO<LineageProjectionRecordDO> search(LineageNodeSearchDO query) {
+            return search(query,"");
+        }
+
+        private LineageReadPageDO<LineageProjectionRecordDO> search(LineageNodeSearchDO query,String tag) {
+            check();
+            long total = mapper.nodeSearchCount(table("entities"), query, sqlite,table("query_records"),tag);
+            var selected = mapper.nodeSearchSizes(table("entities"), query, sqlite,table("query_records"),tag);
+            // 此处只读取标识；节点详情和指标的读取预算由 nodes() 统一管理。
+            for (var row : selected) reserve(1, 4L * row.id().length());
+            if (selected.isEmpty()) return new LineageReadPageDO<>(total, query.offset(), List.of());
+            var byId = new HashMap<String, LineageProjectionRecordDO>();
+            nodes(selected.stream().map(LineageProjectionEntity::id).toList()).forEach(row -> byId.put(row.id(), row));
+            return new LineageReadPageDO<>(total, query.offset(), selected.stream().map(row -> {
+                var node = byId.get(row.id());
+                if (node == null) throw new LineageStorageException("Search changed inside its read transaction");
+                return node;
+            }).toList());
+        }
+
+        @Override
+        public long relatedFieldCount(String tableId) {
+            check();
+            if (tableId == null || !tableId.startsWith("table:") || tableId.length() > 4096) {
+                throw new IllegalArgumentException("需要指定数据表");
+            }
+            reserve(1, 8);
+            return mapper.relatedFieldCount(table("entities"), table("relations"), tableId);
+        }
+
+        @Override
+        public LineageReadPageDO<LineageProjectionRecordDO> projections(LineageProjectionQueryDO query) {
+            check();
+            String name = table(switch (query.kind()) {
+                case NODE -> "entities";
+                case DEFINITION -> "derivations";
+                case RELATION -> "relations";
+            });
+            long total = mapper.projectionCount(name, query);
+            List<LineageProjectionEntity> sizes = mapper.projectionSizes(name, query, sqlite);
+            for (LineageProjectionEntity row : sizes) reserve(1, row.bytes());
+            if (sizes.isEmpty()) return new LineageReadPageDO<>(total, query.offset(), List.of());
+            List<String> ids = sizes.stream().map(LineageProjectionEntity::id).toList();
+            var details = mapper.projectionDetails(name, ids);
+            if (!ids.equals(details.stream().map(LineageProjectionEntity::id).toList())) {
+                throw new LineageStorageException("Projection changed inside its read transaction");
+            }
+            return new LineageReadPageDO<>(total, query.offset(), details.stream().map(converter::projection).toList());
+        }
+
+        @Override
+        public LineageReadPageDO<LineageNeighborDO> neighbors(LineageNeighborQueryDO query) {
+            check();
+            long total = mapper.neighborCount(table("entities"), table("relations"), query, sqlite);
+            var items = mapper.neighbors(table("entities"), table("relations"), query, sqlite);
+            for (var row : items) reserve(1, 4L * (row.source().length() + row.target().length()) + 32);
+            return new LineageReadPageDO<>(total, query.offset(), items.stream().map(converter::neighbor).toList());
+        }
+    }
+
+    /** 业务查询适配器复用基础读取会话，不构建常驻内存的完整图。 */
+    private final class BusinessSession implements ReadSession {
+        private final Session owner;
+        private final ReadSession base;
+        private final LineageBusinessQueryDO context;
+        private final java.util.Map<String,Object> summary;
+        private final java.util.Map<String,Object> plan;
+        private final List<String> constrained;
+        private final java.util.Map<String,java.util.Map<String,Object>> edges=new HashMap<>();
+
+        private BusinessSession(Session owner,LineageBusinessQueryDO requested) {
+            this.owner=owner;this.base=requested.view().equals("mapped") ? new MappedSession(owner) : owner;
+            String root=requested.root().isEmpty() ? "" : base.resolve(requested.root());
+            if (!root.isEmpty() && requested.view().equals("raw") && owner.projections(new LineageProjectionQueryDO(
+                    LineageProjectionQueryDO.Kind.NODE,List.of(root),null,null,null,0,1)).items().isEmpty()) throw new IllegalArgumentException("Unknown lineage node: "+root);
+            context=new LineageBusinessQueryDO(requested.view(),root,requested.tag(),requested.purpose(),requested.scopeMode(),requested.direction());
+            if (context.purpose()==LineageBusinessQueryDO.Purpose.FIELD && !root.startsWith("column:"))
+                throw new IllegalArgumentException("Select a column before querying business lineage");
+            String summaryRoot=context.purpose()==LineageBusinessQueryDO.Purpose.FIELD ? root : "";
+            summary=header(LineageRecordQueryDO.Kind.BUSINESS_SUMMARY,summaryRoot);
+            if (summary.isEmpty() && context.purpose()!=LineageBusinessQueryDO.Purpose.EVIDENCE)
+                throw new IllegalArgumentException(context.purpose()==LineageBusinessQueryDO.Purpose.FIELD
+                        ? "The selected column has no record for this business label" : "Unknown business tag: "+context.tag());
+            boolean proof=context.scopeMode().equals("proven") && root.startsWith("column:")
+                    && (context.purpose()==LineageBusinessQueryDO.Purpose.EVIDENCE || context.purpose()==LineageBusinessQueryDO.Purpose.FIELD && !context.direction().equals("downstream"));
+            plan=proof ? header(LineageRecordQueryDO.Kind.BUSINESS_PLAN,root) : java.util.Map.of();
+            if (proof && plan.isEmpty() && context.purpose()==LineageBusinessQueryDO.Purpose.FIELD)
+                throw new LineageStorageException("Published business proof is missing");
+            if ("applied".equals(plan.get("status"))) {
+                @SuppressWarnings("unchecked") var targets=(List<String>)plan.get("constrained_targets");
+                if (targets==null || targets.size()>200) throw new LineageReadLimitException("业务证明范围超过读取上限");
+                constrained=List.copyOf(targets);
+            } else constrained=List.of();
+        }
+
+        private java.util.Map<String,Object> header(LineageRecordQueryDO.Kind kind,String root) {
+            var page=owner.records(new LineageRecordQueryDO(kind,context.view(),root,"","","",context.tag(),"",0,1));
+            if (page.total()>1) throw new LineageStorageException("Published business header is ambiguous");
+            return page.items().isEmpty() ? java.util.Map.of() : page.items().get(0).detail();
+        }
+
+        @Override public DatabaseRevision revision() { return owner.revision(); }
+        @Override public String resolve(String id) { owner.check();return base.resolve(id); }
+        @Override public ReadSession mapped() { return owner.mapped(); }
+        @Override public ReadSession business(LineageBusinessQueryDO query) { return owner.business(query); }
+        @Override public java.util.Map<String,Object> businessSummary() { owner.check();return new java.util.LinkedHashMap<>(summary); }
+        @Override public java.util.Map<String,Object> businessPlan() { owner.check();return new java.util.LinkedHashMap<>(plan); }
+        @Override public LineageRecordPageDO records(LineageRecordQueryDO query) {
+            owner.check();
+            if (!query.view().equals(context.view())) throw new IllegalArgumentException("业务查询视图不一致");
+            return owner.records(query,query.kind()==LineageRecordQueryDO.Kind.EVIDENCE ? context : null,constrained.isEmpty() ? "DIRECT" : "PROVEN");
+        }
+        @Override public LineageReadPageDO<LineageProjectionRecordDO> search(LineageNodeSearchDO query) {
+            owner.check();
+            if (!query.name().isEmpty()) throw new IllegalArgumentException("业务标签搜索请使用节点搜索条件");
+            return base instanceof MappedSession mapped ? mapped.search(query,context.tag()) : owner.search(query,context.tag());
+        }
+        @Override public long relatedFieldCount(String id) { owner.check();return base.relatedFieldCount(id); }
+        @Override public LineageReadPageDO<LineageProjectionRecordDO> projections(LineageProjectionQueryDO query) { owner.check();return base.projections(query); }
+
+        @Override public List<LineageProjectionRecordDO> nodes(List<String> ids) {
+            owner.check();var nodes=base.nodes(ids);
+            var info=new HashMap<String,java.util.Map<String,Object>>();
+            if (context.purpose()==LineageBusinessQueryDO.Purpose.ANNOTATION && !nodes.isEmpty()) {
+                var sizes=businessMapper.nodeSizes(table("query_records"),context,nodes.stream().map(LineageProjectionRecordDO::id).toList(),sqlite);
+                if (sizes.size()>nodes.size()) throw new LineageStorageException("Published business node metrics are ambiguous");
+                for (var row:sizes) owner.reserve(1,row.bytes());
+                if (!sizes.isEmpty()) for (var row:mapper.projectionDetails(table("query_records"),sizes.stream().map(LineageProjectionEntity::id).toList())) {
+                    var detail=converter.projection(row).detail();info.put((String)detail.get("id"),detail);
+                }
+            }
+            return nodes.stream().map(row -> {
+                var value=new java.util.LinkedHashMap<>(row.detail());
+                if (context.purpose()==LineageBusinessQueryDO.Purpose.FIELD) value.put("business_match",row.id().equals(context.root()));
+                else if (context.purpose()==LineageBusinessQueryDO.Purpose.ANNOTATION) value.putAll(info.getOrDefault(row.id(),java.util.Map.of(
+                        "business_match",false,"business_field_count",0,"business_branch_count",0,"business_evidence_count",0)));
+                return new LineageProjectionRecordDO(row.id(),value);
+            }).toList();
+        }
+
+        @Override public LineageReadPageDO<LineageNeighborDO> neighbors(LineageNeighborQueryDO query) {
+            owner.check();
+            long total=businessMapper.count(table("query_records"),query,context,constrained,sqlite);
+            var selected=businessMapper.edges(table("query_records"),query,context,constrained,sqlite);
+            for (var row:selected) owner.reserve(1,row.bytes()+4L*(row.source().length()+row.target().length())+96);
+            var pairs=selected.stream().map(row -> new LineageNeighborDO(row.source(),row.target(),row.evidence())).toList();
+            var lines=new HashMap<String,List<String>>();
+            if (context.view().equals("mapped")) for (int offset=0;offset<pairs.size();offset+=200) {
+                var batch=pairs.subList(offset,Math.min(offset+200,pairs.size()));
+                for (var row:businessMapper.lines(table("query_records"),query,context,constrained,batch,sqlite))
+                    lines.put(row.source()+"\0"+row.target(),converter.edgeLines(row));
+            }
+            for (var row:selected) {
+                java.util.Map<String,Object> value=new java.util.LinkedHashMap<>();
+                if (context.purpose()==LineageBusinessQueryDO.Purpose.FIELD) {
+                    long direct=row.target().equals(context.root()) ? (row.scoped() ? row.selected() : row.direct()) : 0;
+                    value.put("business_match_count",direct);value.put("business_direct_count",direct);value.put("business_inherited_count",0);
+                    value.put("business_path_count",row.scoped() && !row.target().equals(context.root()) ? row.selected() : 0);
+                    value.put("business_evidence_scoped",row.scoped());
+                    if (row.scoped()) value.put("evidence_count",row.selected());
+                } else {
+                    value.put("business_match_count",row.matched());value.put("business_direct_count",row.matched());value.put("business_inherited_count",0);
+                }
+                if (context.view().equals("mapped")) {
+                    value.put("mapping_evidence_count",row.scoped() ? row.selectedMapped() : row.mapped());
+                    var businessLines=lines.get(row.source()+"\0"+row.target());
+                    if (businessLines==null) throw new LineageStorageException("Mapped business edge lines are missing");
+                    value.put("business_lines",businessLines);
+                }
+                edges.put(query.level()+"\0"+row.source()+"\0"+row.target(),value);
+            }
+            return new LineageReadPageDO<>(total,query.offset(),pairs);
+        }
+        @Override public java.util.Map<String,Object> edgeMetadata(String level,String source,String target) {
+            owner.check();var value=edges.get(level+"\0"+source+"\0"+target);
+            if (value==null) throw new IllegalStateException("Missing traversed business edge");return value;
+        }
+    }
+
+    /** 原始视图和映射视图处于同一回调，共用事务和读取预算。 */
+    private final class MappedSession implements ReadSession {
+        private final Session owner;
+        private final java.util.Map<String, String> aliases = new HashMap<>();
+        private final java.util.Map<String, java.util.Map<String, Object>> edges = new HashMap<>();
+
+        private MappedSession(Session owner) { this.owner = owner; }
+
+        @Override public DatabaseRevision revision() { return owner.revision(); }
+        @Override public ReadSession mapped() { owner.check(); return this; }
+        @Override public LineageRecordPageDO records(LineageRecordQueryDO query) { return owner.records(query); }
+        @Override public ReadSession business(LineageBusinessQueryDO query) { return owner.business(query); }
+
+        @Override public String resolve(String id) {
+            owner.check();
+            new LineageProjectionQueryDO(LineageProjectionQueryDO.Kind.NODE, List.of(id), null, null, null, 0, 1);
+            String resolved = aliases.get(id);
+            if (resolved == null) {
+                resolved = mappedMapper.resolve(table("query_aliases"), id);
+                owner.reserve(1, 4L * (id.length() + (resolved == null ? 0 : resolved.length())));
+                if (resolved == null) throw new IllegalArgumentException("Unknown lineage node: " + id);
+                aliases.put(id, resolved);
+                aliases.put(resolved, resolved);
+            }
+            return resolved;
+        }
+
+        private List<LineageProjectionRecordDO> details(String name, List<LineageProjectionEntity> sizes) {
+            for (var row : sizes) owner.reserve(1, row.bytes());
+            if (sizes.isEmpty()) return List.of();
+            var selected = sizes.stream().map(LineageProjectionEntity::id).toList();
+            var found = new HashMap<String, LineageProjectionRecordDO>();
+            mapper.projectionDetails(name, selected).stream().map(converter::projection).forEach(row -> found.put(row.id(), row));
+            if (found.size() != selected.size() || !found.keySet().containsAll(selected)) {
+                throw new LineageStorageException("Mapped projection changed inside its read transaction");
+            }
+            return selected.stream().map(found::get).toList();
+        }
+
+        @Override public List<LineageProjectionRecordDO> nodes(List<String> ids) {
+            var query = new LineageProjectionQueryDO(LineageProjectionQueryDO.Kind.NODE, ids, null, null, null, 0, 200);
+            if (query.ids().isEmpty()) throw new IllegalArgumentException("节点读取必须指定 ID");
+            var rows = projections(query).items();
+            rows.forEach(row -> aliases.put(row.id(), row.id()));
+            return rows;
+        }
+
+        @Override public LineageReadPageDO<LineageProjectionRecordDO> projections(LineageProjectionQueryDO query) {
+            owner.check();
+            if (query.kind() != LineageProjectionQueryDO.Kind.NODE) throw new IllegalArgumentException("映射依据请使用依据查询入口");
+            String name = table("query_nodes");
+            return new LineageReadPageDO<>(mapper.projectionCount(name, query), query.offset(),
+                    details(name, mapper.projectionSizes(name, query, sqlite)));
+        }
+
+        @Override public LineageReadPageDO<LineageProjectionRecordDO> search(LineageNodeSearchDO query) {
+            return search(query,"");
+        }
+
+        private LineageReadPageDO<LineageProjectionRecordDO> search(LineageNodeSearchDO query,String tag) {
+            owner.check();
+            boolean asset = query.kind().equals("table") && !query.name().isEmpty();
+            var selected = new LineageNodeSearchDO(query.text(), query.kind(), query.namespace(), query.schema(), query.status(),
+                    query.parentId().isEmpty() ? "" : resolve(query.parentId()), query.line(), query.application(), query.name(),
+                    asset ? "" : query.selectedId(), List.of(), query.offset(), query.limit());
+            String name = table("query_nodes");
+            if (asset) return new LineageReadPageDO<>(mappedMapper.assetCount(name, table("entities"), table("query_aliases"), selected, query.selectedId(), sqlite),
+                    selected.offset(), details(name, mappedMapper.assetSizes(name, table("entities"), table("query_aliases"), selected, query.selectedId(), sqlite)));
+            return new LineageReadPageDO<>(mappedMapper.searchCount(name, selected, sqlite,table("query_records"),tag), selected.offset(),
+                    details(name, mappedMapper.searchSizes(name, selected, sqlite,table("query_records"),tag)));
+        }
+
+        @Override public long relatedFieldCount(String tableId) {
+            owner.check();
+            String canonical = resolve(tableId);
+            if (!canonical.startsWith("table:")) throw new IllegalArgumentException("需要指定数据表");
+            owner.reserve(1, 8);
+            return mapper.relatedFieldCount(table("query_nodes"), table("query_edges"), canonical);
+        }
+
+        @Override public LineageReadPageDO<LineageNeighborDO> neighbors(LineageNeighborQueryDO query) {
+            owner.check();
+            long total = mappedMapper.neighborCount(table("query_edges"), query);
+            var records = details(table("query_edges"), mappedMapper.neighborSizes(table("query_edges"), query, sqlite));
+            return new LineageReadPageDO<>(total, query.offset(), records.stream().map(row -> {
+                var value = row.detail();
+                String source = (String) value.get("source"), target = (String) value.get("target");
+                aliases.put(source, source);
+                aliases.put(target, target);
+                edges.put(query.level() + "\0" + source + "\0" + target, java.util.Map.of(
+                        "mapping_evidence_count", value.get("mapping_evidence_count"), "business_lines", value.get("business_lines")));
+                return new LineageNeighborDO(source, target, ((Number) value.get("evidence_count")).longValue());
+            }).toList());
+        }
+
+        @Override public java.util.Map<String, Object> edgeMetadata(String level, String source, String target) {
+            owner.check();
+            var value = edges.get(level + "\0" + source + "\0" + target);
+            if (value == null) throw new IllegalStateException("Missing traversed mapped edge");
+            return value;
+        }
+    }
+}

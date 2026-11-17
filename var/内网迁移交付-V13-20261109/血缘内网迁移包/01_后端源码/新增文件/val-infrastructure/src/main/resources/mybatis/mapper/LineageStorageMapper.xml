@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageStorageMapper">
+    <resultMap id="LineageDocumentEntity" type="com.icbc.val.infrastructure.entity.LineageDocumentEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/>
+        <arg column="line" javaType="java.lang.String"/>
+        <arg column="filename" javaType="java.lang.String"/>
+        <arg column="hash" javaType="java.lang.String"/>
+        <arg column="original_key" javaType="java.lang.String"/>
+        <arg column="normalized_key" javaType="java.lang.String"/>
+        <arg column="issues" javaType="java.lang.String"/>
+        <arg column="updated_at" javaType="java.sql.Timestamp"/>
+        <arg column="application" javaType="java.lang.String"/>
+        <arg column="import_schema" javaType="java.lang.String"/>
+        <arg column="identity_version" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <resultMap id="LineageCatalogReleaseEntity" type="com.icbc.val.infrastructure.entity.LineageCatalogReleaseEntity"><constructor>
+        <arg column="version" javaType="_long"/>
+        <arg column="note" javaType="java.lang.String"/>
+        <arg column="created_at" javaType="java.sql.Timestamp"/>
+        <arg column="summary" javaType="java.lang.String"/>
+        <arg column="payload" javaType="java.lang.String"/>
+        <arg column="mapping_initialized_at" javaType="java.sql.Timestamp"/>
+    </constructor></resultMap>
+    <resultMap id="LineagePayloadEntity" type="com.icbc.val.infrastructure.entity.LineagePayloadEntity"><constructor>
+        <arg column="data" javaType="[B"/>
+    </constructor></resultMap>
+    <select id="documents" resultMap="LineageDocumentEntity" useCache="false" flushCache="true" fetchSize="1000">
+        SELECT id,line,filename,hash,original_key,normalized_key,issues,updated_at,application,import_schema,identity_version
+        FROM ${table} ORDER BY id
+    </select>
+    <select id="publicationDocuments" resultMap="LineageDocumentEntity" useCache="false" flushCache="true" fetchSize="16">
+        SELECT id,line,filename,hash,original_key,normalized_key,issues,updated_at,application,import_schema,identity_version
+        FROM ${table} ORDER BY id
+    </select>
+    <!-- flushCache prevents transaction-local retention of every large payload. -->
+    <select id="payload" resultMap="LineagePayloadEntity" useCache="false" flushCache="true">
+        SELECT data FROM ${table} WHERE key=#{key}
+    </select>
+    <select id="catalogRelease" resultMap="LineageCatalogReleaseEntity" useCache="false" flushCache="true">
+        SELECT version,note,created_at,summary,payload,mapping_initialized_at FROM ${table} WHERE version=#{version}
+    </select>
+    <delete id="deletePreviousCatalogs">
+        DELETE FROM ${table} WHERE version&lt;&gt;#{version}
+    </delete>
+    <resultMap id="LineageTableMappingEntity" type="com.icbc.val.infrastructure.entity.LineageTableMappingEntity"><constructor>
+        <arg column="source_table" javaType="java.lang.String"/>
+        <arg column="target_table" javaType="java.lang.String"/>
+        <arg column="source_sheets" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <select id="mappings" resultMap="LineageTableMappingEntity" useCache="false" flushCache="true">
+        SELECT source_table,target_table,source_sheets FROM ${table} ORDER BY source_table
+    </select>
+    <select id="catalogVersion" resultType="java.lang.Long" useCache="false" flushCache="true">SELECT catalog_version FROM ${table} WHERE id=1</select>
+    <update id="advanceCatalog">UPDATE ${table} SET catalog_version=#{expected}+1 WHERE id=1 AND catalog_version=#{expected}</update>
+    <insert id="insertCatalog">
+        INSERT INTO ${table}(version,payload,summary,note,created_at,mapping_initialized_at)
+        VALUES(#{row.version},#{row.payload},#{row.summary},#{row.note},#{row.createdAt},#{row.mappingInitializedAt})
+    </insert>
+    <delete id="clear">DELETE FROM ${table}</delete>
+</mapper>

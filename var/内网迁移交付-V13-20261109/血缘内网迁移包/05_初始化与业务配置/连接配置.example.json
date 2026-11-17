@@ -1,0 +1,7 @@
+{
+  "jdbc_url": "jdbc:postgresql://数据库地址:端口/数据库名?currentSchema=fsisval&batchMode=off&reWriteBatchedInserts=true",
+  "schema": "fsisval",
+  "username": "填写内网账号",
+  "password": "填写内网密码",
+  "table_prefix": "lineage_"
+}

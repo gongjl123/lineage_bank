@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.icbc.lineage</groupId>
+    <groupId>com.icbc.val</groupId>
     <artifactId>lineage-bank</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
@@ -15,27 +15,41 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <spring-boot.version>3.2.3</spring-boot.version>
+        <!-- Prefer confirmed val-app versions; keep Jackson components paired by its BOM. -->
+        <jackson-bom.version>2.21.5</jackson-bom.version>
+        <commons-io.version>2.14.0</commons-io.version>
+        <validation-starter.version>3.5.7</validation-starter.version>
         <druid.version>1.2.16</druid.version>
-        <json-schema-validator.version>1.0.76</json-schema-validator.version>
+        <!-- Intranet version supporting our Draft 2020-12 schemas and Jackson 2. -->
+        <json-schema-validator.version>2.0.0</json-schema-validator.version>
         <sqlite-jdbc.version>3.43.2.0</sqlite-jdbc.version>
         <poi.version>5.2.5</poi.version>
         <junit.version>4.13.2</junit.version>
         <mockito.version>2.23.0</mockito.version>
+        <byte-buddy.version>1.9.3</byte-buddy.version>
+        <hamcrest.version>1.3</hamcrest.version>
         <jacoco.version>0.8.8</jacoco.version>
     </properties>
 
     <modules>
-        <module>lineage-common</module>
-        <module>lineage-domain</module>
-        <module>lineage-api</module>
-        <module>lineage-infrastructure</module>
-        <module>lineage-app</module>
-        <module>lineage-web</module>
-        <module>lineage-start</module>
+        <module>val-web</module>
+        <module>val-start</module>
+        <module>val-infrastructure</module>
+        <module>val-domain</module>
+        <module>val-common</module>
+        <module>val-app</module>
+        <module>val-api</module>
     </modules>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson-bom.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
@@ -44,33 +58,33 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>com.icbc.lineage</groupId>
-                <artifactId>lineage-common</artifactId>
+                <groupId>com.icbc.val</groupId>
+                <artifactId>val-common</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.icbc.lineage</groupId>
-                <artifactId>lineage-domain</artifactId>
+                <groupId>com.icbc.val</groupId>
+                <artifactId>val-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.icbc.lineage</groupId>
-                <artifactId>lineage-api</artifactId>
+                <groupId>com.icbc.val</groupId>
+                <artifactId>val-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.icbc.lineage</groupId>
-                <artifactId>lineage-infrastructure</artifactId>
+                <groupId>com.icbc.val</groupId>
+                <artifactId>val-infrastructure</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.icbc.lineage</groupId>
-                <artifactId>lineage-app</artifactId>
+                <groupId>com.icbc.val</groupId>
+                <artifactId>val-app</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.icbc.lineage</groupId>
-                <artifactId>lineage-web</artifactId>
+                <groupId>com.icbc.val</groupId>
+                <artifactId>val-web</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -94,6 +108,16 @@
                 <version>${poi.version}</version>
             </dependency>
             <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>${commons-io.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-validation</artifactId>
+                <version>${validation-starter.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>junit</groupId>
                 <artifactId>junit</artifactId>
                 <version>${junit.version}</version>
@@ -104,6 +128,36 @@
                 <artifactId>mockito-core</artifactId>
                 <version>${mockito.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>net.bytebuddy</groupId>
+                <artifactId>byte-buddy</artifactId>
+                <version>${byte-buddy.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.hamcrest</groupId>
+                <artifactId>hamcrest-core</artifactId>
+                <version>${hamcrest.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.hamcrest</groupId>
+                <artifactId>hamcrest-library</artifactId>
+                <version>${hamcrest.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-starter-test</artifactId>
+                <version>${spring-boot.version}</version>
+                <scope>test</scope>
+                <exclusions>
+                    <!-- Pair the host's Hamcrest 1.3 artifacts without duplicate 2.x matcher classes. -->
+                    <exclusion><groupId>org.hamcrest</groupId><artifactId>hamcrest</artifactId></exclusion>
+                    <!-- Existing tests use JUnit 4 and Mockito 2, not the Mockito 5 Jupiter adapter. -->
+                    <exclusion><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId></exclusion>
+                </exclusions>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -117,6 +171,11 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.hamcrest</groupId>
+            <artifactId>hamcrest-library</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -174,7 +233,7 @@
                 <configuration>
                     <argLine>@{argLine}</argLine>
                     <includes>
-                        <include>**/test*.java</include>
+                        <include>**/*Test.java</include>
                     </includes>
                 </configuration>
             </plugin>

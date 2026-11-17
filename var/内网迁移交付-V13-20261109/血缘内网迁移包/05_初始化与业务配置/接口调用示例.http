@@ -1,0 +1,83 @@
+# 把host改为实际网关/context-path之前的服务前缀；api应与外部可访问路径一致。
+# token使用内网现有有效登录身份，不提交真实Token到代码。
+@host = http://内网服务地址
+@api = /lineage-service
+@token = 填写当前有效Admin-Token
+
+### 查询统计；首次初始化后业务文档数量为0
+GET {{host}}{{api}}/stats
+Admin-Token: {{token}}
+
+### 导入所属应用：打开导入页时读取当前DQC的有效belong_app，去空、去重、排序
+GET {{host}}{{api}}/catalogs/applications
+Admin-Token: {{token}}
+
+### 已发布元数据摘要：目录版本供创建上传批次使用
+GET {{host}}{{api}}/catalogs/metadata
+Admin-Token: {{token}}
+
+### DQC元数据刷新预览
+POST {{host}}{{api}}/catalogs/metadata/preview
+Admin-Token: {{token}}
+
+### 发布DQC元数据；把上一步result.previewToken原样填写
+POST {{host}}{{api}}/catalogs/metadata/publish
+Admin-Token: {{token}}
+Content-Type: application/json
+
+{"previewToken":"填写上一步返回值"}
+
+### 湖表映射预览：请求正文使用随包的湖表映射补丁.json完整内容
+POST {{host}}{{api}}/catalogs/preview
+Admin-Token: {{token}}
+Content-Type: application/json
+
+< ./湖表映射补丁.json
+
+### 发布湖表映射：patch必须与刚才预览的完整补丁一致
+# 使用Postman或其他工具组装请求体：
+# {"previewToken":"预览返回值","patch":湖表映射补丁.json的完整JSON对象}
+
+### 按英文表名查询资产摘要；同名时可加belongApp、dbSchema或选择返回的nodeId
+POST {{host}}{{api}}/asset-lineage/summary
+Admin-Token: {{token}}
+Content-Type: application/json
+
+{"tableEnName":"T_EAST_YBT_JGGXB","belongApp":"FSIS","begNum":1,"fetchNum":20}
+
+### 查询完整图
+GET {{host}}{{api}}/asset-lineage/graph?tableEnName=T_EAST_YBT_JGGXB&belongApp=FSIS&view=mapped&direction=both&depth=1&maxNodes=120&maxEdges=1000
+Admin-Token: {{token}}
+
+
+### 文件上传：单个文件和批量文件共用此流程，size填写文件实际字节数，catalogVersion取元数据摘要
+POST {{host}}{{api}}/import-sessions
+Admin-Token: {{token}}
+Content-Type: application/json
+
+{"application":"FSIS","catalogVersion":0,"documents":[{"filename":"待导入.json","size":123}]}
+
+### 上传原始文件；将会话ID替换为上一步result.id；单个文件的index为0
+PUT {{host}}{{api}}/import-sessions/填写会话ID/files/0
+Admin-Token: {{token}}
+Content-Type: application/octet-stream
+
+< ./待导入.json
+
+### 提交校验；返回result.id为任务ID
+POST {{host}}{{api}}/import-sessions/填写会话ID/submit?dryRun=true
+Admin-Token: {{token}}
+Content-Type: application/json
+
+{"decisions":[]}
+
+### 查询任务进度和结果；校验成功后，有同名冲突时先选择更新、独立新增或跳过
+GET {{host}}{{api}}/import-jobs/填写任务ID
+Admin-Token: {{token}}
+
+### 正式导入；复用同一个会话，decisions填写本次同名文件处理选择
+POST {{host}}{{api}}/import-sessions/填写会话ID/submit?dryRun=false
+Admin-Token: {{token}}
+Content-Type: application/json
+
+{"decisions":[]}

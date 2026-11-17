@@ -1,0 +1,57 @@
+[
+  {
+    "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageWorkspaceGraphIntegrationTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageWorkspacePublicationIntegrationTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/test/java/com/icbc/val/domain/model/lineage/LineageWorkContextTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineagePublicationWorkspaceFactory.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageWorkCollections.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageWorkContext.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/workspace/LineageSqliteWorkCollectionsTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/BoundedPublicationJsonTest.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/workspace/LineagePublicationWorkspaces.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/workspace/LineageSqliteWorkCollections.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  },
+  {
+    "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/impl/BoundedPublicationJson.java",
+    "处理": "移除旧血缘文件",
+    "原因": "SQLite 计算工作区已移除；发布回归保留在 LineagePublicationIntegrationTest"
+  }
+]

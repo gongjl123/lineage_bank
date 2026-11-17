@@ -1,0 +1,63 @@
+package com.icbc.val.api.lineage.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
+
+/** 血缘节点响应；与内网 camelCase 接口契约保持一致。 */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record LineageNodeDTO(
+        String application,
+        String schema,
+        @com.fasterxml.jackson.annotation.JsonAlias("table_name_status") String tableNameStatus,
+        @com.fasterxml.jackson.annotation.JsonAlias("metadata_source") String metadataSource,
+        @com.fasterxml.jackson.annotation.JsonAlias("name_missing") Boolean nameMissing,
+        @com.fasterxml.jackson.annotation.JsonAlias("business_branch_count") Long businessBranchCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("business_evidence_count") Long businessEvidenceCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("business_field_count") Long businessFieldCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("business_match") Boolean businessMatch,
+        @com.fasterxml.jackson.annotation.JsonAlias("chinese_name") String chineseName,
+        Boolean cyclic,
+        Boolean defined,
+        @com.fasterxml.jackson.annotation.JsonAlias("defined_lines") List<String> definedLines,
+        @com.fasterxml.jackson.annotation.JsonAlias("display_qualified_name") String displayQualifiedName,
+        @com.fasterxml.jackson.annotation.JsonAlias("display_table") String displayTable,
+        Long distance,
+        @com.fasterxml.jackson.annotation.JsonAlias("downstream_count") Long downstreamCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("downstream_distance") LineageNullableFieldDTO<Long> downstreamDistance,
+        @com.fasterxml.jackson.annotation.JsonAlias("field_count") Long fieldCount,
+        String id,
+        @com.fasterxml.jackson.annotation.JsonAlias("lineage_view") String lineageView,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_candidate") String mappingCandidate,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_changed") Boolean mappingChanged,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_configured") Boolean mappingConfigured,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_grouped") Boolean mappingGrouped,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_member_count") Long mappingMemberCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_members") List<LineageMappingMemberDTO> mappingMembers,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_message") String mappingMessage,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_pending") Boolean mappingPending,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_sheets") List<String> mappingSheets,
+        @com.fasterxml.jackson.annotation.JsonAlias("mapping_status") String mappingStatus,
+        @com.fasterxml.jackson.annotation.JsonAlias("multi_node_cycle") Boolean multiNodeCycle,
+        String name,
+        @com.fasterxml.jackson.annotation.JsonAlias("name_candidates") List<String> nameCandidates,
+        @com.fasterxml.jackson.annotation.JsonAlias("name_dictionary_basis") List<JsonNode> nameDictionaryBasis,
+        @com.fasterxml.jackson.annotation.JsonAlias("name_status") String nameStatus,
+        String namespace,
+        @com.fasterxml.jackson.annotation.JsonAlias("original_ids") List<String> originalIds,
+        @com.fasterxml.jackson.annotation.JsonAlias("original_names") List<String> originalNames,
+        @com.fasterxml.jackson.annotation.JsonAlias("original_qualified_name") String originalQualifiedName,
+        @com.fasterxml.jackson.annotation.JsonAlias("original_table") String originalTable,
+        @com.fasterxml.jackson.annotation.JsonAlias("parent_id") LineageNullableFieldDTO<String> parentId,
+        @com.fasterxml.jackson.annotation.JsonAlias("pending_field_count") Long pendingFieldCount,
+        LineageNullableFieldDTO<String> predecessor,
+        @com.fasterxml.jackson.annotation.JsonAlias("qualified_name") String qualifiedName,
+        @com.fasterxml.jackson.annotation.JsonAlias("referenced_lines") List<String> referencedLines,
+        @com.fasterxml.jackson.annotation.JsonAlias("self_reference_count") Long selfReferenceCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("source_review_required") Boolean sourceReviewRequired,
+        @com.fasterxml.jackson.annotation.JsonAlias("table_chinese_name") String tableChineseName,
+        String type,
+        Boolean unresolved,
+        @com.fasterxml.jackson.annotation.JsonAlias("upstream_count") Long upstreamCount,
+        @com.fasterxml.jackson.annotation.JsonAlias("upstream_distance") LineageNullableFieldDTO<Long> upstreamDistance
+) { }

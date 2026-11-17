@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageDocumentReadMapper">
+    <resultMap id="Manifest" type="com.icbc.val.infrastructure.entity.LineageDocumentManifestEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/><arg column="line" javaType="java.lang.String"/>
+        <arg column="filename" javaType="java.lang.String"/><arg column="hash" javaType="java.lang.String"/>
+        <arg column="updated_at" javaType="java.sql.Timestamp"/><arg column="application" javaType="java.lang.String"/>
+        <arg column="import_schema" javaType="java.lang.String"/><arg column="script_name" javaType="java.lang.String"/>
+        <arg column="derivations" javaType="_long"/><arg column="issue_count" javaType="_long"/>
+    </constructor></resultMap>
+    <resultMap id="Content" type="com.icbc.val.infrastructure.entity.LineageDocumentContentEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/><arg column="line" javaType="java.lang.String"/>
+        <arg column="filename" javaType="java.lang.String"/><arg column="hash" javaType="java.lang.String"/>
+        <arg column="updated_at" javaType="java.sql.Timestamp"/><arg column="data" javaType="[B"/>
+        <arg column="issues" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <sql id="PayloadJson"><choose><when test="sqlite">CAST(p.data AS TEXT)</when><otherwise>CAST(convert_from(p.data,'UTF8') AS json)</otherwise></choose></sql>
+    <sql id="Script"><choose><when test="sqlite">json_extract(<include refid="PayloadJson"/>,'$.scriptName')</when>
+        <otherwise>(<include refid="PayloadJson"/>-&gt;&gt;'scriptName')</otherwise></choose></sql>
+    <sql id="Filter"><where>
+        <if test="query.line != ''">AND UPPER(d.line)=#{query.line}</if>
+        <if test="query.application != ''">AND d.application=#{query.application}</if>
+        <if test="query.text != ''">AND (UPPER(d.id) LIKE #{query.pattern} ESCAPE '!' OR UPPER(d.filename) LIKE #{query.pattern} ESCAPE '!'
+            OR UPPER(<include refid="Script"/>) LIKE #{query.pattern} ESCAPE '!')</if>
+    </where></sql>
+    <select id="count" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM ${documents} d
+        <if test="query.text != ''">JOIN ${payloads} p ON p.key=d.normalized_key</if>
+        <include refid="Filter"/>
+    </select>
+    <select id="allCount" resultType="long" useCache="false" flushCache="true" timeout="30">SELECT COUNT(*) FROM ${documents}</select>
+    <select id="legacyCount" resultType="long" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) FROM ${documents} d JOIN ${payloads} p ON p.key=d.normalized_key WHERE
+        <choose><when test="sqlite">json_type(<include refid="PayloadJson"/>,'$.metadata.application') IS NULL</when>
+            <otherwise>(<include refid="PayloadJson"/>-&gt;'metadata'-&gt;'application') IS NULL</otherwise></choose>
+    </select>
+    <sql id="ManifestBytes">4*(length(d.id)+length(d.line)+length(d.filename)+length(d.hash)+
+        COALESCE(length(d.application),0)+COALESCE(length(d.import_schema),0)+COALESCE(length(<include refid="Script"/>),0))+128</sql>
+    <select id="sizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,NULL AS detail,<include refid="ManifestBytes"/> AS bytes
+        FROM ${documents} d JOIN ${payloads} p ON p.key=d.normalized_key <include refid="Filter"/>
+        ORDER BY d.id <if test="!sqlite">COLLATE "C"</if> LIMIT #{query.limit} OFFSET #{query.offset}
+    </select>
+    <select id="manifests" resultMap="Manifest" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,d.line,d.filename,d.hash,d.updated_at,d.application,d.import_schema,<include refid="Script"/> AS script_name,
+        <choose><when test="sqlite">json_array_length(<include refid="PayloadJson"/>,'$.derivations') AS derivations,json_array_length(d.issues) AS issue_count</when>
+            <otherwise>json_array_length(<include refid="PayloadJson"/>-&gt;'derivations') AS derivations,json_array_length(CAST(d.issues AS json)) AS issue_count</otherwise></choose>
+        FROM ${documents} d JOIN ${payloads} p ON p.key=d.normalized_key WHERE d.id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+    <sql id="SelectedPayload">p.key=<choose><when test="original">d.original_key</when><otherwise>d.normalized_key</otherwise></choose></sql>
+    <select id="contentSize" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,NULL AS detail,CASE WHEN p.key IS NULL THEN -1 ELSE
+        <choose><when test="sqlite">length(p.data)</when><otherwise>octet_length(p.data)</otherwise></choose>
+        +4*(length(d.id)+length(d.line)+length(d.filename)+length(d.hash))+128
+        <if test="!original">+<choose><when test="sqlite">length(CAST(d.issues AS BLOB))</when><otherwise>octet_length(d.issues)</otherwise></choose></if>
+        END AS bytes FROM ${documents} d LEFT JOIN ${payloads} p ON <include refid="SelectedPayload"/> WHERE d.id=#{id}
+    </select>
+    <select id="content" resultMap="Content" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,d.line,d.filename,d.hash,d.updated_at,p.data,
+        <choose><when test="original">NULL</when><otherwise>d.issues</otherwise></choose> AS issues
+        FROM ${documents} d JOIN ${payloads} p ON <include refid="SelectedPayload"/> WHERE d.id=#{id}
+    </select>
+    <resultMap id="Stored" type="com.icbc.val.infrastructure.entity.LineageStoredDocumentEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/><arg column="line" javaType="java.lang.String"/>
+        <arg column="filename" javaType="java.lang.String"/><arg column="hash" javaType="java.lang.String"/>
+        <arg column="updated_at" javaType="java.sql.Timestamp"/><arg column="original" javaType="[B"/>
+        <arg column="normalized" javaType="[B"/><arg column="issues" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <resultMap id="Hash" type="com.icbc.val.infrastructure.entity.LineageDocumentHashEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/><arg column="hash" javaType="java.lang.String"/>
+    </constructor></resultMap>
+    <resultMap id="Totals" type="com.icbc.val.infrastructure.entity.LineageReadTotalsEntity"><constructor>
+        <arg column="rows" javaType="_long"/><arg column="bytes" javaType="_long"/>
+    </constructor></resultMap>
+    <sql id="StoredBytes">CASE WHEN p.key IS NULL OR o.key IS NULL THEN -1 ELSE
+        <choose><when test="sqlite">length(p.data)+length(o.data)+length(CAST(d.issues AS BLOB))</when>
+            <otherwise>octet_length(p.data)+octet_length(o.data)+octet_length(d.issues)</otherwise></choose>
+        +4*(length(d.id)+length(d.line)+length(d.filename)+length(d.hash))+128 END
+    </sql>
+    <sql id="StoredJoins">FROM ${documents} d LEFT JOIN ${payloads} p ON p.key=d.normalized_key
+        LEFT JOIN ${payloads} o ON o.key=d.original_key</sql>
+    <select id="storedSizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,NULL AS detail,<include refid="StoredBytes"/> AS bytes <include refid="StoredJoins"/>
+        WHERE d.id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+    <select id="storedRows" resultMap="Stored" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,d.line,d.filename,d.hash,d.updated_at,o.data AS original,p.data AS normalized,d.issues
+        FROM ${documents} d JOIN ${payloads} p ON p.key=d.normalized_key JOIN ${payloads} o ON o.key=d.original_key
+        WHERE d.id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+    <sql id="Slash"><choose><when test="sqlite">char(92)</when><otherwise>chr(92)</otherwise></choose></sql>
+    <sql id="FilenameMatch">(LOWER(replace(d.filename,<include refid="Slash"/>,'/'))=#{match.filename}
+        OR LOWER(replace(d.filename,<include refid="Slash"/>,'/')) LIKE #{match.filenamePattern} ESCAPE '!')</sql>
+    <select id="matchSizes" resultMap="com.icbc.val.infrastructure.mapper.LineageReadMapper.Projection" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,NULL AS detail,<include refid="StoredBytes"/> AS bytes <include refid="StoredJoins"/>
+        WHERE <choose><when test="match.kind.toString() == 'LEGACY'">LOWER(d.line)=#{match.scopeLower}</when><otherwise>d.line=#{match.scope}</otherwise></choose>
+        AND (d.id=#{match.nativeId} OR (
+            <include refid="FilenameMatch"/>
+            <if test="match.kind.toString() == 'LEGACY'">
+                AND <choose><when test="sqlite">instr(d.id,':independent:')=0</when><otherwise>position(':independent:' IN d.id)=0</otherwise></choose> AND
+                <choose><when test="sqlite">json_type(CAST(o.data AS TEXT),'$.schema_version') IS NULL</when>
+                    <otherwise>(CAST(convert_from(o.data,'UTF8') AS json)-&gt;'schema_version') IS NULL</otherwise></choose>
+                AND (LOWER(replace(<include refid="Script"/>,<include refid="Slash"/>,'/'))=#{match.scriptName}
+                    OR LOWER(replace(<include refid="Script"/>,<include refid="Slash"/>,'/')) LIKE #{match.scriptPattern} ESCAPE '!')
+            </if>
+        )) ORDER BY d.id <if test="!sqlite">COLLATE "C"</if> LIMIT 201
+    </select>
+    <select id="hashTotals" resultMap="Totals" useCache="false" flushCache="true" timeout="30">
+        SELECT COUNT(*) AS rows,COALESCE(SUM(4*(length(id)+length(hash))+2),0) AS bytes FROM ${documents}
+    </select>
+    <select id="hashes" resultMap="Hash" useCache="false" flushCache="true" timeout="30">
+        SELECT id,hash FROM ${documents} LIMIT #{limit}
+    </select>
+    <resultMap id="PublicationEntry" type="com.icbc.val.infrastructure.entity.LineagePublicationEntryEntity"><constructor>
+        <arg column="id" javaType="java.lang.String"/><arg column="bytes" javaType="_long"/>
+        <arg column="derivations" javaType="_long"/><arg column="relations" javaType="_long"/>
+    </constructor></resultMap>
+    <select id="publicationSizes" resultMap="PublicationEntry" useCache="false" flushCache="true" timeout="30">
+        SELECT d.id,<include refid="StoredBytes"/> AS bytes,
+        <choose><when test="sqlite">
+            json_array_length(<include refid="PayloadJson"/>,'$.derivations') AS derivations,
+            COALESCE((SELECT SUM(json_array_length(x.value,'$.sources')) FROM json_each(<include refid="PayloadJson"/>,'$.derivations') x),0) AS relations
+        </when><otherwise>
+            json_array_length(<include refid="PayloadJson"/>-&gt;'derivations') AS derivations,
+            COALESCE((SELECT SUM(json_array_length(x.value-&gt;'sources')) FROM json_array_elements(<include refid="PayloadJson"/>-&gt;'derivations') AS x(value)),0) AS relations
+        </otherwise></choose>
+        <include refid="StoredJoins"/> LIMIT #{limit}
+    </select>
+</mapper>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Standalone Log4j2 candidate only; this resource stays in val-start, outside reusable val-web. -->
+<Configuration status="WARN" name="lineage-standalone">
+    <Properties>
+        <Property name="logDirectory">${spring:logging.file.path:-var/logs}</Property>
+        <Property name="pattern">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %p %c{1.} %m%n%throwable</Property>
+    </Properties>
+    <Appenders>
+        <Console name="stdout" target="SYSTEM_OUT">
+            <PatternLayout charset="UTF-8" pattern="${pattern}"/>
+        </Console>
+        <RollingFile name="lineage.file" fileName="${logDirectory}/lineage.log"
+                     filePattern="${logDirectory}/lineage.%i.log.gz" append="true">
+            <PatternLayout charset="UTF-8" pattern="${pattern}"/>
+            <Policies><SizeBasedTriggeringPolicy size="${spring:lineage.logging.max-file-size:-20MB}"/></Policies>
+            <DefaultRolloverStrategy max="${spring:lineage.logging.max-backups:-7}"/>
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <Logger name="com.icbc.val" level="INFO" additivity="false">
+            <AppenderRef ref="lineage.file"/><AppenderRef ref="stdout"/>
+        </Logger>
+        <Root level="INFO"><AppenderRef ref="lineage.file"/><AppenderRef ref="stdout"/></Root>
+    </Loggers>
+</Configuration>

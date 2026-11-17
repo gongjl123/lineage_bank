@@ -1,0 +1,26 @@
+--- 内网/val-common/src/test/java/com/icbc/val/common/PlainResultTest.java
++++ 本次/val-common/src/test/java/com/icbc/val/common/PlainResultTest.java
+@@ -1,10 +1,10 @@
+ package com.icbc.val.common;
+ 
++import org.junit.Test;
+ import com.icbc.val.common.error.CommonErrorCode;
+ import com.icbc.val.common.exception.BizException;
+ import com.icbc.val.common.success.CommonSuccCode;
+ import org.junit.Assert;
+-import org.junit.Test;
+ import org.junit.runner.RunWith;
+ import org.mockito.junit.MockitoJUnitRunner;
+ 
+@@ -455,4 +455,11 @@
+             this.value = value;
+         }
+     }
++
++    @Test public void testResult_WithHostFieldNamesAndSuccessCode() {
++        PlainResult<String> ok = PlainResult.buildSuccessResult("success", "data");
++        Assert.assertEquals("0", ok.getCode()); Assert.assertEquals("success", ok.getMsg()); Assert.assertEquals("data", ok.getResult());
++        PlainResult<Object> failure = new PlainResult<>("ERR", "failed", null);
++        Assert.assertEquals("ERR", failure.getCode()); Assert.assertEquals("failed", failure.getMsg()); Assert.assertNull(failure.getResult());
++    }
+ }

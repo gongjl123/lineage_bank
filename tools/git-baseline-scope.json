@@ -1,0 +1,32 @@
+{
+  "trees": [
+    "val-api", "val-app", "val-common", "val-domain", "val-infrastructure", "val-web", "val-start",
+    "integration/val-app/sql",
+    "var/前端三组件交付-20261111/血缘前端三组件源码迁移包/血缘前端三组件源码迁移包"
+  ],
+  "files": [
+    ".gitignore", ".gitattributes", "pom.xml", "README.md",
+    "frontend/package.json", "frontend/package-lock.json", "frontend/README.md",
+    "frontend/scripts/sync-java.mjs", "frontend/tests/fixtures/ComponentHost.vue",
+    "integration/val-app/README.md", "integration/val-app/lineage-requests.http",
+    "integration/val-app/retired-lineage-files.json", "integration/val-app/retired-workspace-files.json",
+    "docs/Git纳管说明.md", "docs/Git纳管与目录精简评估.md", "docs/本地开发与验证.md",
+    "docs/内网手工迁移指南.md", "docs/后端目录迁移说明.md", "docs/内网集成页面与接口文档.md",
+    "docs/内网血缘接口对接说明.md", "docs/查询记录增量写入优化说明.md",
+    "docs/GaussDB空字符串兼容整改说明.md", "docs/MIGRATION_AND_DEPLOYMENT.md",
+    "docs/内网迁移对齐复核.md", "docs/无文件服务环境导入改造实施记录.md",
+    "docs/table/ddl_table_dqc_obj_column_20261020091350.sql",
+    "docs/table/ddl_table_dqc_obj_table_20261020091455.sql",
+    "tools/check-frontend-quality.cjs", "tools/check-frontend-components.cjs", "tools/check-standalone-import.cjs",
+    "tools/preview-frontend-components.cjs", "tools/package-frontend-components.py",
+    "tools/build-intranet-handoff.py", "tools/export-lineage-sources.py",
+    "tools/PrepareQueryProjection.java", "tools/prepare-query-projection.py",
+    "tools/check-val-source-integration.py", "tools/ValSourceIntegrationProbe.java",
+    "tools/git-baseline-scope.json", "tools/check-git-baseline.py"
+  ],
+  "sqlTree": "deploy",
+  "currentInstallSql": ["血缘首次建表V14查询V5.sql", "血缘系统初始化V14查询V5.sql"],
+  "deliveryManifest": "var/内网迁移交付-V13-20261109/血缘内网迁移包/06_测试与核对/文件SHA256.json",
+  "excludedPatterns": ["integration/val-app/sql/*sqlite*", "*/交付清单.json"],
+  "retiredModulePrefix": "lineage-"
+}
