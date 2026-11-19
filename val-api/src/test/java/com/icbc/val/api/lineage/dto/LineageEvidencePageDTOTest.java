@@ -9,7 +9,28 @@ import org.junit.Test;
 public class LineageEvidencePageDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
-        DtoContractFixture.assertExamples(LineageEvidencePageDTO.class, 24, 25, 63, 64, 65, 66, 70, 71, 72, 73, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161);
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
+        DtoContractFixture.assertExamples(
+                LineageEvidencePageDTO.class,
+                24,
+                25,
+                63,
+                64,
+                65,
+                66,
+                70,
+                71,
+                72,
+                73,
+                152,
+                153,
+                154,
+                155,
+                156,
+                157,
+                158,
+                159,
+                160,
+                161);
     }
 }

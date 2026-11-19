@@ -51,22 +51,7 @@ public final class LineageCatalogSeedLoader {
                 if (sheet == null) {
                     throw new IllegalArgumentException("Table mapping workbook is missing sheet: " + sheetName);
                 }
-                for (int index = 1; index <= sheet.getLastRowNum(); index++) {
-                    Row row = sheet.getRow(index);
-                    String source = cell(formatter, row, 0);
-                    String target = cell(formatter, row, 1);
-                    if (source.isEmpty() && target.isEmpty()) {
-                        continue;
-                    }
-                    if (!validTable(source) || !validTable(target)) {
-                        throw new IllegalArgumentException("Invalid table mapping at " + sheetName + " row " + (index + 1));
-                    }
-                    String previous = mappings.putIfAbsent(source, target);
-                    if (previous != null && !previous.equals(target)) {
-                        throw new IllegalArgumentException("Conflicting table mapping for " + source);
-                    }
-                    sheets.computeIfAbsent(source, key -> new LinkedHashSet<>()).add(sheetName);
-                }
+                collectMappings(sheet, sheetName, formatter, mappings, sheets);
             }
             try (InputStream fingerprintInput = resource.getInputStream()) {
                 return new TableNameMapper(mappings, sheets, resource.getFilename(),
@@ -74,6 +59,26 @@ public final class LineageCatalogSeedLoader {
             }
         } catch (IOException exception) {
             throw new IllegalArgumentException("Cannot read table mapping workbook: " + configuredPath, exception);
+        }
+    }
+
+    private void collectMappings(Sheet sheet, String sheetName, DataFormatter formatter,
+            Map<String, String> mappings, Map<String, Set<String>> sheets) {
+        for (int index = 1; index <= sheet.getLastRowNum(); index++) {
+            Row row = sheet.getRow(index);
+            String source = cell(formatter, row, 0);
+            String target = cell(formatter, row, 1);
+            if (source.isEmpty() && target.isEmpty()) {
+                continue;
+            }
+            if (!validTable(source) || !validTable(target)) {
+                throw new IllegalArgumentException("Invalid table mapping at " + sheetName + " row " + (index + 1));
+            }
+            String previous = mappings.putIfAbsent(source, target);
+            if (previous != null && !previous.equals(target)) {
+                throw new IllegalArgumentException("Conflicting table mapping for " + source);
+            }
+            sheets.computeIfAbsent(source, key -> new LinkedHashSet<>()).add(sheetName);
         }
     }
 

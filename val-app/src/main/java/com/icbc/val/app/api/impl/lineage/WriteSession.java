@@ -19,17 +19,22 @@ final class WriteSession implements AutoCloseable {
     WriteSession(LineageRepository repository, String owner, long durationMillis) {
         this.repository = repository;
         this.lease = repository.acquireWrite(owner, durationMillis);
-        this.heartbeat = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "lineage-write-lease");
-            thread.setDaemon(true);
-            return thread;
-        });
-        heartbeat.scheduleWithFixedDelay(this::renew, durationMillis / 3, durationMillis / 3, TimeUnit.MILLISECONDS);
+        this.heartbeat =
+                Executors.newSingleThreadScheduledExecutor(
+                        runnable -> {
+                            Thread thread = new Thread(runnable, "lineage-write-lease");
+                            thread.setDaemon(true);
+                            return thread;
+                        });
+        heartbeat.scheduleWithFixedDelay(
+                this::renew, durationMillis / 3, durationMillis / 3, TimeUnit.MILLISECONDS);
     }
 
     void renew() {
         try {
-            if (!repository.renewWrite(lease)) lost = true;
+            if (!repository.renewWrite(lease)) {
+                lost = true;
+            }
         } catch (RuntimeException exception) {
             lost = true;
             LOG.warn("Writer heartbeat failed; publication must be revalidated", exception);
@@ -38,7 +43,9 @@ final class WriteSession implements AutoCloseable {
 
     WriteLease prepareCommit() {
         heartbeat.shutdown();
-        if (lost || !repository.renewWrite(lease)) throw new IllegalStateException("数据写入资格已失效，请重新提交。");
+        if (lost || !repository.renewWrite(lease)) {
+            throw new IllegalStateException("数据写入资格已失效，请重新提交。");
+        }
         return lease;
     }
 

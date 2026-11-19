@@ -21,13 +21,13 @@ import static org.junit.Assert.assertTrue;
 
 public class LineageCatalogSeedLoaderTest {
 
-    @Rule
-    public TemporaryFolder temporary = new TemporaryFolder();
+    @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
-    private final LineageCatalogSeedLoader loader = new LineageCatalogSeedLoader(new ObjectMapper());
+    private final LineageCatalogSeedLoader loader =
+            new LineageCatalogSeedLoader(new ObjectMapper());
 
     @Test
-    public void testLoads_6WorkbookAndNameDictionary() throws Exception {
+    public void testLoads6WorkbookAndNameDictionary() throws Exception {
         Path workbook = temporary.newFile("mapping.xlsx").toPath();
         try (XSSFWorkbook value = new XSSFWorkbook()) {
             addMapping(value.createSheet("EAST湖表映射"), "ODS.SOURCE", "BUS.TARGET");
@@ -42,44 +42,65 @@ public class LineageCatalogSeedLoaderTest {
         assertEquals("excel", mapper.summary().get("storage_source"));
 
         Path dictionary = temporary.newFile("names.json").toPath();
-        Files.writeString(dictionary, """
+        Files.writeString(
+                dictionary,
+                """
                 {"format_version":2,"sources":[{"file":"source.xlsx"}],"entries":[{
                   "source_type":"east","table_name_en":"ACCOUNT","table_name_cn":"账户",
                   "field_name_en":"ID","field_name_cn":"编号","source_file":"source.xlsx",
                   "source_locations":["Sheet1!A2"]}]}
-                """, StandardCharsets.UTF_8);
+                """,
+                StandardCharsets.UTF_8);
         NameDictionary names = loader.nameDictionary(dictionary.toString());
         assertEquals(1, names.entries().size());
         assertEquals("seed", names.summary().get("storage_source"));
 
         // Local startup still seeds an empty database after the production loader is removed.
         var configuration = new LineageLocalDataSourceConfig();
-        org.springframework.test.util.ReflectionTestUtils.setField(configuration, "initializeSchema", true);
-        org.springframework.test.util.ReflectionTestUtils.setField(configuration, "mappingFile", workbook.toString());
-        org.springframework.test.util.ReflectionTestUtils.setField(configuration, "nameDictionaryFile", dictionary.toString());
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                configuration, "initializeSchema", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                configuration, "mappingFile", workbook.toString());
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                configuration, "nameDictionaryFile", dictionary.toString());
         try (var database = new GaussTestDatabase()) {
-        org.springframework.test.util.ReflectionTestUtils.setField(configuration, "schema", database.schema);
-        var source = configuration.lineageDataSource("gaussdb", database.url, database.username, database.password);
-        try (var repository = com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(
-                source, "gaussdb", database.schema, new ObjectMapper(), false)) {
-            assertEquals("BUS.TARGET", repository.loadTableNameMapper(TableNameMapper::empty).mappedTable("ODS.SOURCE"));
-            assertEquals(1, repository.loadNameDictionary(NameDictionary::empty).entries().size());
-        }
+            org.springframework.test.util.ReflectionTestUtils.setField(
+                    configuration, "schema", database.schema);
+            var source =
+                    configuration.lineageDataSource(
+                            "gaussdb", database.url, database.username, database.password);
+            try (var repository =
+                    com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(
+                            source, "gaussdb", database.schema, new ObjectMapper(), false)) {
+                assertEquals(
+                        "BUS.TARGET",
+                        repository
+                                .loadTableNameMapper(TableNameMapper::empty)
+                                .mappedTable("ODS.SOURCE"));
+                assertEquals(
+                        1, repository.loadNameDictionary(NameDictionary::empty).entries().size());
+            }
         }
     }
 
     @Test
-    public void testSupports_EmptyConfigurationAndRejectsInvalidSeeds() throws Exception {
+    public void testSupportsEmptyConfigurationAndRejectsInvalidSeeds() throws Exception {
         assertTrue(loader.tableMappings(null).mappings().isEmpty());
         assertTrue(loader.nameDictionary(" ").entries().isEmpty());
-        assertThrows(IllegalArgumentException.class,
-                () -> loader.tableMappings(temporary.getRoot().toPath().resolve("missing.xlsx").toString()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        loader.tableMappings(
+                                temporary.getRoot().toPath().resolve("missing.xlsx").toString()));
 
         Path missingSheet = workbook("EAST湖表映射", "ODS.A", "BUS.A");
-        assertThrows(IllegalArgumentException.class, () -> loader.tableMappings(missingSheet.toString()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> loader.tableMappings(missingSheet.toString()));
 
         Path invalidRow = workbookWithBothSheets("INVALID", "BUS.A");
-        assertThrows(IllegalArgumentException.class, () -> loader.tableMappings(invalidRow.toString()));
+        assertThrows(
+                IllegalArgumentException.class, () -> loader.tableMappings(invalidRow.toString()));
 
         Path conflict = temporary.newFile("conflict.xlsx").toPath();
         try (XSSFWorkbook value = new XSSFWorkbook()) {
@@ -89,14 +110,17 @@ public class LineageCatalogSeedLoaderTest {
                 value.write(output);
             }
         }
-        assertThrows(IllegalArgumentException.class, () -> loader.tableMappings(conflict.toString()));
+        assertThrows(
+                IllegalArgumentException.class, () -> loader.tableMappings(conflict.toString()));
 
         Path version = temporary.newFile("version.json").toPath();
         Files.writeString(version, "{\"format_version\":1,\"entries\":[],\"sources\":[]}");
-        assertThrows(IllegalArgumentException.class, () -> loader.nameDictionary(version.toString()));
+        assertThrows(
+                IllegalArgumentException.class, () -> loader.nameDictionary(version.toString()));
         Path malformed = temporary.newFile("malformed.json").toPath();
         Files.writeString(malformed, "{");
-        assertThrows(IllegalArgumentException.class, () -> loader.nameDictionary(malformed.toString()));
+        assertThrows(
+                IllegalArgumentException.class, () -> loader.nameDictionary(malformed.toString()));
     }
 
     private Path workbook(String sheet, String source, String target) throws Exception {

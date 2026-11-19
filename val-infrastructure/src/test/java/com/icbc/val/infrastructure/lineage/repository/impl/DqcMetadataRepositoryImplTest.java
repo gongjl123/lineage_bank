@@ -26,16 +26,26 @@ public class DqcMetadataRepositoryImplTest {
     @Mock private PlatformTransactionManager transactions;
     private DqcMetadataRepositoryImpl repository;
 
-    @Before public void setUp() {
+    @Before
+    public void setUp() {
         when(sessions.getMapper(LineageDqcMetadataMapper.class)).thenReturn(mapper);
         repository = new DqcMetadataRepositoryImpl(sessions, transactions, "host", false, 7);
     }
 
-    @Test public void testLoad_ConvertsNamesWithinOneReadOnlyRepeatableTransaction() {
+    @Test
+    public void testLoadConvertsNamesWithinOneReadOnlyRepeatableTransaction() {
         var status = new SimpleTransactionStatus();
         when(transactions.getTransaction(any())).thenReturn(status);
-        when(mapper.selectTables("\"host\".")).thenReturn(List.of(new LineageDqcTableEntity("9007199254740993", "FSIS", "YBT", "T", "业务表", "v1", "Y")));
-        when(mapper.selectColumns("\"host\".")).thenReturn(List.of(new LineageDqcColumnEntity("1", "9007199254740993", "ID", "业务编号", "v1")));
+        when(mapper.selectTables("\"host\"."))
+                .thenReturn(
+                        List.of(
+                                new LineageDqcTableEntity(
+                                        "9007199254740993", "FSIS", "YBT", "T", "业务表", "v1", "Y")));
+        when(mapper.selectColumns("\"host\"."))
+                .thenReturn(
+                        List.of(
+                                new LineageDqcColumnEntity(
+                                        "1", "9007199254740993", "ID", "业务编号", "v1")));
         var catalog = repository.load();
         Assert.assertTrue(catalog.enabled());
         Assert.assertEquals("业务表", catalog.lookup("FSIS", "YBT.T").get("chinese_name"));
@@ -43,7 +53,9 @@ public class DqcMetadataRepositoryImplTest {
         var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
         verify(transactions).getTransaction(definition.capture());
         Assert.assertTrue(definition.getValue().isReadOnly());
-        Assert.assertEquals(TransactionDefinition.ISOLATION_REPEATABLE_READ, definition.getValue().getIsolationLevel());
+        Assert.assertEquals(
+                TransactionDefinition.ISOLATION_REPEATABLE_READ,
+                definition.getValue().getIsolationLevel());
         Assert.assertEquals(7, definition.getValue().getTimeout());
         verify(transactions).commit(status);
         verify(mapper).selectTables("\"host\".");
@@ -51,28 +63,41 @@ public class DqcMetadataRepositoryImplTest {
         verifyNoMoreInteractions(mapper);
     }
 
-    @Test public void testApplications_FiltersInvalidNamesAndUsesCurrentMapperResult() {
+    @Test
+    public void testApplicationsFiltersInvalidNamesAndUsesCurrentMapperResult() {
         when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        when(mapper.selectApplications("\"host\".")).thenReturn(List.of("FSIS", "", "X".repeat(101), "CORE"), List.of("NEW"));
+        when(mapper.selectApplications("\"host\"."))
+                .thenReturn(List.of("FSIS", "", "X".repeat(101), "CORE"), List.of("NEW"));
         Assert.assertEquals(List.of("FSIS", "CORE"), repository.applications());
         Assert.assertEquals(List.of("NEW"), repository.applications());
     }
 
-    @Test public void testReadFailures_RollBackAndPreserveCause() {
+    @Test
+    public void testReadFailuresRollBackAndPreserveCause() {
         var status = new SimpleTransactionStatus();
         when(transactions.getTransaction(any())).thenReturn(status);
         var failure = new IllegalStateException("unavailable");
         when(mapper.selectTables(anyString())).thenThrow(failure);
         when(mapper.selectApplications(anyString())).thenThrow(failure);
-        Assert.assertSame(failure, Assert.assertThrows(LineageStorageException.class, repository::load).getCause());
-        Assert.assertSame(failure, Assert.assertThrows(LineageStorageException.class, repository::applications).getCause());
+        Assert.assertSame(
+                failure,
+                Assert.assertThrows(LineageStorageException.class, repository::load).getCause());
+        Assert.assertSame(
+                failure,
+                Assert.assertThrows(LineageStorageException.class, repository::applications)
+                        .getCause());
         verify(transactions, times(2)).rollback(status);
         verify(transactions, never()).commit(any());
     }
 
-    @Test public void testInvalidConfiguration_FailsBeforeAnyDatabaseQuery() {
-        Assert.assertThrows(IllegalArgumentException.class, () -> new DqcMetadataRepositoryImpl(sessions, transactions, "host;DROP", false, 1));
-        Assert.assertThrows(IllegalArgumentException.class, () -> new DqcMetadataRepositoryImpl(sessions, transactions, "host", false, 0));
+    @Test
+    public void testInvalidConfigurationFailsBeforeAnyDatabaseQuery() {
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new DqcMetadataRepositoryImpl(sessions, transactions, "host;DROP", false, 1));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new DqcMetadataRepositoryImpl(sessions, transactions, "host", false, 0));
         verifyZeroInteractions(mapper, transactions);
     }
 }

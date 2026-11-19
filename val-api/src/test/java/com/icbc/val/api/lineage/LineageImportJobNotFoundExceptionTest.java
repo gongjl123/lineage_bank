@@ -10,7 +10,8 @@ import org.junit.Test;
 public class LineageImportJobNotFoundExceptionTest {
 
     @Test
-    public void testMessage_WithMissingJob() throws Exception {
-        Assert.assertEquals("missing", new LineageImportJobNotFoundException("missing").getMessage());
+    public void testMessageWithMissingJob() throws Exception {
+        Assert.assertEquals(
+                "missing", new LineageImportJobNotFoundException("missing").getMessage());
     }
 }

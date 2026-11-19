@@ -1,7 +1,7 @@
 package com.icbc.val.domain.model.lineage.graph;
 
-import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** 字段取值血缘的判定结果；对无法确认的情况显式标记不确定，不默认为成功。 */
 public record ValueLineageDecision(boolean suppliesTargetValue, String status, String reason, String dialect,

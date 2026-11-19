@@ -20,8 +20,10 @@ public class LineageSchemaValidatorTest {
     private final LineageSchemaValidator validator = new LineageSchemaValidator();
 
     @Test
-    public void testStandard_DefinitionsAndBothSourceAlternatives() throws Exception {
-        JsonNode data = mapper.readTree("""
+    public void testStandardDefinitionsAndBothSourceAlternatives() throws Exception {
+        JsonNode data =
+                mapper.readTree(
+                        """
                 {"schema_version":"1.0","dataset_id":"east-a","script_name":"a.sql",
                  "derivations":[{"target":"S.OUT::C","sources":[
                    {"kind":"column","ref":"S.IN::A","path":"p"},
@@ -31,37 +33,52 @@ public class LineageSchemaValidatorTest {
     }
 
     @Test
-    public void testNested_ReferenceIsStillValidatedAndKeepsLegacyPath() throws Exception {
-        JsonNode data = mapper.readTree("""
+    public void testNestedReferenceIsStillValidatedAndKeepsLegacyPath() throws Exception {
+        JsonNode data =
+                mapper.readTree(
+                        """
                 {"schema_version":"1.0","dataset_id":"east-a","script_name":"a.sql",
                  "derivations":[{"target":"S.OUT::C","sources":[
                    {"kind":"column","ref":"invalid","path":"p"}],"transform_logic":{}}]}
                 """);
         List<LineageIssue> issues = errors(data, true);
-        Assert.assertTrue(issues.stream().anyMatch(issue ->
-                "$.derivations[0].sources[0].ref".equals(issue.location())));
-        Assert.assertTrue(issues.stream().allMatch(issue -> "SCHEMA_ERROR".equals(issue.code())
-                && "bad.json".equals(issue.document()) && issue.severity() == LineageIssue.Severity.ERROR
-                && issue.message().startsWith(issue.location() + ": ")));
+        Assert.assertTrue(
+                issues.stream()
+                        .anyMatch(
+                                issue ->
+                                        "$.derivations[0].sources[0].ref"
+                                                .equals(issue.location())));
+        Assert.assertTrue(
+                issues.stream()
+                        .allMatch(
+                                issue ->
+                                        "SCHEMA_ERROR".equals(issue.code())
+                                                && "bad.json".equals(issue.document())
+                                                && issue.severity() == LineageIssue.Severity.ERROR
+                                                && issue.message()
+                                                        .startsWith(issue.location() + ": ")));
     }
 
     @Test
-    public void testSource_AlternativesAndAdditionalPropertiesRemainStrict() throws Exception {
-        JsonNode data = mapper.readTree("""
+    public void testSourceAlternativesAndAdditionalPropertiesRemainStrict() throws Exception {
+        JsonNode data =
+                mapper.readTree(
+                        """
                 {"schema_version":"1.0","dataset_id":"east-a","script_name":"a.sql",
                  "derivations":[{"target":"S.OUT::C","sources":[
                    {"kind":"constant","ref":"S.IN::A","value":"01","path":"p"}],
                    "transform_logic":{}}]}
                 """);
         Assert.assertFalse(errors(data, true).isEmpty());
-        ObjectNode legacy = (ObjectNode) mapper.readTree("{\"script_name\":\"a.sql\",\"derivations\":[]}");
+        ObjectNode legacy =
+                (ObjectNode) mapper.readTree("{\"script_name\":\"a.sql\",\"derivations\":[]}");
         validator.validate(legacy, false, "a.json");
         legacy.put("unexpected", true);
         Assert.assertFalse(errors(legacy, false).isEmpty());
     }
 
     @Test
-    public void testError_CountOrderAndMessageLengthRemainBounded() {
+    public void testErrorCountOrderAndMessageLengthRemainBounded() {
         ObjectNode data = mapper.createObjectNode();
         for (int i = 0; i < 70; i++) {
             data.put("unexpected_" + i + "x".repeat(700), true);

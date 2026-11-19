@@ -12,12 +12,16 @@ import org.junit.Test;
 public class LineageImportDecisionParamTest {
 
     @Test
-    public void testJson_WithReviewedValues() throws Exception {
+    public void testJsonWithReviewedValues() throws Exception {
         var json = new ObjectMapper();
-        var text = "{\"filename\":\"a/job.json\",\"action\":\"update\",\"targetId\":\"existing\",\"expectedHash\":\"old-hash\",\"incomingHash\":\"new-hash\"}";
+        var text =
+                "{\"filename\":\"a/job.json\",\"action\":\"update\",\"targetId\":\"existing\",\"expectedHash\":\"old-hash\",\"incomingHash\":\"new-hash\"}";
         var choice = json.readValue(text, LineageImportDecisionParam.class);
-        Assert.assertEquals("a/job.json", choice.filename()); Assert.assertEquals("update", choice.action());
-        Assert.assertEquals("existing", choice.targetId()); Assert.assertEquals("old-hash", choice.expectedHash()); Assert.assertEquals("new-hash", choice.incomingHash());
+        Assert.assertEquals("a/job.json", choice.filename());
+        Assert.assertEquals("update", choice.action());
+        Assert.assertEquals("existing", choice.targetId());
+        Assert.assertEquals("old-hash", choice.expectedHash());
+        Assert.assertEquals("new-hash", choice.incomingHash());
         Assert.assertEquals(json.readTree(text), json.valueToTree(choice));
     }
 }

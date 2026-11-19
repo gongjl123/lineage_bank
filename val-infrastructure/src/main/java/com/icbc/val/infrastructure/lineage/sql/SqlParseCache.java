@@ -22,13 +22,19 @@ final class SqlParseCache<T> {
     T get(String sql, Function<String, T> parser) {
         synchronized (this) {
             T cached = values.get(sql);
-            if (cached != null) return cached;
+            if (cached != null) {
+                return cached;
+            }
         }
         T parsed = parser.apply(sql);
-        if (maxEntries == 0 || maxSqlChars == 0 || sql.length() > maxSqlChars) return parsed;
+        if (maxEntries == 0 || maxSqlChars == 0 || sql.length() > maxSqlChars) {
+            return parsed;
+        }
         synchronized (this) {
             T cached = values.get(sql);
-            if (cached != null) return cached;
+            if (cached != null) {
+                return cached;
+            }
             values.put(sql, parsed);
             sqlChars += sql.length();
             var oldest = values.entrySet().iterator();

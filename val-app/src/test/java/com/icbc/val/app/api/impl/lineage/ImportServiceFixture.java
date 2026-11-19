@@ -30,7 +30,7 @@ final class ImportServiceFixture {
     static void await(LineageImportJobServiceImpl jobs, String id) throws InterruptedException {
         for (int attempt = 0; attempt < 500; attempt++) {
             String status = String.valueOf(wire(jobs.get(id)).get("status"));
-            if (status.equals("succeeded") || status.equals("failed")) {
+            if ("succeeded".equals(status) || "failed".equals(status)) {
                 return;
             }
             Thread.sleep(10);

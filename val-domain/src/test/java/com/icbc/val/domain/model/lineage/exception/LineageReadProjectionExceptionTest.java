@@ -9,7 +9,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 public class LineageReadProjectionExceptionTest {
 
     @Test
-    public void testConstructor_WithProjectionNotReadyMessage() {
+    public void testConstructorWithProjectionNotReadyMessage() {
         LineageReadProjectionException exception = new LineageReadProjectionException();
 
         String message = exception.getMessage();

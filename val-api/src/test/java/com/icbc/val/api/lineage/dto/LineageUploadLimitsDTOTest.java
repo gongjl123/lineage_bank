@@ -9,7 +9,7 @@ import org.junit.Test;
 public class LineageUploadLimitsDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
         DtoContractFixture.assertExamples(LineageUploadLimitsDTO.class, 33);
     }
 }

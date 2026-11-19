@@ -1,8 +1,9 @@
 package com.icbc.val.domain.model.lineage.graph;
 
 import com.icbc.val.domain.model.lineage.LineageSource;
-import java.util.Map;
+
 import java.util.List;
+import java.util.Map;
 
 @FunctionalInterface
 public interface ValueLineageDecider {

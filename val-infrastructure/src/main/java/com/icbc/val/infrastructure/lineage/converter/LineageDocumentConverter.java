@@ -25,6 +25,8 @@ import java.util.regex.Pattern;
 /** 将标准格式和历史格式转换为统一领域文档；先校验结构，再收集语义问题，并保留原始 JSON。 */
 @Component
 public class LineageDocumentConverter {
+    private static final String METADATA_KEY = "metadata";
+
 
     private static final Pattern LEGACY_SOURCE = Pattern.compile("^<([^>]+)>(.*)$", Pattern.DOTALL);
     private static final TypeReference<Map<String, Object>> OBJECT_MAP = new TypeReference<>() { };
@@ -59,8 +61,8 @@ public class LineageDocumentConverter {
         for (JsonNode node : root.path("derivations")) {
             derivations.add(readDerivation(node, false));
         }
-        Map<String, Object> metadata = root.has("metadata")
-                ? mapper.convertValue(root.get("metadata"), OBJECT_MAP) : Map.of();
+        Map<String, Object> metadata = root.has(METADATA_KEY)
+                ? mapper.convertValue(root.get(METADATA_KEY), OBJECT_MAP) : Map.of();
         LineageDocumentDO document = new LineageDocumentDO(root.path("schema_version").asText(),
                 root.path("dataset_id").asText(), root.path("script_name").asText(), derivations, metadata);
         return new Adapted(document, List.of());
@@ -108,8 +110,8 @@ public class LineageDocumentConverter {
             }
         }
         Map<String, Map<String, Object>> logic = mapper.convertValue(node.path("transform_logic"), LOGIC_MAP);
-        Map<String, Object> metadata = node.has("metadata")
-                ? mapper.convertValue(node.get("metadata"), OBJECT_MAP) : Map.of();
+        Map<String, Object> metadata = node.has(METADATA_KEY)
+                ? mapper.convertValue(node.get(METADATA_KEY), OBJECT_MAP) : Map.of();
         return new Derivation(node.path("target").asText(), sources, logic, metadata);
     }
 

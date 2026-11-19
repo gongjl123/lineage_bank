@@ -12,8 +12,9 @@ import org.junit.Test;
 public class AssetLineageResolutionDTOTest {
 
     @Test
-    public void testJson_WithResolvedApplicationAndView() throws Exception {
+    public void testJsonWithResolvedApplicationAndView() throws Exception {
         var wire = new ObjectMapper().valueToTree(AssetDtoFixture.resolution());
-        Assert.assertEquals("APP", wire.path("belongApp").asText()); Assert.assertEquals("mapped", wire.path("lineageView").asText());
+        Assert.assertEquals("APP", wire.path("belongApp").asText());
+        Assert.assertEquals("mapped", wire.path("lineageView").asText());
     }
 }

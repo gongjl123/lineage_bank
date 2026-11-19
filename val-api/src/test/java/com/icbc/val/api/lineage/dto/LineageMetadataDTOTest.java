@@ -12,9 +12,11 @@ import org.junit.Test;
 public class LineageMetadataDTOTest {
 
     @Test
-    public void testJson_WithLargeStringIdAndDirectoryCounts() throws Exception {
+    public void testJsonWithLargeStringIdAndDirectoryCounts() throws Exception {
         var json = new ObjectMapper();
-                var directory = json.readTree("""
+        var directory =
+                json.readTree(
+                        """
                         {"enabled":true,"version":7,"fingerprint":"hash","applications":{"APP":["S","Q"]},
                          "issues":[{"code":"AMBIGUOUS_TABLE","id":"9007199254740993","detail":"APP/S.T"}],
                          "tableCount":2,"columnCount":3,"unboundMappingCount":4,"legacyDocumentCount":5}

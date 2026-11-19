@@ -10,9 +10,12 @@ import org.junit.Test;
 public class AssetLineageTableParamTest {
 
     @Test
-    public void testJson_WithReviewedValues() throws Exception {
+    public void testJsonWithReviewedValues() throws Exception {
         var identity = new AssetLineageTableParam("T", null, null, "", "mapped");
-        Assert.assertEquals("T", identity.tableEnName()); Assert.assertNull(identity.belongApp()); Assert.assertNull(identity.dbSchema());
-        Assert.assertEquals("", identity.nodeId()); Assert.assertEquals("mapped", identity.view());
+        Assert.assertEquals("T", identity.tableEnName());
+        Assert.assertNull(identity.belongApp());
+        Assert.assertNull(identity.dbSchema());
+        Assert.assertEquals("", identity.nodeId());
+        Assert.assertEquals("mapped", identity.view());
     }
 }

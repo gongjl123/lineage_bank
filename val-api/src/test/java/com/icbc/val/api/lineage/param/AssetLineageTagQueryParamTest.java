@@ -9,7 +9,9 @@ import org.junit.Test;
 public class AssetLineageTagQueryParamTest {
 
     @Test
-    public void testBinding_WithCamelCaseAndOptionalText() throws Exception {
-        PageParamFixture.assertBinding(AssetLineageTagQueryParam.class, "{\"begNum\":3,\"fetchNum\":7,\"tableEnName\":\" value \",\"belongApp\":\" value \",\"dbSchema\":\" value \",\"nodeId\":\" value \",\"view\":\" value \",\"fieldName\":\" value \",\"q\":\" value \"}");
+    public void testBindingWithCamelCaseAndOptionalText() throws Exception {
+        PageParamFixture.assertBinding(
+                AssetLineageTagQueryParam.class,
+                "{\"begNum\":3,\"fetchNum\":7,\"tableEnName\":\" value \",\"belongApp\":\" value \",\"dbSchema\":\" value \",\"nodeId\":\" value \",\"view\":\" value \",\"fieldName\":\" value \",\"q\":\" value \"}");
     }
 }

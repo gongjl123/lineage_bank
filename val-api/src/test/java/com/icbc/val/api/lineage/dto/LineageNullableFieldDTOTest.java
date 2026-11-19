@@ -13,9 +13,11 @@ import org.junit.Test;
 public class LineageNullableFieldDTOTest {
 
     @Test
-    public void testJson_WithExplicitNullAndPresentValue() throws Exception {
+    public void testJsonWithExplicitNullAndPresentValue() throws Exception {
         var json = new ObjectMapper();
         Assert.assertEquals("null", json.writeValueAsString(new LineageNullableFieldDTO<>(null)));
-        Assert.assertEquals(json.readTree("[1,2]"), json.valueToTree(new LineageNullableFieldDTO<>(List.of(1, 2))));
+        Assert.assertEquals(
+                json.readTree("[1,2]"),
+                json.valueToTree(new LineageNullableFieldDTO<>(List.of(1, 2))));
     }
 }

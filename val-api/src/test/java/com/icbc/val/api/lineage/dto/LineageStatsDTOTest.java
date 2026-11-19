@@ -9,7 +9,8 @@ import org.junit.Test;
 public class LineageStatsDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
-        DtoContractFixture.assertExamples(LineageStatsDTO.class, 8, 9, 93, 94, 95, 96, 97, 98, 99, 100, 101);
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
+        DtoContractFixture.assertExamples(
+                LineageStatsDTO.class, 8, 9, 93, 94, 95, 96, 97, 98, 99, 100, 101);
     }
 }

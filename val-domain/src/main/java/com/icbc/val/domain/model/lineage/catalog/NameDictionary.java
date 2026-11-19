@@ -1,25 +1,19 @@
 package com.icbc.val.domain.model.lineage.catalog;
 
-import com.icbc.val.domain.model.lineage.util.LineageDigestUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.icbc.val.domain.model.lineage.util.LineageDigestUtils;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** 独立的中文展示名称索引；名称变化不改变实体 ID 或血缘连线。 */
 public final class NameDictionary {
 
-    private static final ObjectMapper JSON = new ObjectMapper()
-            .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+    private static final ObjectMapper JSON =
+            new ObjectMapper().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Z][A-Z0-9_]*");
     private static final Pattern YBT_BASE = Pattern.compile("YBT_T_[0-9]+_[0-9]+");
     private static final Pattern YBT_V21 = Pattern.compile("(YBT_T_[0-9]+_[0-9]+)_V21");
@@ -31,9 +25,16 @@ public final class NameDictionary {
     private final String initializedAt;
     private final String configurationFingerprint;
 
-    public NameDictionary(List<Map<String, Object>> entries, List<Map<String, Object>> sources,
-                          String storageSource, String initializedAt) {
-        this.sources = sources.stream().map(LinkedHashMap::new).<Map<String, Object>>map(Map::copyOf).toList();
+    public NameDictionary(
+            List<Map<String, Object>> entries,
+            List<Map<String, Object>> sources,
+            String storageSource,
+            String initializedAt) {
+        this.sources =
+                sources.stream()
+                        .map(LinkedHashMap::new)
+                        .<Map<String, Object>>map(Map::copyOf)
+                        .toList();
         this.storageSource = storageSource == null ? "none" : storageSource;
         this.initializedAt = initializedAt;
         for (Map<String, Object> source : entries) {
@@ -43,24 +44,33 @@ public final class NameDictionary {
             String field = text(item.get("field_name_en")).toUpperCase(Locale.ROOT);
             String tableCn = text(item.get("table_name_cn"));
             String fieldCn = text(item.get("field_name_cn"));
-            if ((!sourceType.equals("east") && !sourceType.equals("ybt")) || !IDENTIFIER.matcher(table).matches()
-                    || sourceType.equals("ybt") && !YBT_BASE.matcher(table).matches()
-                    || !IDENTIFIER.matcher(field).matches() || tableCn.isBlank() || fieldCn.isBlank()
-                    || !tableCn.equals(tableCn.trim()) || !fieldCn.equals(fieldCn.trim())) {
-                throw new IllegalArgumentException("Name dictionary contains an invalid identifier or name");
+            if ((!sourceType.equals("east") && !sourceType.equals("ybt"))
+                    || !IDENTIFIER.matcher(table).matches()
+                    || (sourceType.equals("ybt") && !YBT_BASE.matcher(table).matches())
+                    || !IDENTIFIER.matcher(field).matches()
+                    || tableCn.isBlank()
+                    || fieldCn.isBlank()
+                    || !tableCn.equals(tableCn.trim())
+                    || !fieldCn.equals(fieldCn.trim())) {
+                throw new IllegalArgumentException(
+                        "Name dictionary contains an invalid identifier or name");
             }
             String key = key(sourceType, table, field);
             if (this.entries.containsKey(key)) {
-                throw new IllegalArgumentException("Name dictionary contains a duplicate field: " + key);
+                throw new IllegalArgumentException(
+                        "Name dictionary contains a duplicate field: " + key);
             }
             String tableKey = key(sourceType, table, "");
             Map<String, Object> existing = tableEntries.get(tableKey);
             if (existing != null && !text(existing.get("table_name_cn")).equals(tableCn)) {
-                throw new IllegalArgumentException("One table has conflicting Chinese names: " + table);
+                throw new IllegalArgumentException(
+                        "One table has conflicting Chinese names: " + table);
             }
             Object locations = item.get("source_locations");
-            List<String> normalizedLocations = locations instanceof Collection<?> values
-                    ? values.stream().map(NameDictionary::text).distinct().sorted().toList() : List.of();
+            List<String> normalizedLocations =
+                    locations instanceof Collection<?> values
+                            ? values.stream().map(NameDictionary::text).distinct().sorted().toList()
+                            : List.of();
             item.put("source_type", sourceType);
             item.put("table_name_en", table);
             item.put("field_name_en", field);
@@ -106,20 +116,55 @@ public final class NameDictionary {
         references.add(text(node.get("qualified_name")));
         Object names = node.get("original_names");
         if (names instanceof Collection<?> values) {
-            values.stream().map(NameDictionary::text).filter(value -> !references.contains(value)).forEach(references::add);
+            values.stream()
+                    .map(NameDictionary::text)
+                    .filter(value -> !references.contains(value))
+                    .forEach(references::add);
         }
         if (text(node.get("type")).equals("constant")) {
-            return result("chinese_name", "", "table_chinese_name", "", "name_status", "not_applicable",
-                    "name_candidates", List.of(), "name_dictionary_basis", List.of());
+            return result(
+                    "chinese_name",
+                    "",
+                    "table_chinese_name",
+                    "",
+                    "name_status",
+                    "not_applicable",
+                    "name_candidates",
+                    List.of(),
+                    "name_dictionary_basis",
+                    List.of());
         }
         Lookup field = lookup(references, text(node.get("type")).equals("column"));
         Lookup table = lookup(references, false);
-        boolean applicable = references.stream().map(value -> value.split("::", 2)[0])
-                .anyMatch(value -> !dictionaryKey(value).isEmpty());
-        String status = !field.name.isEmpty() ? "matched" : !field.names.isEmpty() ? "conflict"
-                : applicable ? "unmatched" : "not_applicable";
-        return result("chinese_name", field.name, "table_chinese_name", table.name,
-                "name_status", status, "name_candidates", field.names, "name_dictionary_basis", field.rows);
+        boolean applicable =
+                references.stream()
+                        .map(value -> value.split("::", 2)[0])
+                        .anyMatch(value -> !dictionaryKey(value).isEmpty());
+        String status;
+        if (!field.name.isEmpty()) {
+            status = "matched";
+        } else {
+            if (!field.names.isEmpty()) {
+                status = "conflict";
+            } else {
+                if (applicable) {
+                    status = "unmatched";
+                } else {
+                    status = "not_applicable";
+                }
+            }
+        }
+        return result(
+                "chinese_name",
+                field.name,
+                "table_chinese_name",
+                table.name,
+                "name_status",
+                status,
+                "name_candidates",
+                field.names,
+                "name_dictionary_basis",
+                field.rows);
     }
 
     public Map<String, Object> decorate(Map<String, Object> node) {
@@ -130,11 +175,25 @@ public final class NameDictionary {
 
     public Map<String, Object> summary() {
         Map<String, Long> counts = new TreeMap<>();
-        entries.values().forEach(item -> counts.merge(text(item.get("source_type")), 1L, Long::sum));
-        return result("storage_source", storageSource, "initialized_at", initializedAt,
-                "configuration_fingerprint", configurationFingerprint, "sources", sources,
-                "entries", entries.size(), "tables", tableEntries.size(), "fields", entries.size(),
-                "source_type_counts", counts);
+        entries.values()
+                .forEach(item -> counts.merge(text(item.get("source_type")), 1L, Long::sum));
+        return result(
+                "storage_source",
+                storageSource,
+                "initialized_at",
+                initializedAt,
+                "configuration_fingerprint",
+                configurationFingerprint,
+                "sources",
+                sources,
+                "entries",
+                entries.size(),
+                "tables",
+                tableEntries.size(),
+                "fields",
+                entries.size(),
+                "source_type_counts",
+                counts);
     }
 
     public List<Map<String, Object>> entries() {
@@ -149,16 +208,25 @@ public final class NameDictionary {
             if (dictionaryKey.isEmpty()) {
                 continue;
             }
-            String lookup = key(dictionaryKey.get(0), dictionaryKey.get(1),
-                    column && parts.length > 1 ? parts[1].toUpperCase(Locale.ROOT) : "");
+            String lookup =
+                    key(
+                            dictionaryKey.get(0),
+                            dictionaryKey.get(1),
+                            column && parts.length > 1 ? parts[1].toUpperCase(Locale.ROOT) : "");
             Map<String, Object> item = column ? entries.get(lookup) : tableEntries.get(lookup);
             if (item != null) {
                 found.put(lookup, item);
             }
         }
         String nameKey = column ? "field_name_cn" : "table_name_cn";
-        List<String> names = found.values().stream().map(item -> text(item.get(nameKey))).distinct().sorted().toList();
-        return new Lookup(names.size() == 1 ? names.get(0) : "", names, List.copyOf(found.values()));
+        List<String> names =
+                found.values().stream()
+                        .map(item -> text(item.get(nameKey)))
+                        .distinct()
+                        .sorted()
+                        .toList();
+        return new Lookup(
+                names.size() == 1 ? names.get(0) : "", names, List.copyOf(found.values()));
     }
 
     private String fingerprint() {

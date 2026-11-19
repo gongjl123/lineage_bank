@@ -8,7 +8,8 @@ import org.junit.Test;
 
 @RunWith(MockitoJUnitRunner.class)
 public class LineageUploadExceptionTest {
-    @Test public void testPreserves_EveryUploadStatusThroughTheBusinessExceptionBase() {
+    @Test
+    public void testPreservesEveryUploadStatusThroughTheBusinessExceptionBase() {
         int[] statuses = {404, 409, 422, 413, 500};
         int i = 0;
         for (LineageUploadException.Status status : LineageUploadException.Status.values()) {

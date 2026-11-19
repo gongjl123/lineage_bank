@@ -1,5 +1,7 @@
 package com.icbc.val.web.controller.lineage;
 
+import com.icbc.val.domain.model.lineage.query.LineageTraversalDO;
+
 import com.icbc.val.api.lineage.param.*;
 import com.icbc.val.api.lineage.AssetLineageQueryService;
 import com.icbc.val.api.lineage.dto.AssetLineageResolutionDTO;
@@ -24,27 +26,51 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/lineage-service/asset-lineage")
 public class AssetLineageController {
+    private static final String SUCCESS_MESSAGE = "success";
+
     private final AssetLineageQueryService queries;
 
-    public AssetLineageController(AssetLineageQueryService queries) { this.queries = queries; }
+    public AssetLineageController(AssetLineageQueryService queries) {
+        this.queries = queries;
+    }
 
     @PostMapping("/resolve")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_ASSET_RESOLVE", functionName = "查询血缘资产候选",
-            eventType = AuditEventType.QUERY, targetType = "LINEAGE_TABLE", targetId = "#param.nodeId", targetName = "#param.tableEnName")
-    public PlainResult<AssetLineageResolutionDTO> resolve(@Valid @RequestBody AssetLineagePageParam param) {
-        return PlainResult.buildSuccessResult("success", queries.resolve(param));
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_ASSET_RESOLVE",
+            functionName = "查询血缘资产候选",
+            eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE_TABLE",
+            targetId = "#param.nodeId",
+            targetName = "#param.tableEnName")
+    public PlainResult<AssetLineageResolutionDTO> resolve(
+            @Valid @RequestBody AssetLineagePageParam param) {
+        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, queries.resolve(param));
     }
 
     @PostMapping("/summary")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_ASSET_SUMMARY", functionName = "查询血缘摘要",
-            eventType = AuditEventType.QUERY, targetType = "LINEAGE_TABLE", targetId = "#param.nodeId", targetName = "#param.tableEnName")
-    public PlainResult<AssetLineageResultDTO<AssetLineageSummaryDTO>> summary(@Valid @RequestBody AssetLineagePageParam param) {
-        return PlainResult.buildSuccessResult("success", queries.summary(param));
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_ASSET_SUMMARY",
+            functionName = "查询血缘摘要",
+            eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE_TABLE",
+            targetId = "#param.nodeId",
+            targetName = "#param.tableEnName")
+    public PlainResult<AssetLineageResultDTO<AssetLineageSummaryDTO>> summary(
+            @Valid @RequestBody AssetLineagePageParam param) {
+        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, queries.summary(param));
     }
 
     @GetMapping("/graph")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_ASSET_GRAPH", functionName = "查看资产血缘详情",
-            eventType = AuditEventType.QUERY, targetType = "LINEAGE_TABLE", targetId = "#nodeId", targetName = "#table")
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_ASSET_GRAPH",
+            functionName = "查看资产血缘详情",
+            eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE_TABLE",
+            targetId = "#nodeId",
+            targetName = "#table")
     public PlainResult<AssetLineageResultDTO<LineageGraphDTO>> graph(
             @RequestParam("tableEnName") String table,
             @RequestParam(name = "belongApp", defaultValue = "") String application,
@@ -57,20 +83,38 @@ public class AssetLineageController {
             @RequestParam(name = "maxNodes", defaultValue = "120") int maxNodes,
             @RequestParam(name = "includeConstants", defaultValue = "false") boolean constants,
             @RequestParam(name = "maxEdges", defaultValue = "1000") int maxEdges) {
-        return PlainResult.buildSuccessResult("success", queries.graph(new AssetLineageTableParam(table, application, schema, nodeId, view),
-                field, direction, depth, maxNodes, constants, maxEdges));
+        return PlainResult.buildSuccessResult(
+                SUCCESS_MESSAGE,
+                queries.graph(
+                        new AssetLineageTableParam(table, application, schema, nodeId, view),
+                        field,
+                        direction,
+                        new LineageTraversalDO(depth, maxNodes, constants, maxEdges)));
     }
 
     @PostMapping("/business-tags")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_ASSET_TAGS", functionName = "查询资产血缘业务标签",
-            eventType = AuditEventType.QUERY, targetType = "LINEAGE_TABLE", targetId = "#param.nodeId", targetName = "#param.tableEnName")
-    public PlainResult<AssetLineageResultDTO<LineageBusinessTagsDTO>> businessTags(@Valid @RequestBody AssetLineageTagQueryParam param) {
-        return PlainResult.buildSuccessResult("success", queries.businessTags(param));
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_ASSET_TAGS",
+            functionName = "查询资产血缘业务标签",
+            eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE_TABLE",
+            targetId = "#param.nodeId",
+            targetName = "#param.tableEnName")
+    public PlainResult<AssetLineageResultDTO<LineageBusinessTagsDTO>> businessTags(
+            @Valid @RequestBody AssetLineageTagQueryParam param) {
+        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, queries.businessTags(param));
     }
 
     @GetMapping("/business-lineage")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_ASSET_BUSINESS", functionName = "查看资产业务血缘",
-            eventType = AuditEventType.QUERY, targetType = "LINEAGE_TABLE", targetId = "#nodeId", targetName = "#table")
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_ASSET_BUSINESS",
+            functionName = "查看资产业务血缘",
+            eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE_TABLE",
+            targetId = "#nodeId",
+            targetName = "#table")
     public PlainResult<AssetLineageResultDTO<LineageBusinessGraphDTO>> businessLineage(
             @RequestParam("tableEnName") String table,
             @RequestParam(name = "belongApp", defaultValue = "") String application,
@@ -85,7 +129,14 @@ public class AssetLineageController {
             @RequestParam(name = "includeConstants", defaultValue = "false") boolean constants,
             @RequestParam(name = "maxEdges", defaultValue = "1000") int maxEdges,
             @RequestParam(name = "scopeMode", defaultValue = "proven") String scopeMode) {
-        return PlainResult.buildSuccessResult("success", queries.businessLineage(new AssetLineageTableParam(table, application, schema, nodeId, view),
-                field, tag, direction, depth, maxNodes, constants, maxEdges, scopeMode));
+        return PlainResult.buildSuccessResult(
+                SUCCESS_MESSAGE,
+                queries.businessLineage(
+                        new AssetLineageTableParam(table, application, schema, nodeId, view),
+                        field,
+                        tag,
+                        direction,
+                        new LineageTraversalDO(depth, maxNodes, constants, maxEdges),
+                        scopeMode));
     }
 }

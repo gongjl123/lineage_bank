@@ -1,7 +1,7 @@
 package com.icbc.val.domain.model.lineage;
 
-import com.icbc.val.domain.model.lineage.enums.BusinessLine;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.icbc.val.domain.model.lineage.enums.BusinessLine;
 
 import java.util.List;
 

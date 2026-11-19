@@ -22,8 +22,12 @@ import org.slf4j.LoggerFactory;
 
 /** 按有界批次比较查询记录；事务和回滚由外层发布流程统一管理。 */
 final class LineageQueryRecordWriter {
+    private static final String INSERT_INTO_SQL = "INSERT INTO ";
+    private static final String WHERE_SQL = " WHERE ";
+
     private static final Logger LOG = LoggerFactory.getLogger(LineageQueryRecordWriter.class);
-    private static final String COLUMNS = "id,view_name,kind,ordinal,source,target,source_parent,target_parent,code,severity,search_text,detail,content_id";
+    private static final String COLUMNS =
+            "id,view_name,kind,ordinal,source,target,source_parent,target_parent,code,severity,search_text,detail,content_id";
     private static final String SEEN = "lineage_publication_record_ids";
     private final Connection connection;
     private final LineageImportMapper mapper;
@@ -38,7 +42,14 @@ final class LineageQueryRecordWriter {
     private long reordered;
     private long lookupNanos;
 
-    LineageQueryRecordWriter(Connection connection, LineageImportMapper mapper, ObjectMapper json, String table, String contentsTable, String orderTable, boolean serverDigest) {
+    LineageQueryRecordWriter(
+            Connection connection,
+            LineageImportMapper mapper,
+            ObjectMapper json,
+            String table,
+            String contentsTable,
+            String orderTable,
+            boolean serverDigest) {
         this.connection = connection;
         this.mapper = mapper;
         this.table = table;
@@ -48,89 +59,218 @@ final class LineageQueryRecordWriter {
         this.serverDigest = serverDigest;
     }
 
-    void write(MappedLineageGraph projection, Runnable checkpoint) throws SQLException, JsonProcessingException {
+    void write(MappedLineageGraph projection, Runnable checkpoint)
+            throws SQLException, JsonProcessingException {
         long started = System.nanoTime();
         boolean existing = mapper.hasQueryRecords(table);
-        String insert = "INSERT INTO " + table + "(" + COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        String insert =
+                INSERT_INTO_SQL + table + "(" + COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
         long removed = existing ? 0 : mapper.clearProjection(table);
-        if (!existing) mapper.clearProjection(orderTable);
+        if (!existing) {
+            mapper.clearProjection(orderTable);
+        }
         // 将 ID 集合保存在数据库，避免在堆内存中保留全部已发布 ID。
         // 临时表的创建和删除处于调用方同一事务中，失败时随事务回滚。
         if (existing) {
             try (var statement = connection.createStatement()) {
-                statement.executeUpdate("CREATE TEMPORARY TABLE " + SEEN + " (id VARCHAR(255) NOT NULL, ordinal INTEGER NOT NULL)");
+                statement.executeUpdate(
+                        "CREATE TEMPORARY TABLE "
+                                + SEEN
+                                + " (id VARCHAR(255) NOT NULL, ordinal INTEGER NOT NULL)");
             }
         }
         try (var inserts = new BoundedJdbcBatch(connection.prepareStatement(insert));
-             var contents = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + contentsTable + "(id,detail) VALUES (?,?)"));
-             var seen = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + (existing ? SEEN : orderTable) + "(id,ordinal) VALUES (?,?)"));
-             var stream = projection.streamQueryRecords()) {
-            List<Pending> pending = new ArrayList<>();
-            long bytes = 0;
-            var rows = stream.iterator();
-            while (rows.hasNext()) {
-                checkpoint.run();
-                Pending row = values(rows.next());
-                long size = BoundedJdbcBatch.estimatedBytes(row.values())
-                        + (row.sharedDetail() == null ? 0 : 3L * row.sharedDetail().length());
-                if (!pending.isEmpty() && bytes + size > BoundedJdbcBatch.MAX_BYTES) {
-                    flush(pending, inserts, contents, seen, existing);
-                    pending.clear(); bytes = 0;
-                }
-                pending.add(row); bytes += size;
-                if (pending.size() >= BoundedJdbcBatch.MAX_ROWS || bytes >= BoundedJdbcBatch.MAX_BYTES) {
-                    flush(pending, inserts, contents, seen, existing);
-                    pending.clear(); bytes = 0;
-                }
-            }
-            if (!pending.isEmpty()) flush(pending, inserts, contents, seen, existing);
+                var contents =
+                        new BoundedJdbcBatch(
+                                connection.prepareStatement(
+                                        INSERT_INTO_SQL
+                                                + contentsTable
+                                                + "(id,detail) VALUES (?,?)"));
+                var seen =
+                        new BoundedJdbcBatch(
+                                connection.prepareStatement(
+                                        INSERT_INTO_SQL
+                                                + (existing ? SEEN : orderTable)
+                                                + "(id,ordinal) VALUES (?,?)"));
+                var stream = projection.streamQueryRecords()) {
+            writeBatches(stream.iterator(), checkpoint, inserts, contents, seen, existing);
             inserts.flush();
             seen.flush();
         }
         checkpoint.run();
         long cleanupStarted = System.nanoTime();
-        if (existing) try (var statement = connection.createStatement()) {
-            // ID 加载完成后一次性建立临时查找索引，避免逐行维护索引的开销。
-            statement.executeUpdate("CREATE UNIQUE INDEX " + SEEN + "_key ON " + SEEN + "(id)");
-            // 排序独立存储：移动页内位置不再为大 JSON 行及其检索索引生成新版本。
-            if (serverDigest) {
-                reordered = statement.executeUpdate("UPDATE " + orderTable + " AS r SET ordinal=s.ordinal FROM " + SEEN
-                        + " AS s WHERE r.id=s.id AND r.ordinal<>s.ordinal");
-            } else reordered = statement.executeUpdate("UPDATE " + orderTable + " SET ordinal=(SELECT ordinal FROM "
-                    + SEEN + " WHERE " + SEEN + ".id=" + orderTable + ".id) WHERE EXISTS (SELECT 1 FROM "
-                    + SEEN + " WHERE " + SEEN + ".id=" + orderTable + ".id AND " + SEEN + ".ordinal<>" + orderTable + ".ordinal)");
-            statement.executeUpdate("INSERT INTO " + orderTable + "(id,ordinal) SELECT s.id,s.ordinal FROM " + SEEN
-                    + " s WHERE NOT EXISTS (SELECT 1 FROM " + orderTable + " r WHERE r.id=s.id)");
-            statement.executeUpdate("DELETE FROM " + orderTable + " WHERE NOT EXISTS (SELECT 1 FROM "
-                    + SEEN + " WHERE " + SEEN + ".id=" + orderTable + ".id)");
-            removed = statement.executeUpdate("DELETE FROM " + table + " WHERE NOT EXISTS (SELECT 1 FROM "
-                    + SEEN + " WHERE " + SEEN + ".id=" + table + ".id)");
-            statement.executeUpdate("DROP TABLE " + SEEN);
+        if (existing) {
+            try (var statement = connection.createStatement()) {
+                // ID 加载完成后一次性建立临时查找索引，避免逐行维护索引的开销。
+                statement.executeUpdate("CREATE UNIQUE INDEX " + SEEN + "_key ON " + SEEN + "(id)");
+                // 排序独立存储：移动页内位置不再为大 JSON 行及其检索索引生成新版本。
+                if (serverDigest) {
+                    reordered =
+                            statement.executeUpdate(
+                                    "UPDATE "
+                                            + orderTable
+                                            + " AS r SET ordinal=s.ordinal FROM "
+                                            + SEEN
+                                            + " AS s WHERE r.id=s.id AND r.ordinal<>s.ordinal");
+                } else {
+                    reordered =
+                            statement.executeUpdate(
+                                    "UPDATE "
+                                            + orderTable
+                                            + " SET ordinal=(SELECT ordinal FROM "
+                                            + SEEN
+                                            + WHERE_SQL
+                                            + SEEN
+                                            + ".id="
+                                            + orderTable
+                                            + ".id) WHERE EXISTS (SELECT 1 FROM "
+                                            + SEEN
+                                            + WHERE_SQL
+                                            + SEEN
+                                            + ".id="
+                                            + orderTable
+                                            + ".id AND "
+                                            + SEEN
+                                            + ".ordinal<>"
+                                            + orderTable
+                                            + ".ordinal)");
+                }
+                statement.executeUpdate(
+                        INSERT_INTO_SQL
+                                + orderTable
+                                + "(id,ordinal) SELECT s.id,s.ordinal FROM "
+                                + SEEN
+                                + " s WHERE NOT EXISTS (SELECT 1 FROM "
+                                + orderTable
+                                + " r WHERE r.id=s.id)");
+                statement.executeUpdate(
+                        "DELETE FROM "
+                                + orderTable
+                                + " WHERE NOT EXISTS (SELECT 1 FROM "
+                                + SEEN
+                                + WHERE_SQL
+                                + SEEN
+                                + ".id="
+                                + orderTable
+                                + ".id)");
+                removed =
+                        statement.executeUpdate(
+                                "DELETE FROM "
+                                        + table
+                                        + " WHERE NOT EXISTS (SELECT 1 FROM "
+                                        + SEEN
+                                        + WHERE_SQL
+                                        + SEEN
+                                        + ".id="
+                                        + table
+                                        + ".id)");
+                statement.executeUpdate("DROP TABLE " + SEEN);
+            }
         }
         mapper.deleteUnusedContents(contentsTable, table);
-        log(existing ? "incremental" : "initial", started, removed, System.nanoTime() - cleanupStarted);
+        log(
+                existing ? "incremental" : "initial",
+                started,
+                removed,
+                System.nanoTime() - cleanupStarted);
     }
 
-    private void flush(List<Pending> pending, BoundedJdbcBatch inserts, BoundedJdbcBatch contents, BoundedJdbcBatch seen, boolean existing) throws SQLException {
+    private void writeBatches(
+            java.util.Iterator<LineageQueryRecordDO> rows,
+            Runnable checkpoint,
+            BoundedJdbcBatch inserts,
+            BoundedJdbcBatch contents,
+            BoundedJdbcBatch seen,
+            boolean existing) throws SQLException, JsonProcessingException {
+        List<Pending> pending = new ArrayList<>();
+        long bytes = 0;
+        while (rows.hasNext()) {
+            checkpoint.run();
+            Pending row = values(rows.next());
+            long size =
+                    BoundedJdbcBatch.estimatedBytes(row.values())
+                            + (row.sharedDetail() == null
+                                    ? 0
+                                    : 3L * row.sharedDetail().length());
+            if (!pending.isEmpty() && bytes + size > BoundedJdbcBatch.MAX_BYTES) {
+                flush(pending, inserts, contents, seen, existing);
+                pending.clear();
+                bytes = 0;
+            }
+            pending.add(row);
+            bytes += size;
+            if (pending.size() >= BoundedJdbcBatch.MAX_ROWS
+                    || bytes >= BoundedJdbcBatch.MAX_BYTES) {
+                flush(pending, inserts, contents, seen, existing);
+                pending.clear();
+                bytes = 0;
+            }
+        }
+        if (!pending.isEmpty()) {
+            flush(pending, inserts, contents, seen, existing);
+        }
+    }
+
+    private void flush(
+            List<Pending> pending,
+            BoundedJdbcBatch inserts,
+            BoundedJdbcBatch contents,
+            BoundedJdbcBatch seen,
+            boolean existing)
+            throws SQLException {
         var shared = new LinkedHashMap<String, String>();
-        for (Pending row : pending) if (row.sharedDetail() != null) shared.put((String) row.values()[12], row.sharedDetail());
+        for (Pending row : pending) {
+            if (row.sharedDetail() != null) {
+                shared.put((String) row.values()[12], row.sharedDetail());
+            }
+        }
         if (!shared.isEmpty()) {
-            var existingContents = new HashSet<>(mapper.selectContentIds(contentsTable, List.copyOf(shared.keySet())));
-            for (var entry : shared.entrySet()) if (!existingContents.contains(entry.getKey())) contents.add(entry.getKey(), entry.getValue());
+            var existingContents =
+                    new HashSet<>(
+                            mapper.selectContentIds(contentsTable, List.copyOf(shared.keySet())));
+            for (var entry : shared.entrySet()) {
+                if (!existingContents.contains(entry.getKey())) {
+                    contents.add(entry.getKey(), entry.getValue());
+                }
+            }
             contents.flush();
         }
         var values = pending.stream().map(Pending::values).toList();
         if (!existing) {
-            for (Object[] row : values) { inserts.add(row); seen.add(row[0], row[3]); inserted++; }
-        } else merge(values, inserts, seen);
+            for (Object[] row : values) {
+                inserts.add(row);
+                seen.add(row[0], row[3]);
+                inserted++;
+            }
+        } else {
+            merge(values, inserts, seen);
+        }
     }
 
-    private void merge(List<Object[]> pending, BoundedJdbcBatch inserts, BoundedJdbcBatch seen) throws SQLException {
+    private void merge(List<Object[]> pending, BoundedJdbcBatch inserts, BoundedJdbcBatch seen)
+            throws SQLException {
         var previous = new HashMap<String, Object[]>();
         long lookupStarted = System.nanoTime();
-        for (var row : mapper.selectQueryRecords(table, pending.stream().map(value -> (String) value[0]).toList(), serverDigest)) {
-            Object[] values = {row.id(), row.viewName(), row.kind(), row.ordinal(), optional(row.source()), optional(row.target()),
-                    optional(row.sourceParent()), optional(row.targetParent()), optional(row.code()), optional(row.severity()), row.searchText(), row.detail(), row.contentId()};
+        for (var row :
+                mapper.selectQueryRecords(
+                        table,
+                        pending.stream().map(value -> (String) value[0]).toList(),
+                        serverDigest)) {
+            Object[] values = {
+                row.id(),
+                row.viewName(),
+                row.kind(),
+                row.ordinal(),
+                optional(row.source()),
+                optional(row.target()),
+                optional(row.sourceParent()),
+                optional(row.targetParent()),
+                optional(row.code()),
+                optional(row.severity()),
+                row.searchText(),
+                row.detail(),
+                row.contentId()
+            };
             previous.put(row.id(), serverDigest ? values : signature(values));
         }
         lookupNanos += System.nanoTime() - lookupStarted;
@@ -140,10 +280,15 @@ final class LineageQueryRecordWriter {
             seen.add(row[0], row[3]);
             Object[] old = previous.get(row[0]);
             Object[] next = signature(row);
-            if (old == null) { changed.add(row); inserted++; }
-            else if (sameContent(old, next)) unchanged++;
-            else {
-                replaced.add((String) row[0]); changed.add(row); updated++;
+            if (old == null) {
+                changed.add(row);
+                inserted++;
+            } else if (sameContent(old, next)) {
+                unchanged++;
+            } else {
+                replaced.add((String) row[0]);
+                changed.add(row);
+                updated++;
             }
         }
         // 派生记录没有被其他表通过外键引用；在当前事务中用有界 DELETE
@@ -151,16 +296,33 @@ final class LineageQueryRecordWriter {
         if (!replaced.isEmpty()) {
             mapper.deleteQueryRecords(table, replaced);
         }
-        for (Object[] row : changed) inserts.add(row);
+        for (Object[] row : changed) {
+            inserts.add(row);
+        }
     }
 
     private Pending values(LineageQueryRecordDO row) throws JsonProcessingException {
         var content = codec.split(row);
-        return new Pending(new Object[]{row.id(), row.view(), row.kind().name(), Math.toIntExact(row.ordinal()), optional(row.source()), optional(row.target()),
-                optional(row.sourceParent()), optional(row.targetParent()), optional(row.code()), optional(row.severity()), optional(row.searchText()), content.detail(), content.id()}, content.sharedDetail());
+        return new Pending(
+                new Object[] {
+                    row.id(),
+                    row.view(),
+                    row.kind().name(),
+                    Math.toIntExact(row.ordinal()),
+                    optional(row.source()),
+                    optional(row.target()),
+                    optional(row.sourceParent()),
+                    optional(row.targetParent()),
+                    optional(row.code()),
+                    optional(row.severity()),
+                    optional(row.searchText()),
+                    content.detail(),
+                    content.id()
+                },
+                content.sharedDetail());
     }
 
-    private record Pending(Object[] values, String sharedDetail) { }
+    private record Pending(Object[] values, String sharedDetail) {}
 
     private static boolean sameContent(Object[] previous, Object[] next) {
         // Signatures are local to this batch. Every field except the pagination ordinal must match.
@@ -171,22 +333,41 @@ final class LineageQueryRecordWriter {
 
     private static Object[] signature(Object[] values) {
         Object[] result = values.clone();
-        result[10] = digest(optional((String) values[10])); result[11] = digest((String) values[11]);
+        result[10] = digest(optional((String) values[10]));
+        result[11] = digest((String) values[11]);
         return result;
     }
 
     // 可选检索列统一以 NULL 表示没有值，保持 A/PG 兼容模式下的比较结果一致。
-    private static String optional(String value) { return value == null || value.isEmpty() ? null : value; }
+    private static String optional(String value) {
+        return value == null || value.isEmpty() ? null : value;
+    }
 
     private static String digest(String value) {
-        if (value == null) return null;
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(value.getBytes(StandardCharsets.UTF_8))); }
-        catch (NoSuchAlgorithmException failure) { throw new IllegalStateException("JDK does not provide MD5", failure); }
+        if (value == null) {
+            return null;
+        }
+        try {
+            return HexFormat.of()
+                    .formatHex(
+                            MessageDigest.getInstance("MD5")
+                                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("JDK does not provide MD5", failure);
+        }
     }
 
     private void log(String mode, long started, long removed, long cleanupNanos) {
-        LOG.info("Lineage query records mode={} inserted={} updated={} unchanged={} reordered={} removed={} lookup_ms={} cleanup_ms={} elapsed_ms={}",
-                mode, inserted, updated, unchanged, reordered, removed, lookupNanos / 1_000_000L,
-                cleanupNanos / 1_000_000L, (System.nanoTime() - started) / 1_000_000L);
+        LOG.info(
+                "Lineage query records mode={} inserted={} updated={} unchanged={} reordered={} removed={} lookup_ms={} cleanup_ms={} elapsed_ms={}",
+                mode,
+                inserted,
+                updated,
+                unchanged,
+                reordered,
+                removed,
+                lookupNanos / 1_000_000L,
+                cleanupNanos / 1_000_000L,
+                (System.nanoTime() - started) / 1_000_000L);
     }
 }

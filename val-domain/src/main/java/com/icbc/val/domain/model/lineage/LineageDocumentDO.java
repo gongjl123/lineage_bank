@@ -1,10 +1,11 @@
 package com.icbc.val.domain.model.lineage;
 
 import com.icbc.val.domain.model.lineage.enums.BusinessLine;
-import java.util.List;
-import java.util.Map;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** 规范化后的血缘文档；统一标准与历史输入格式，供图构建使用，原始 JSON 另行保留。 */
 public record LineageDocumentDO(

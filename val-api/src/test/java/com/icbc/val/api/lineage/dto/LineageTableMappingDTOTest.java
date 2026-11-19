@@ -9,7 +9,7 @@ import org.junit.Test;
 public class LineageTableMappingDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
         DtoContractFixture.assertExamples(LineageTableMappingDTO.class, 252, 253);
     }
 }

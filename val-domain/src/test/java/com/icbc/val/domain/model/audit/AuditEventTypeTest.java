@@ -9,7 +9,8 @@ import org.junit.Test;
 
 @RunWith(MockitoJUnitRunner.class)
 public class AuditEventTypeTest {
-    @Test public void testLineage_OperationsUseHostAuditTypesWithTargets() {
+    @Test
+    public void testLineageOperationsUseHostAuditTypesWithTargets() {
         Assert.assertTrue(AuditEventType.IMPORT.requiresTarget());
         Assert.assertTrue(AuditEventType.UPDATE.requiresTarget());
         Assert.assertTrue(AuditEventType.DELETE.requiresTarget());

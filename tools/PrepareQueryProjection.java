@@ -49,8 +49,8 @@ public final class PrepareQueryProjection {
                     .getResources("classpath*:mybatis/mapper/Lineage*.xml"));
             var sessions = new SqlSessionTemplate(factory.getObject());
             var tx = new DataSourceTransactionManager(source); tx.setEnforceReadOnly(true);
-            var repository = new LineageRepositoryImpl(source, sessions, tx, "gaussdb", schema, json,
-                    prefix, false, 5, 10000);
+            var repository = new LineageRepositoryImpl(source, sessions, tx, new com.icbc.val.infrastructure.lineage.repository.LineageStorageSettings("gaussdb", schema, json,
+                    prefix), false, 5, 10000);
             var jdbc = new JdbcTemplate(source);
             String qualified = "\"" + schema + "\".\"" + prefix;
             if (rebuildApplicationIds && jdbc.queryForObject("SELECT count(*) FROM " + qualified
@@ -89,7 +89,7 @@ public final class PrepareQueryProjection {
                     }
                     report.put("publication_committed", true);
                 } finally { repository.releaseWrite(lease); }
-                var reads = new LineageReadRepositoryImpl(source, sessions, tx, "gaussdb", schema, prefix, 10000, 16 * 1024 * 1024, 30);
+                var reads = new LineageReadRepositoryImpl(source, sessions, tx, "gaussdb", schema, prefix, new com.icbc.val.infrastructure.lineage.repository.LineageReadLimitsDO(10000, 16 * 1024 * 1024, 30));
                 reads.read(preparedRevision, s -> {
                     var page = s.mapped().search(new com.icbc.val.domain.model.lineage.query.LineageNodeSearchDO("", "all", "", "", "all", "", "", "", "", "", List.of(), 0, 1));
                     if (page.total() != snapshot.mapped().streamQueryNodes().count()) throw new IllegalStateException("Projection count differs");

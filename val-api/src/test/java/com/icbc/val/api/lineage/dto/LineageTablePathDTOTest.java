@@ -9,7 +9,7 @@ import org.junit.Test;
 public class LineageTablePathDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
         DtoContractFixture.assertExamples(LineageTablePathDTO.class, 22, 23, 41, 149, 150, 151);
     }
 }

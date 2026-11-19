@@ -17,6 +17,8 @@ import java.util.Set;
 /** 检查来源、转换逻辑和目标字段之间的语义关系；可疑但合法的关系保留，并附带警告供核查。 */
 @Component
 public class LineageSemanticValidator {
+    private static final String TARGET_KEY = "target";
+
 
     public List<LineageIssue> validate(LineageDocumentDO document) {
         List<LineageIssue> issues = new ArrayList<>();
@@ -36,26 +38,26 @@ public class LineageSemanticValidator {
                 if (logicPath == null) {
                     issues.add(LineageIssue.of("MISSING_LOGIC", "来源路径缺少转换逻辑：" + source.path(),
                             document.datasetId(), location + "/sources/" + sourceIndex,
-                            LineageIssue.Severity.WARNING).with("target", target));
+                            LineageIssue.Severity.WARNING).with(TARGET_KEY, target));
                 } else {
                     usedLogic.add(logicPath);
                 }
                 if (source.kind() == SourceKind.COLUMN && source.ref().equalsIgnoreCase(target)) {
                     issues.add(LineageIssue.of("SELF_DEPENDENCY", "字段引用自身，保留该关系。",
                             document.datasetId(), location, LineageIssue.Severity.WARNING)
-                            .with("target", target));
+                            .with(TARGET_KEY, target));
                 }
             }
             derivation.transformLogic().keySet().stream().filter(path -> !usedLogic.contains(path)).sorted()
                     .forEach(path -> issues.add(LineageIssue.of("UNUSED_LOGIC",
                             "转换逻辑路径未被来源引用：" + path, document.datasetId(), location,
-                            LineageIssue.Severity.WARNING).with("target", target)));
+                            LineageIssue.Severity.WARNING).with(TARGET_KEY, target)));
         }
         targets.forEach((target, count) -> {
             if (count > 1) {
                 issues.add(LineageIssue.of("MULTIPLE_DERIVATIONS", "同一文档包含多条字段派生记录。",
                         document.datasetId(), "", LineageIssue.Severity.INFO)
-                        .with("target", target).with("count", count));
+                        .with(TARGET_KEY, target).with("count", count));
             }
         });
         return List.copyOf(issues);
@@ -73,7 +75,7 @@ public class LineageSemanticValidator {
                 ? LineageIssue.Severity.WARNING : LineageIssue.Severity.INFO;
         return LineageIssue.of(downstreamCount > 0 ? "EMPTY_SOURCES_USED" : "EMPTY_SOURCES",
                 message, document, "/derivations/" + index, severity)
-                .with("target", target).with("downstream_count", downstreamCount);
+                .with(TARGET_KEY, target).with("downstream_count", downstreamCount);
     }
 
     public String resolveLogicPath(Map<String, Map<String, Object>> logic, String path) {

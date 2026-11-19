@@ -10,13 +10,19 @@ final class CoordinationJdbcScope implements AutoCloseable {
     private final int originalTimeout;
     private final boolean changed;
 
-    CoordinationJdbcScope(Connection connection, boolean networkSupported, int networkTimeoutMillis) throws SQLException {
+    CoordinationJdbcScope(Connection connection, boolean networkSupported, int networkTimeoutMillis)
+            throws SQLException {
         this.connection = connection;
         try {
             originalTimeout = networkSupported ? connection.getNetworkTimeout() : 0;
-            int timeout = originalTimeout > 0 ? Math.min(originalTimeout, networkTimeoutMillis) : networkTimeoutMillis;
+            int timeout =
+                    originalTimeout > 0
+                            ? Math.min(originalTimeout, networkTimeoutMillis)
+                            : networkTimeoutMillis;
             changed = networkSupported && timeout != originalTimeout;
-            if (changed) connection.setNetworkTimeout(Runnable::run, timeout);
+            if (changed) {
+                connection.setNetworkTimeout(Runnable::run, timeout);
+            }
         } catch (SQLException | RuntimeException failure) {
             discard(failure);
             throw failure;
@@ -30,7 +36,9 @@ final class CoordinationJdbcScope implements AutoCloseable {
     @Override
     public void close() throws SQLException {
         try {
-            if (changed) connection.setNetworkTimeout(Runnable::run, originalTimeout);
+            if (changed) {
+                connection.setNetworkTimeout(Runnable::run, originalTimeout);
+            }
         } catch (SQLException | RuntimeException failure) {
             discard(failure);
             throw failure;
@@ -41,8 +49,11 @@ final class CoordinationJdbcScope implements AutoCloseable {
     private void discard(Throwable failure) {
         // 无法确认超时设置已经恢复时，不能将该连接放回宿主连接池。
         try {
-            if (connection instanceof DruidPooledConnection pooled) pooled.getConnection().close();
-            else connection.abort(Runnable::run);
+            if (connection instanceof DruidPooledConnection pooled) {
+                pooled.getConnection().close();
+            } else {
+                connection.abort(Runnable::run);
+            }
         } catch (SQLException | RuntimeException discardFailure) {
             failure.addSuppressed(discardFailure);
         } finally {

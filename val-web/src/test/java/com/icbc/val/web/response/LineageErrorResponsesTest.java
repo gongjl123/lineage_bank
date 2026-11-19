@@ -19,8 +19,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @RunWith(MockitoJUnitRunner.class)
 public class LineageErrorResponsesTest {
 
-    @Test public void testErrors_UseTheHostResultAndKeepDetails() {
-        Map<String,Object> details = Map.of("code", "DENIED", "detail", "denied");
+    @Test
+    public void testErrorsUseTheHostResultAndKeepDetails() {
+        Map<String, Object> details = Map.of("code", "DENIED", "detail", "denied");
         var error = LineageErrorResponses.failure(details, 409);
         Assert.assertEquals(PlainResult.class, error.getClass());
         Assert.assertSame(details, error.getResult());

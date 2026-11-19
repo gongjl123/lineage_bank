@@ -33,38 +33,40 @@ import java.util.Map;
 @RestControllerAdvice(basePackages = "com.icbc.val.web.controller.lineage")
 @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
 public class LineageExceptionHandler {
+    private static final String DETAIL_FIELD = "detail";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(LineageExceptionHandler.class);
     @ExceptionHandler(com.icbc.val.domain.model.lineage.exception.LineagePublicationLimitException.class)
     public ResponseEntity<PlainResult<?>> publicationLimit(com.icbc.val.domain.model.lineage.exception.LineagePublicationLimitException exception) {
-        return ResponseEntity.status(422).body(result(422,"code","LINEAGE_PUBLICATION_LIMIT","detail",exception.getMessage()));
+        return ResponseEntity.status(422).body(result(422,"code","LINEAGE_PUBLICATION_LIMIT",DETAIL_FIELD,exception.getMessage()));
     }
 
     @ExceptionHandler(com.icbc.val.domain.model.lineage.exception.LineageReadProjectionException.class)
     public ResponseEntity<PlainResult<?>> readProjection(com.icbc.val.domain.model.lineage.exception.LineageReadProjectionException exception) {
-        return ResponseEntity.status(503).body(result(503, "code", "LINEAGE_PROJECTION_NOT_READY", "detail", exception.getMessage()));
+        return ResponseEntity.status(503).body(result(503, "code", "LINEAGE_PROJECTION_NOT_READY", DETAIL_FIELD, exception.getMessage()));
     }
 
     @ExceptionHandler(LineageReadVersionException.class)
     public ResponseEntity<PlainResult<?>> readVersion(LineageReadVersionException exception) {
         return ResponseEntity.status(409).header("Retry-After", "2")
-                .body(result(409, "code", "SNAPSHOT_REFRESHING", "detail", exception.getMessage()));
+                .body(result(409, "code", "SNAPSHOT_REFRESHING", DETAIL_FIELD, exception.getMessage()));
     }
 
     @ExceptionHandler(LineageReadLimitException.class)
     public ResponseEntity<PlainResult<?>> readLimit(LineageReadLimitException exception) {
         return ResponseEntity.status(422)
-                .body(result(422, "code", "LINEAGE_READ_LIMIT", "detail", exception.getMessage()));
+                .body(result(422, "code", "LINEAGE_READ_LIMIT", DETAIL_FIELD, exception.getMessage()));
     }
 
     @ExceptionHandler(LineageDataValidationException.class)
     public ResponseEntity<PlainResult<?>> validation(LineageDataValidationException exception) {
-        return ResponseEntity.ok().body(result(422, "code", exception.getCode(), "detail", exception.getMessage(),
+        return ResponseEntity.ok().body(result(422, "code", exception.getCode(), DETAIL_FIELD, exception.getMessage(),
                 "issues", exception.getIssues()));
     }
 
     @ExceptionHandler(LineageImportJobNotFoundException.class)
     public ResponseEntity<PlainResult<?>> jobNotFound(LineageImportJobNotFoundException exception) {
-        return ResponseEntity.ok().body(result(404, "code", LineageErrorCode.NOT_FOUND.getCode(), "detail", exception.getMessage()));
+        return ResponseEntity.ok().body(result(404, "code", LineageErrorCode.NOT_FOUND.getCode(), DETAIL_FIELD, exception.getMessage()));
     }
 
     @ExceptionHandler(LineageUploadException.class)
@@ -78,7 +80,7 @@ public class LineageExceptionHandler {
             LOGGER.error("Lineage business operation failed code={}", exception.getCode(), exception);
         }
         int httpStatus = switch (exception.getStatus()) { case 400, 404, 409, 422 -> 200; default -> exception.getStatus(); };
-        return ResponseEntity.status(httpStatus).body(result(exception.getStatus(), "code", exception.getCode(), "detail",
+        return ResponseEntity.status(httpStatus).body(result(exception.getStatus(), "code", exception.getCode(), DETAIL_FIELD,
                 exception.getStatus() >= 500 ? LineageErrorCode.INTERNAL_ERROR.getDesc() : exception.getDesc()));
     }
 
@@ -89,7 +91,7 @@ public class LineageExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<PlainResult<?>> conflict(IllegalStateException exception) {
-        return ResponseEntity.ok().body(result(409, "code", LineageErrorCode.STATE_CONFLICT.getCode(), "detail", exception.getMessage()));
+        return ResponseEntity.ok().body(result(409, "code", LineageErrorCode.STATE_CONFLICT.getCode(), DETAIL_FIELD, exception.getMessage()));
     }
 
     @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class})
@@ -98,13 +100,13 @@ public class LineageExceptionHandler {
                 ? invalid.getBindingResult().getAllErrors().stream()
                     .map(error -> String.valueOf(error.getDefaultMessage())).collect(java.util.stream.Collectors.joining("; "))
                 : exception.getMessage();
-        return ResponseEntity.ok().body(result(422, "code", LineageErrorCode.INVALID_DATA.getCode(), "detail", message));
+        return ResponseEntity.ok().body(result(422, "code", LineageErrorCode.INVALID_DATA.getCode(), DETAIL_FIELD, message));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, ServletRequestBindingException.class, TypeMismatchException.class})
-    public ResponseEntity<PlainResult<?>> request(Exception exception) {
+    public ResponseEntity<PlainResult<?>> request() {
         return ResponseEntity.badRequest().body(result(400, "code", LineageErrorCode.INVALID_REQUEST.getCode(),
-                "detail", LineageErrorCode.INVALID_REQUEST.getDesc()));
+                DETAIL_FIELD, LineageErrorCode.INVALID_REQUEST.getDesc()));
     }
 
     @ExceptionHandler(LineageStorageException.class)
@@ -112,7 +114,7 @@ public class LineageExceptionHandler {
         LOGGER.error("Lineage database operation failed", exception);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(result(503, "code", LineageErrorCode.STORAGE_UNAVAILABLE.getCode(),
-                        "detail", LineageErrorCode.STORAGE_UNAVAILABLE.getDesc()));
+                        DETAIL_FIELD, LineageErrorCode.STORAGE_UNAVAILABLE.getDesc()));
     }
 
     @ExceptionHandler(Exception.class)
@@ -121,11 +123,11 @@ public class LineageExceptionHandler {
         if (exception instanceof ErrorResponse error && error.getStatusCode().value() < 500) {
             int status = error.getStatusCode().value();
             return ResponseEntity.status(status).headers(error.getHeaders())
-                    .body(result(status, "code", Integer.toString(status), "detail", "请求方法、类型或大小不符合接口要求"));
+                    .body(result(status, "code", Integer.toString(status), DETAIL_FIELD, "请求方法、类型或大小不符合接口要求"));
         }
         LOGGER.error("Unexpected lineage operation failure", exception);
         return ResponseEntity.internalServerError().body(result(500, "code", LineageErrorCode.INTERNAL_ERROR.getCode(),
-                "detail", LineageErrorCode.INTERNAL_ERROR.getDesc()));
+                DETAIL_FIELD, LineageErrorCode.INTERNAL_ERROR.getDesc()));
     }
 
     private PlainResult<?> result(int status, Object... values) {

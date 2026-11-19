@@ -13,7 +13,8 @@ import static org.mockito.Mockito.*;
 public class WriteSessionTest {
     @Mock private LineageRepository repository;
 
-    @Test public void testPrepareCommit_RenewsAndReleasesExactLease() {
+    @Test
+    public void testPrepareCommitRenewsAndReleasesExactLease() {
         WriteLease lease = new WriteLease("operation", 7, 120000);
         when(repository.acquireWrite("operation", 120000)).thenReturn(lease);
         when(repository.renewWrite(lease)).thenReturn(true);
@@ -26,7 +27,8 @@ public class WriteSessionTest {
         verify(repository).releaseWrite(lease);
     }
 
-    @Test public void testLostLease_RejectsPublicationAndCleanupFailureDoesNotMaskIt() {
+    @Test
+    public void testLostLeaseRejectsPublicationAndCleanupFailureDoesNotMaskIt() {
         WriteLease lease = new WriteLease("operation", 8, 120000);
         when(repository.acquireWrite("operation", 120000)).thenReturn(lease);
         when(repository.renewWrite(lease)).thenThrow(new IllegalStateException("offline"));

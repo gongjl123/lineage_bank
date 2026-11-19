@@ -20,13 +20,23 @@ public class LineageQueryProjectionWriterTest {
     @Mock private LineageImportMapper mapper;
     private LineageQueryProjectionWriter writer;
     private final DatabaseRevision revision = new DatabaseRevision("source", 4, 3, 2, "operation");
-    @Before public void setUp() throws Exception {
+
+    @Before
+    public void setUp() throws Exception {
         when(connection.prepareStatement(anyString())).thenReturn(rows);
-        lenient().when(connection.prepareStatement(startsWith("INSERT INTO query_state"))).thenReturn(version);
-        writer = new LineageQueryProjectionWriter(connection, mapper, new ObjectMapper(), name -> name, true);
+        lenient()
+                .when(connection.prepareStatement(startsWith("INSERT INTO query_state")))
+                .thenReturn(version);
+        writer =
+                new LineageQueryProjectionWriter(
+                        connection, mapper, new ObjectMapper(), name -> name, true);
     }
-    @Test public void testPublication_WritesVersionOnlyAfterAllProjectionBatches() throws Exception {
-        writer.write(StorageGraphFixture.mapped(StorageGraphFixture.document("a", "S.A", "hash", false)), revision);
+
+    @Test
+    public void testPublicationWritesVersionOnlyAfterAllProjectionBatches() throws Exception {
+        writer.write(
+                StorageGraphFixture.mapped(StorageGraphFixture.document("a", "S.A", "hash", false)),
+                revision);
         var order = inOrder(rows, version);
         order.verify(rows, atLeastOnce()).executeBatch();
         order.verify(version).setString(1, "source");
@@ -39,9 +49,13 @@ public class LineageQueryProjectionWriterTest {
         verify(mapper).clearProjection("query_aliases");
         verify(connection, never()).commit();
     }
-    @Test public void testFailedBatch_DoesNotWritePublicationMarkerOrCommit() throws Exception {
+
+    @Test
+    public void testFailedBatchDoesNotWritePublicationMarkerOrCommit() throws Exception {
         doThrow(new SQLException("batch failure")).when(rows).executeBatch();
-        Assert.assertThrows(SQLException.class, () -> writer.write(StorageGraphFixture.mapped(), revision, () -> {}));
+        Assert.assertThrows(
+                SQLException.class,
+                () -> writer.write(StorageGraphFixture.mapped(), revision, () -> {}));
         verifyZeroInteractions(version);
         verify(connection, never()).commit();
         verify(rows, atLeastOnce()).close();

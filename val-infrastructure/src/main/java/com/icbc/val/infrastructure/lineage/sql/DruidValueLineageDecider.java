@@ -33,6 +33,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
+import java.util.Objects;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
@@ -50,6 +51,17 @@ import java.util.Set;
  */
 @Component
 public class DruidValueLineageDecider implements ValueLineageDecider {
+    private static final String AST_MATCHED = "ast_matched";
+    private static final String EXPRESSION_KEY = "expression";
+    private static final String LOGIC_KEY = "logic";
+    private static final String MESSAGE_KEY = "message";
+    private static final String ORIGINAL_TARGET_KEY = "original_target";
+    private static final String RETAINED_CHAIN_MESSAGE = "，已按完整加工链保留字段值血缘。";
+    private static final String SOURCE_PATH_PREFIX = "来源路径 ";
+    private static final String SQL_FRAGMENT_KEY = "sql_fragment";
+    private static final String TARGET_FIELD_KEY = "target_field";
+    private static final String TARGET_KEY = "target";
+
 
     @Override
     public boolean canReuseAssessmentForProjection() {
@@ -64,21 +76,24 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     }
 
     @Autowired
-    public DruidValueLineageDecider(@Value("${lineage.sql-cache.max-entries:8192}") int maxEntries,
-                                    @Value("${lineage.sql-cache.max-sql-chars:8388608}") long maxSqlChars) {
+    public DruidValueLineageDecider(
+            @Value("${lineage.sql-cache.max-entries:8192}") int maxEntries,
+            @Value("${lineage.sql-cache.max-sql-chars:8388608}") long maxSqlChars) {
         this.cache = new SqlParseCache<>(maxEntries, maxSqlChars);
     }
 
     @Override
-    public Map<String, Object> businessValuePlan(Map<String, Object> logic, String expression, List<LineageSource> sources) {
+    public Map<String, Object> businessValuePlan(
+            Map<String, Object> logic, String expression, List<LineageSource> sources) {
         return new DruidBusinessLabelPlanner().plan(logic, expression, sources);
     }
 
     @Override
     public String businessReference(Map<String, Object> logic, String expression) {
         try {
-            ParsedSql parsed = cache.get(text(logic.get("sql_fragment")).trim(), this::parseSql);
-            SQLSelectQueryBlock block = parsed.failure.isEmpty() ? outputSelectBlock(parsed.statement) : null;
+            ParsedSql parsed = cache.get(text(logic.get(SQL_FRAGMENT_KEY)).trim(), this::parseSql);
+            SQLSelectQueryBlock block =
+                    parsed.failure.isEmpty() ? outputSelectBlock(parsed.statement) : null;
             SQLExpr value = parseExpression(expression, parsed.dbType);
             if (block == null || !(value instanceof SQLPropertyExpr column)) {
                 return "";
@@ -86,12 +101,22 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             List<SQLExprTableSource> tables = new ArrayList<>();
             collectBusinessTables(block.getFrom(), tables);
             String alias = identifier(column.getOwner().toString());
-            List<SQLExprTableSource> matching = tables.stream().filter(table -> alias.equals(identifier(
-                    table.getAlias() == null ? table.getTableName() : table.getAlias()))).toList();
-            if (matching.size() != 1 || column.getName().equals("*")) {
+            List<SQLExprTableSource> matching =
+                    tables.stream()
+                            .filter(
+                                    table ->
+                                            alias.equals(
+                                                    identifier(
+                                                            table.getAlias() == null
+                                                                    ? table.getTableName()
+                                                                    : table.getAlias())))
+                            .toList();
+            if (matching.size() != 1 || "*".equals(Objects.requireNonNull(column.getName()))) {
                 return "";
             }
-            return identifier(matching.get(0).getExpr().toString()) + "::" + identifier(column.getName());
+            return identifier(matching.get(0).getExpr().toString())
+                    + "::"
+                    + identifier(column.getName());
         } catch (RuntimeException exception) {
             return "";
         }
@@ -99,7 +124,8 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
 
     private void collectBusinessTables(SQLTableSource source, List<SQLExprTableSource> tables) {
         if (source instanceof SQLExprTableSource table
-                && (table.getExpr() instanceof SQLIdentifierExpr || table.getExpr() instanceof SQLPropertyExpr)) {
+                && (table.getExpr() instanceof SQLIdentifierExpr
+                        || table.getExpr() instanceof SQLPropertyExpr)) {
             tables.add(table);
         } else if (source instanceof SQLJoinTableSource join) {
             collectBusinessTables(join.getLeft(), tables);
@@ -114,50 +140,80 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     }
 
     @Override
-    public boolean provesBusinessPassthrough(Map<String, Object> logic, String source, String label) {
+    public boolean provesBusinessPassthrough(
+            Map<String, Object> logic, String source, String label) {
         try {
-            ParsedSql parsed = cache.get(text(logic.get("sql_fragment")).trim(), this::parseSql);
+            ParsedSql parsed = cache.get(text(logic.get(SQL_FRAGMENT_KEY)).trim(), this::parseSql);
             if (parsed.fragment || !(parsed.statement instanceof SQLSelectStatement statement)) {
                 return false;
             }
             SQLSelect select = statement.getSelect();
-            if (select.getWithSubQuery() != null || !(select.getQuery() instanceof SQLSelectQueryBlock block)
-                    || !(block.getFrom() instanceof SQLExprTableSource) || block.getSelectList().size() != 1
-                    || block.isDistinct() || block.getGroupBy() != null || block.getQualify() != null
-                    || block.getWindows() != null && !block.getWindows().isEmpty()) {
+            if (select.getWithSubQuery() != null
+                    || !(select.getQuery() instanceof SQLSelectQueryBlock block)
+                    || aggregatesOrTransformsRows(block)) {
                 return false;
             }
-            String labelExpression = "";
-            for (String key : List.of("YWGSBM", "YSGSBM", "BIZ_LABEL")) {
-                for (Map.Entry<String, Object> entry : logic.entrySet()) {
-                    if (key.equalsIgnoreCase(entry.getKey()) && !text(entry.getValue()).isBlank()) {
-                        labelExpression = text(entry.getValue());
-                        break;
-                    }
-                }
-                if (!labelExpression.isEmpty()) break;
-            }
-            SQLExpr value = parseExpression(text(logic.get("expression")), parsed.dbType);
-            SQLExpr labelValue = parseExpression(labelExpression, parsed.dbType);
-            if (!(value instanceof SQLPropertyExpr column) || !(labelValue instanceof SQLPropertyExpr tag)
-                    || !identifier(column.getOwner().toString()).equals(identifier(tag.getOwner().toString()))
-                    || !com.icbc.val.domain.model.lineage.graph.ScopedReference.plain(source).equals(businessReference(logic, text(logic.get("expression"))))
-                    || !com.icbc.val.domain.model.lineage.graph.ScopedReference.plain(label).equals(businessReference(logic, labelExpression))
-                    || !block.getSelectList().get(0).getExpr().equals(value)) {
-                return false;
-            }
-            BusinessProofVisitor visitor = new BusinessProofVisitor(select, identifier(column.getOwner().toString()));
-            select.accept(visitor);
-            return visitor.valid;
+            String labelExpression = labelExpression(logic);
+            return matchesBusinessProjection(logic, source, label, parsed, select, block, labelExpression);
         } catch (RuntimeException exception) {
             return false;
         }
     }
 
-    private static class DialectVisitor extends SQLASTVisitorAdapter implements
-            com.alibaba.druid.sql.dialect.postgresql.visitor.PGASTVisitor,
-            com.alibaba.druid.sql.dialect.oracle.visitor.OracleASTVisitor,
-            com.alibaba.druid.sql.dialect.hive.visitor.HiveASTVisitor { }
+    private boolean matchesBusinessProjection(
+            Map<String, Object> logic,
+            String source,
+            String label,
+            ParsedSql parsed,
+            SQLSelect select,
+            SQLSelectQueryBlock block,
+            String labelExpression) {
+        SQLExpr value = parseExpression(text(logic.get(EXPRESSION_KEY)), parsed.dbType);
+        SQLExpr labelValue = parseExpression(labelExpression, parsed.dbType);
+        if (!(value instanceof SQLPropertyExpr column) || !(labelValue instanceof SQLPropertyExpr tag)
+                || !identifier(column.getOwner().toString()).equals(identifier(tag.getOwner().toString()))) {
+            return false;
+        }
+        if (!com.icbc.val.domain.model.lineage.graph.ScopedReference.plain(source)
+                        .equals(businessReference(logic, text(logic.get(EXPRESSION_KEY))))
+                || !com.icbc.val.domain.model.lineage.graph.ScopedReference.plain(label)
+                        .equals(businessReference(logic, labelExpression))
+                || !block.getSelectList().get(0).getExpr().equals(value)) {
+            return false;
+        }
+        BusinessProofVisitor visitor =
+                new BusinessProofVisitor(select, identifier(column.getOwner().toString()));
+        select.accept(visitor);
+        return visitor.valid;
+    }
+
+    private boolean aggregatesOrTransformsRows(SQLSelectQueryBlock block) {
+        if (!(block.getFrom() instanceof SQLExprTableSource) || block.getSelectList().size() != 1) {
+            return true;
+        }
+        return block.isDistinct() || block.getGroupBy() != null || block.getQualify() != null
+                || hasWindows(block);
+    }
+
+    private boolean hasWindows(SQLSelectQueryBlock block) {
+        return block.getWindows() != null && !block.getWindows().isEmpty();
+    }
+
+    private String labelExpression(Map<String, Object> logic) {
+        for (String key : List.of("YWGSBM", "YSGSBM", "BIZ_LABEL")) {
+            for (Map.Entry<String, Object> entry : logic.entrySet()) {
+                if (key.equalsIgnoreCase(entry.getKey()) && !text(entry.getValue()).isBlank()) {
+                    return text(entry.getValue());
+                }
+            }
+        }
+        return "";
+    }
+
+    private static class DialectVisitor extends SQLASTVisitorAdapter
+            implements com.alibaba.druid.sql.dialect.postgresql.visitor.PGASTVisitor,
+                    com.alibaba.druid.sql.dialect.oracle.visitor.OracleASTVisitor,
+                    com.alibaba.druid.sql.dialect.hive.visitor.HiveASTVisitor {}
 
     private static final class BusinessProofVisitor extends DialectVisitor {
         private final SQLSelect root;
@@ -171,12 +227,18 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
 
         @Override
         public void preVisit(SQLObject item) {
-            if (item instanceof SQLSelect && item != root || item instanceof SQLAggregateExpr
+            boolean nestedSelect = item instanceof SQLSelect && item != root;
+            if (nestedSelect || item instanceof SQLAggregateExpr
                     || item instanceof SQLOver || item instanceof SQLSubqueryTableSource) {
                 valid = false;
             }
-            if (item instanceof SQLPropertyExpr property && !(property.getParent() instanceof SQLExprTableSource)
-                    && !property.getOwner().toString().replace("\"", "").toUpperCase(Locale.ROOT).equals(alias)) {
+            if (item instanceof SQLPropertyExpr property
+                    && !(property.getParent() instanceof SQLExprTableSource)
+                    && !property.getOwner()
+                            .toString()
+                            .replace("\"", "")
+                            .toUpperCase(Locale.ROOT)
+                            .equals(alias)) {
                 valid = false;
             }
         }
@@ -189,9 +251,9 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
 
     @Override
     public ValueLineageDecision assess(Map<String, Object> relation) {
-        Object value = relation.get("logic");
+        Object value = relation.get(LOGIC_KEY);
         Map<String, Object> logic = value instanceof Map<?, ?> map ? stringMap(map) : Map.of();
-        String target = text(relation.getOrDefault("original_target", relation.get("target")));
+        String target = text(relation.getOrDefault(ORIGINAL_TARGET_KEY, relation.get(TARGET_KEY)));
         return assessLogic(target, logic);
     }
 
@@ -200,7 +262,7 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     }
 
     public ValueLineageDecision assessLogic(String target, Map<String, Object> logic) {
-        String sql = text(logic.get("sql_fragment")).trim();
+        String sql = text(logic.get(SQL_FRAGMENT_KEY)).trim();
         if (sql.isEmpty()) {
             return new ValueLineageDecision(true, "json_explicit", "missing_sql", "");
         }
@@ -213,32 +275,50 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     }
 
     @Override
-    public List<ValueLineageDecision> assessDerivation(List<Map<String, Object>> relations,
-                                                       Map<String, Map<String, Object>> transformLogic) {
-        List<ValueLineageDecision> decisions = new ArrayList<>(relations.stream().map(this::assess).toList());
+    public List<ValueLineageDecision> assessDerivation(
+            List<Map<String, Object>> relations, Map<String, Map<String, Object>> transformLogic) {
+        List<ValueLineageDecision> decisions =
+                new ArrayList<>(relations.stream().map(this::assess).toList());
         for (int index = 0; index < relations.size(); index++) {
             ValueLineageDecision current = decisions.get(index);
             if (current.suppliesTargetValue() || current.requiresReview()) {
                 continue;
             }
-            Map<String, Object> correction = parentPathCorrection(relations.get(index), transformLogic);
+            Map<String, Object> correction =
+                    parentPathCorrection(relations.get(index), transformLogic);
             if (correction == null) {
                 correction = siblingPathCorrection(relations.get(index), transformLogic);
             }
             if (correction != null) {
-                String status = "parent_path_outputs_target".equals(correction.get("type"))
-                        ? "parent_path_matched" : "sibling_path_matched";
-                decisions.set(index, new ValueLineageDecision(true, status,
-                        "target_value_confirmed_by_path_chain", current.dialect(), correction));
+                String status =
+                        "parent_path_outputs_target".equals(correction.get("type"))
+                                ? "parent_path_matched"
+                                : "sibling_path_matched";
+                decisions.set(
+                        index,
+                        new ValueLineageDecision(
+                                true,
+                                status,
+                                "target_value_confirmed_by_path_chain",
+                                current.dialect(),
+                                correction));
             }
         }
-        boolean allClearlyExcluded = !decisions.isEmpty()
-                && decisions.stream().allMatch(decision -> decision.status().equals("ast_excluded"));
+        boolean allClearlyExcluded =
+                !decisions.isEmpty()
+                        && decisions.stream()
+                                .allMatch(decision -> "ast_excluded".equals(Objects.requireNonNull(decision.status())));
         if (allClearlyExcluded) {
             for (int index = 0; index < relations.size(); index++) {
                 Map<String, Object> correction = declaredSourceFallback(relations.get(index));
-                decisions.set(index, new ValueLineageDecision(true, "fallback", "declared_source_fallback",
-                        decisions.get(index).dialect(), correction));
+                decisions.set(
+                        index,
+                        new ValueLineageDecision(
+                                true,
+                                "fallback",
+                                "declared_source_fallback",
+                                decisions.get(index).dialect(),
+                                correction));
             }
         }
         return List.copyOf(decisions);
@@ -254,39 +334,76 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             return fallback("missing_target", dialect);
         }
         String targetField = identifier(target.substring(target.lastIndexOf("::") + 2));
-        SQLStatement statement = parsed.statement;
-        if (statement instanceof SQLInsertStatement insert && insert.getPartitions() != null
-                && insert.getPartitions().stream().anyMatch(partition -> partition.getValue() != null
-                && simpleName(partition.getTarget()).equals(targetField))) {
-            return new ValueLineageDecision(true, "ast_matched", "static_partition", dialect);
+        ValueLineageDecision insertDecision = classifyInsert(parsed, targetField, dialect);
+        if (insertDecision != null) {
+            return insertDecision;
         }
-        if (parsed.fragment && statement instanceof SQLInsertStatement) {
+        if (parsed.statement instanceof SQLCreateTableStatement create
+                && !create.getTableElementList().isEmpty()) {
+            return fallback("positional_create", dialect);
+        }
+        return analyzeProjection(parsed, targetField, logic, dialect);
+    }
+
+    private ValueLineageDecision classifyInsert(ParsedSql parsed, String targetField, String dialect) {
+        if (!(parsed.statement instanceof SQLInsertStatement insert)) {
+            return null;
+        }
+        if (insert.getPartitions() != null
+                && insert.getPartitions().stream()
+                        .anyMatch(
+                                partition ->
+                                        partition.getValue() != null
+                                                && simpleName(partition.getTarget())
+                                                        .equals(targetField))) {
+            return new ValueLineageDecision(true, AST_MATCHED, "static_partition", dialect);
+        }
+        if (parsed.fragment) {
             return fallback("incomplete_sql_fragment", dialect);
         }
         // INSERT(a,b) SELECT x,y 按位置对应目标字段，不能把 SELECT 别名当作目标列名。
-        if (statement instanceof SQLInsertStatement insert && !insert.getColumns().isEmpty()) {
+        if (!insert.getColumns().isEmpty()) {
             return fallback("positional_insert", dialect);
         }
-        if (statement instanceof SQLCreateTableStatement create && !create.getTableElementList().isEmpty()) {
-            return fallback("positional_create", dialect);
-        }
-        Boolean result = selectProjectsTarget(parsed, targetField, text(logic.get("expression")).trim());
+        return null;
+    }
+
+    private ValueLineageDecision analyzeProjection(ParsedSql parsed, String targetField,
+            Map<String, Object> logic, String dialect) {
+        Boolean result =
+                selectProjectsTarget(parsed, targetField, text(logic.get(EXPRESSION_KEY)).trim());
         if (Boolean.FALSE.equals(result)) {
-            Map<String, Object> correction = singleProjectionAliasCorrection(parsed, targetField,
-                    text(logic.get("expression")).trim());
+            Map<String, Object> correction =
+                    singleProjectionAliasCorrection(
+                            parsed, targetField, text(logic.get(EXPRESSION_KEY)).trim());
             if (correction != null) {
-                return new ValueLineageDecision(true, parsed.fragment ? "fragment_matched" : "ast_matched",
-                        "single_character_output_alias_typo", dialect, correction);
+                return new ValueLineageDecision(
+                        true,
+                        parsed.fragment ? "fragment_matched" : AST_MATCHED,
+                        "single_character_output_alias_typo",
+                        dialect,
+                        correction);
             }
         }
         if (result == null) {
-            result = updateAssignsTarget(statement, targetField);
+            result = updateAssignsTarget(parsed.statement, targetField);
         }
-        if (result == null || parsed.fragment && !result) {
-            return fallback(parsed.fragment ? "incomplete_sql_fragment" : "unresolved_statement", dialect);
+        if (result == null || (parsed.fragment && !result)) {
+            return fallback(
+                    parsed.fragment ? "incomplete_sql_fragment" : "unresolved_statement", dialect);
         }
-        return new ValueLineageDecision(result, parsed.fragment ? "fragment_matched"
-                : result ? "ast_matched" : "ast_excluded", result ? "target_projected" : "target_not_projected", dialect);
+        return projectionDecision(result, parsed.fragment, dialect);
+    }
+
+    private ValueLineageDecision projectionDecision(boolean result, boolean fragment, String dialect) {
+        String status;
+        if (fragment) {
+            status = "fragment_matched";
+        } else {
+            status = result ? AST_MATCHED : "ast_excluded";
+        }
+        return new ValueLineageDecision(
+                result, status, result ? "target_projected" : "target_not_projected", dialect);
     }
 
     private ParsedSql parseSql(String sql) {
@@ -307,10 +424,16 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             }
         }
         // 投影片段只能证明已匹配的来源，不能仅凭局部片段否定其他来源。
-        if (!sql.contains(";") && !sql.matches("(?is)^(SELECT|WITH|INSERT|UPDATE|CREATE|DELETE|MERGE|SET|ALTER|DROP|BEGIN|DECLARE)\\b.*")) {
+        if (!sql.contains(";")
+                && !sql.matches(
+                        "(?is)^(SELECT|WITH|INSERT|UPDATE|CREATE|DELETE|MERGE|SET|ALTER|DROP|BEGIN|DECLARE)\\b.*")) {
             for (DbType dbType : SqlSyntaxCompatibility.dialects(sql)) {
                 try {
-                    return new ParsedSql(SQLUtils.parseSingleStatement("SELECT " + sql, dbType), dbType, true, "");
+                    return new ParsedSql(
+                            SQLUtils.parseSingleStatement("SELECT " + sql, dbType),
+                            dbType,
+                            true,
+                            "");
                 } catch (RuntimeException ignored) {
                     // 损坏的 SQL 片段仍保留 JSON 明确声明的关系，并附加人工核查提示。
                 }
@@ -336,10 +459,17 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             return null;
         }
         List<SQLSelectItem> projections = block.getSelectList();
-        if (projections.isEmpty() || projections.stream().anyMatch(item -> containsStar(item.getExpr()))) {
+        if (projections.isEmpty()
+                || projections.stream().anyMatch(item -> containsStar(item.getExpr()))) {
             return null;
         }
-        SQLExpr parsedExpression = parseExpression(expression, parsed.dbType);
+        return matchesProjection(projections, targetField, parseExpression(expression, parsed.dbType));
+    }
+
+    private Boolean matchesProjection(
+            List<SQLSelectItem> projections,
+            String targetField,
+            SQLExpr parsedExpression) {
         boolean unresolvedExpression = false;
         for (SQLSelectItem projection : projections) {
             String alias = projection.getAlias();
@@ -404,11 +534,11 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
         return query instanceof SQLSelectQueryBlock block ? block : null;
     }
 
-    private Map<String, Object> parentPathCorrection(Map<String, Object> relation,
-                                                     Map<String, Map<String, Object>> transformLogic) {
-        String target = text(relation.getOrDefault("original_target", relation.get("target")));
+    private Map<String, Object> parentPathCorrection(
+            Map<String, Object> relation, Map<String, Map<String, Object>> transformLogic) {
+        String target = text(relation.getOrDefault(ORIGINAL_TARGET_KEY, relation.get(TARGET_KEY)));
         String path = text(relation.get("path"));
-        Map<String, Object> logic = objectMap(relation.get("logic"));
+        Map<String, Object> logic = objectMap(relation.get(LOGIC_KEY));
         if (target.isBlank() || logicSuppliesTargetValue(target, logic)) {
             return null;
         }
@@ -416,7 +546,7 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
         while (parent.contains("-")) {
             parent = parent.substring(0, parent.lastIndexOf('-'));
             Map<String, Object> parentLogic = transformLogic.get(parent);
-            if (parentLogic == null || text(parentLogic.get("sql_fragment")).isBlank()) {
+            if (parentLogic == null || text(parentLogic.get(SQL_FRAGMENT_KEY)).isBlank()) {
                 continue;
             }
             ValueLineageDecision parentDecision = assessLogic(target, parentLogic);
@@ -426,20 +556,36 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             String targetField = fieldName(target);
             String intermediate = singleProjectedAlias(logic);
             String intermediateText = intermediate.isBlank() ? "中间结果" : "中间字段 " + intermediate;
-            return result("type", "parent_path_outputs_target", "source_path", path,
-                    "target_path", parent, "intermediate_field", intermediate,
-                    "target_field", targetField,
-                    "message", "来源路径 " + path + " 先生成" + intermediateText + "，父路径 " + parent
-                            + " 再输出目标字段 " + targetField + "，已按完整加工链保留字段值血缘。");
+            return result(
+                    "type",
+                    "parent_path_outputs_target",
+                    "source_path",
+                    path,
+                    "target_path",
+                    parent,
+                    "intermediate_field",
+                    intermediate,
+                    TARGET_FIELD_KEY,
+                    targetField,
+                    MESSAGE_KEY,
+                    SOURCE_PATH_PREFIX
+                            + path
+                            + " 先生成"
+                            + intermediateText
+                            + "，父路径 "
+                            + parent
+                            + " 再输出目标字段 "
+                            + targetField
+                            + RETAINED_CHAIN_MESSAGE);
         }
         return null;
     }
 
-    private Map<String, Object> siblingPathCorrection(Map<String, Object> relation,
-                                                      Map<String, Map<String, Object>> transformLogic) {
-        String target = text(relation.getOrDefault("original_target", relation.get("target")));
+    private Map<String, Object> siblingPathCorrection(
+            Map<String, Object> relation, Map<String, Map<String, Object>> transformLogic) {
+        String target = text(relation.getOrDefault(ORIGINAL_TARGET_KEY, relation.get(TARGET_KEY)));
         String path = text(relation.get("path"));
-        Map<String, Object> logic = objectMap(relation.get("logic"));
+        Map<String, Object> logic = objectMap(relation.get(LOGIC_KEY));
         if (target.isBlank() || !path.contains("-") || logicSuppliesTargetValue(target, logic)) {
             return null;
         }
@@ -448,31 +594,47 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
         if (sourceField.isBlank()) {
             return null;
         }
-        List<String> intermediates = new ArrayList<>();
-        for (ProjectionDependencies projection : projectionDependencies(text(logic.get("sql_fragment")))) {
-            if (!projection.name().isBlank() && projection.fields().contains(sourceField)
-                    && !intermediates.contains(projection.name())) {
-                intermediates.add(projection.name());
-            }
-        }
+        List<String> intermediates = intermediateFields(logic, sourceField);
         if (intermediates.isEmpty()) {
             return null;
         }
         String targetField = fieldName(target);
         String siblingParent = path.substring(0, path.lastIndexOf('-'));
-        List<Map.Entry<String, Map<String, Object>>> siblings = transformLogic.entrySet().stream()
-                .filter(entry -> !entry.getKey().equals(path) && entry.getKey().contains("-")
-                        && entry.getKey().substring(0, entry.getKey().lastIndexOf('-')).equals(siblingParent))
-                .toList();
+        List<Map.Entry<String, Map<String, Object>>> siblings =
+                transformLogic.entrySet().stream()
+                        .filter(
+                                entry ->
+                                        !entry.getKey().equals(path)
+                                                && entry.getKey().contains("-")
+                                                && entry.getKey()
+                                                        .substring(
+                                                                0, entry.getKey().lastIndexOf('-'))
+                                                        .equals(siblingParent))
+                        .toList();
         for (Map.Entry<String, Map<String, Object>> sibling : siblings) {
-            List<String> consumed = intermediates.stream()
-                    .filter(field -> targetOutputReferencesField(targetField, sibling.getValue(), field)).toList();
+            List<String> consumed =
+                    intermediates.stream()
+                            .filter(
+                                    field ->
+                                            targetOutputReferencesField(
+                                                    targetField, sibling.getValue(), field))
+                            .toList();
             if (!consumed.isEmpty()) {
-                return siblingCorrection(path, sibling.getKey(), targetField, consumed.get(0), consumed, List.of());
+                return siblingCorrection(
+                        path, sibling.getKey(), targetField, consumed.get(0), consumed, List.of());
             }
         }
+        return chainedSiblingCorrection(path, targetField, intermediates, siblings);
+    }
+
+    private Map<String, Object> chainedSiblingCorrection(
+            String path,
+            String targetField,
+            List<String> intermediates,
+            List<Map.Entry<String, Map<String, Object>>> siblings) {
         Deque<ChainStep> pending = new ArrayDeque<>();
-        intermediates.forEach(field -> pending.addLast(new ChainStep(field, List.of(), List.of(field))));
+        intermediates.forEach(
+                field -> pending.addLast(new ChainStep(field, List.of(), List.of(field))));
         Set<String> visited = new HashSet<>(intermediates);
         while (!pending.isEmpty()) {
             ChainStep current = pending.removeFirst();
@@ -481,52 +643,115 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
                     continue;
                 }
                 if (targetOutputReferencesField(targetField, sibling.getValue(), current.field())) {
-                    return siblingCorrection(path, sibling.getKey(), targetField,
-                            current.chainFields().get(0), current.chainFields(), current.viaPaths());
+                    return siblingCorrection(
+                            path,
+                            sibling.getKey(),
+                            targetField,
+                            current.chainFields().get(0),
+                            current.chainFields(),
+                            current.viaPaths());
                 }
-                for (ProjectionDependencies projection : projectionDependencies(
-                        text(sibling.getValue().get("sql_fragment")))) {
-                    if (projection.name().isBlank() || visited.contains(projection.name())
+                for (ProjectionDependencies projection :
+                        projectionDependencies(text(sibling.getValue().get(SQL_FRAGMENT_KEY)))) {
+                    if (projection.name().isBlank()
+                            || visited.contains(projection.name())
                             || !projection.fields().contains(current.field())) {
                         continue;
                     }
                     visited.add(projection.name());
-                    pending.addLast(new ChainStep(projection.name(), append(current.viaPaths(), sibling.getKey()),
-                            append(current.chainFields(), projection.name())));
+                    pending.addLast(
+                            new ChainStep(
+                                    projection.name(),
+                                    append(current.viaPaths(), sibling.getKey()),
+                                    append(current.chainFields(), projection.name())));
                 }
             }
         }
         return null;
     }
 
-    private Map<String, Object> siblingCorrection(String sourcePath, String targetPath, String targetField,
-                                                  String firstField, List<String> fields, List<String> viaPaths) {
-        String message = viaPaths.isEmpty()
-                ? "来源路径 " + sourcePath + " 先生成中间字段 " + firstField + "，同组路径 " + targetPath
-                + " 引用该字段并输出目标字段 " + targetField + "，已按完整加工链保留字段值血缘。"
-                : "来源路径 " + sourcePath + " 先生成中间字段 " + firstField + "，经同组路径 "
-                + String.join("、", viaPaths) + " 形成 " + String.join(" → ", fields) + "，再由路径 "
-                + targetPath + " 输出目标字段 " + targetField + "，已按完整加工链保留字段值血缘。";
-        Map<String, Object> correction = result("type", "sibling_output_feeds_target", "source_path", sourcePath,
-                "target_path", targetPath, "intermediate_field", firstField, "intermediate_fields", fields,
-                "target_field", targetField, "message", message);
+    private List<String> intermediateFields(Map<String, Object> logic, String sourceField) {
+        List<String> intermediates = new ArrayList<>();
+        for (ProjectionDependencies projection :
+                projectionDependencies(text(logic.get(SQL_FRAGMENT_KEY)))) {
+            if (!projection.name().isBlank()
+                    && projection.fields().contains(sourceField)
+                    && !intermediates.contains(projection.name())) {
+                intermediates.add(projection.name());
+            }
+        }
+        return intermediates;
+    }
+
+    private Map<String, Object> siblingCorrection(
+            String sourcePath,
+            String targetPath,
+            String targetField,
+            String firstField,
+            List<String> fields,
+            List<String> viaPaths) {
+        String message =
+                viaPaths.isEmpty()
+                        ? SOURCE_PATH_PREFIX
+                                + sourcePath
+                                + " 先生成中间字段 "
+                                + firstField
+                                + "，同组路径 "
+                                + targetPath
+                                + " 引用该字段并输出目标字段 "
+                                + targetField
+                                + RETAINED_CHAIN_MESSAGE
+                        : SOURCE_PATH_PREFIX
+                                + sourcePath
+                                + " 先生成中间字段 "
+                                + firstField
+                                + "，经同组路径 "
+                                + String.join("、", viaPaths)
+                                + " 形成 "
+                                + String.join(" → ", fields)
+                                + "，再由路径 "
+                                + targetPath
+                                + " 输出目标字段 "
+                                + targetField
+                                + RETAINED_CHAIN_MESSAGE;
+        Map<String, Object> correction =
+                result(
+                        "type",
+                        "sibling_output_feeds_target",
+                        "source_path",
+                        sourcePath,
+                        "target_path",
+                        targetPath,
+                        "intermediate_field",
+                        firstField,
+                        "intermediate_fields",
+                        fields,
+                        TARGET_FIELD_KEY,
+                        targetField,
+                        MESSAGE_KEY,
+                        message);
         if (!viaPaths.isEmpty()) {
             correction.put("via_paths", viaPaths);
         }
         return correction;
     }
 
-    private boolean targetOutputReferencesField(String targetField, Map<String, Object> logic, String field) {
-        String sql = text(logic.get("sql_fragment")).trim();
+    private boolean targetOutputReferencesField(
+            String targetField, Map<String, Object> logic, String field) {
+        String sql = text(logic.get(SQL_FRAGMENT_KEY)).trim();
         if (sql.isEmpty() || field.isBlank()) {
             return false;
         }
-        if (projectionDependencies(sql).stream().anyMatch(projection -> projection.name().equals(targetField)
-                && projection.fields().contains(field))) {
+        if (projectionDependencies(sql).stream()
+                .anyMatch(
+                        projection ->
+                                projection.name().equals(targetField)
+                                        && projection.fields().contains(field))) {
             return true;
         }
         ParsedSql parsed = cache.get(sql, this::parseSql);
-        if (!parsed.failure.isEmpty() || parsed.statement == null
+        if (!parsed.failure.isEmpty()
+                || parsed.statement == null
                 || !(parsed.statement instanceof SQLUpdateStatement update)) {
             return false;
         }
@@ -553,13 +778,16 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
         }
         List<ProjectionDependencies> result = new ArrayList<>();
         for (SQLSelectItem item : block.getSelectList()) {
-            result.add(new ProjectionDependencies(projectionName(item),
-                    expressionValueFields(item.getExpr(), block, new HashSet<>())));
+            result.add(
+                    new ProjectionDependencies(
+                            projectionName(item),
+                            expressionValueFields(item.getExpr(), block, new HashSet<>())));
         }
         return result;
     }
 
-    private Set<String> expressionValueFields(SQLExpr expression, SQLSelectQueryBlock query, Set<String> seen) {
+    private Set<String> expressionValueFields(
+            SQLExpr expression, SQLSelectQueryBlock query, Set<String> seen) {
         FieldVisitor visitor = new FieldVisitor();
         expression.accept(visitor);
         Set<String> fields = new LinkedHashSet<>();
@@ -618,7 +846,8 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     private Set<String> referencedFields(SQLExpr expression) {
         FieldVisitor visitor = new FieldVisitor();
         expression.accept(visitor);
-        return visitor.references.stream().map(FieldReference::field)
+        return visitor.references.stream()
+                .map(FieldReference::field)
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
     }
 
@@ -628,8 +857,9 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     }
 
     private String singleProjectedAlias(Map<String, Object> logic) {
-        ParsedSql parsed = cache.get(text(logic.get("sql_fragment")).trim(), this::parseSql);
-        SQLSelectQueryBlock block = parsed.failure.isEmpty() ? outputSelectBlock(parsed.statement) : null;
+        ParsedSql parsed = cache.get(text(logic.get(SQL_FRAGMENT_KEY)).trim(), this::parseSql);
+        SQLSelectQueryBlock block =
+                parsed.failure.isEmpty() ? outputSelectBlock(parsed.statement) : null;
         if (block == null || block.getSelectList().size() != 1) {
             return "";
         }
@@ -637,26 +867,34 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
     }
 
     private Map<String, Object> declaredSourceFallback(Map<String, Object> relation) {
-        String targetField = fieldName(text(relation.getOrDefault("original_target", relation.get("target"))));
-        String projectedField = singleProjectedAlias(objectMap(relation.get("logic")));
-        String detail = projectedField.isBlank()
-                ? "SQL 片段未明确输出目标字段 " + targetField
-                : "SQL 输出别名 " + projectedField + " 与目标字段 " + targetField + " 不同";
-        return result("type", "declared_source_fallback", "target_field", targetField,
-                "projected_field", projectedField,
-                "message", detail + "；该加工定义没有其他可识别的目标值分支，已按 JSON 显式 sources 保留并标记待核查。");
+        String targetField =
+                fieldName(text(relation.getOrDefault(ORIGINAL_TARGET_KEY, relation.get(TARGET_KEY))));
+        String projectedField = singleProjectedAlias(objectMap(relation.get(LOGIC_KEY)));
+        String detail =
+                projectedField.isBlank()
+                        ? "SQL 片段未明确输出目标字段 " + targetField
+                        : "SQL 输出别名 " + projectedField + " 与目标字段 " + targetField + " 不同";
+        return result(
+                "type",
+                "declared_source_fallback",
+                TARGET_FIELD_KEY,
+                targetField,
+                "projected_field",
+                projectedField,
+                MESSAGE_KEY,
+                detail + "；该加工定义没有其他可识别的目标值分支，已按 JSON 显式 sources 保留并标记待核查。");
     }
 
-    private Map<String, Object> singleProjectionAliasCorrection(ParsedSql parsed, String targetField,
-                                                               String expression) {
+    private Map<String, Object> singleProjectionAliasCorrection(
+            ParsedSql parsed, String targetField, String expression) {
         SQLSelectQueryBlock block = outputSelectBlock(parsed.statement);
         if (block == null || block.getSelectList().size() != 1) {
             return null;
         }
         SQLSelectItem item = block.getSelectList().get(0);
         String projectedField = identifier(item.getAlias());
-        if (projectedField.isBlank() || Math.min(projectedField.length(), targetField.length()) < 5
-                || !projectedField.matches("[A-Z0-9_]+") || !targetField.matches("[A-Z0-9_]+")
+        boolean tooShort = projectedField.isBlank() || Math.min(projectedField.length(), targetField.length()) < 5;
+        if (tooShort || !projectedField.matches("[A-Z0-9_]+") || !targetField.matches("[A-Z0-9_]+")
                 || !oneEditApart(targetField, projectedField)) {
             return null;
         }
@@ -664,10 +902,15 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
         if (parsedExpression == null || !item.getExpr().equals(parsedExpression)) {
             return null;
         }
-        return result("type", "single_character_output_alias_typo", "target_field", targetField,
-                "projected_field", projectedField,
-                "message", "SQL 输出别名 " + projectedField + " 与目标字段 " + targetField
-                        + " 相差一个字符，已按显式来源保留字段值血缘。");
+        return result(
+                "type",
+                "single_character_output_alias_typo",
+                TARGET_FIELD_KEY,
+                targetField,
+                "projected_field",
+                projectedField,
+                MESSAGE_KEY,
+                "SQL 输出别名 " + projectedField + " 与目标字段 " + targetField + " 相差一个字符，已按显式来源保留字段值血缘。");
     }
 
     private boolean oneEditApart(String left, String right) {
@@ -675,13 +918,7 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             return false;
         }
         if (left.length() == right.length()) {
-            int differences = 0;
-            for (int index = 0; index < left.length(); index++) {
-                if (left.charAt(index) != right.charAt(index) && ++differences > 1) {
-                    return false;
-                }
-            }
-            return differences == 1;
+            return oneSubstitutionApart(left, right);
         }
         String shorter = left.length() < right.length() ? left : right;
         String longer = left.length() < right.length() ? right : left;
@@ -699,6 +936,16 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             }
         }
         return true;
+    }
+
+    private boolean oneSubstitutionApart(String left, String right) {
+        int differences = 0;
+        for (int index = 0; index < left.length(); index++) {
+            if (left.charAt(index) != right.charAt(index) && ++differences > 1) {
+                return false;
+            }
+        }
+        return differences == 1;
     }
 
     private List<String> append(List<String> values, String value) {
@@ -768,18 +1015,20 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
         return result;
     }
 
-    private record ProjectionDependencies(String name, Set<String> fields) { }
+    private record ProjectionDependencies(String name, Set<String> fields) {}
 
-    private record FieldReference(String qualifier, String field) { }
+    private record FieldReference(String qualifier, String field) {}
 
-    private record ChainStep(String field, List<String> viaPaths, List<String> chainFields) { }
+    private record ChainStep(String field, List<String> viaPaths, List<String> chainFields) {}
 
     private static final class FieldVisitor extends DialectVisitor {
         private final Set<FieldReference> references = new LinkedHashSet<>();
 
         @Override
         public boolean visit(SQLIdentifierExpr item) {
-            references.add(new FieldReference("", item.getName().replace("\"", "").toUpperCase(Locale.ROOT)));
+            references.add(
+                    new FieldReference(
+                            "", item.getName().replace("\"", "").toUpperCase(Locale.ROOT)));
             return false;
         }
 
@@ -790,8 +1039,10 @@ public class DruidValueLineageDecider implements ValueLineageDecider {
             if (dot >= 0) {
                 qualifier = qualifier.substring(dot + 1);
             }
-            references.add(new FieldReference(qualifier.replace("\"", "").toUpperCase(Locale.ROOT),
-                    item.getName().replace("\"", "").toUpperCase(Locale.ROOT)));
+            references.add(
+                    new FieldReference(
+                            qualifier.replace("\"", "").toUpperCase(Locale.ROOT),
+                            item.getName().replace("\"", "").toUpperCase(Locale.ROOT)));
             return false;
         }
     }

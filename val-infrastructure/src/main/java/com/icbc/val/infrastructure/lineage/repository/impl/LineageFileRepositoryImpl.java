@@ -16,19 +16,29 @@ public final class LineageFileRepositoryImpl implements LineageFileRepository {
         this.owners = owners;
     }
 
-    @Override public void save(String ownerKind, String ownerId, String key, byte[] content) {
-        if (mapper.insert(table, owners, ownerKind, ownerId, key, content) != 1)
+    @Override
+    public void save(String ownerKind, String ownerId, String key, byte[] content) {
+        if (mapper.insert(table, owners, ownerKind, ownerId, key, content) != 1) {
             throw new IllegalStateException("上传会话或导入任务已结束，请重新上传。");
+        }
     }
 
-    @Override public byte[] read(String key) throws java.io.IOException {
+    @Override
+    public byte[] read(String key) throws java.io.IOException {
         var file = mapper.select(table, key);
-        if (file == null) throw new java.io.FileNotFoundException("暂存文件不存在或已清理，请重新上传。");
+        if (file == null) {
+            throw new java.io.FileNotFoundException("暂存文件不存在或已清理，请重新上传。");
+        }
         return file.content();
     }
 
-    @Override public void delete(String key) { mapper.delete(table, key); }
-    @Override public void deleteOwner(String ownerKind, String ownerId) {
+    @Override
+    public void delete(String key) {
+        mapper.delete(table, key);
+    }
+
+    @Override
+    public void deleteOwner(String ownerKind, String ownerId) {
         mapper.deleteOwner(table, ownerKind, ownerId);
     }
 }

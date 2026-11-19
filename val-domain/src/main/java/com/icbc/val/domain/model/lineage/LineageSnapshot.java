@@ -3,6 +3,7 @@ package com.icbc.val.domain.model.lineage;
 import com.icbc.val.domain.model.lineage.catalog.CatalogBundle;
 import com.icbc.val.domain.model.lineage.graph.LineageGraph;
 import com.icbc.val.domain.model.lineage.graph.MappedLineageGraph;
+
 import java.util.Map;
 
 /**
@@ -18,7 +19,7 @@ public record LineageSnapshot(
         DatabaseRevision revision) {
 
     public LineageSnapshot {
-        documents = java.util.Map.copyOf(documents);
+        documents = Map.copyOf(documents);
     }
 
     public LineageSnapshot withRevision(DatabaseRevision version) {

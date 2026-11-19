@@ -9,11 +9,13 @@ import org.junit.Test;
 
 @RunWith(MockitoJUnitRunner.class)
 public class PageQueryParamTest {
-    @Test public void testHost_ContractKeepsPageNumberAndSizeAsNumericCamelCaseFields() throws Exception {
+    @Test
+    public void testHostContractKeepsPageNumberAndSizeAsNumericCamelCaseFields() throws Exception {
         var json = new ObjectMapper();
         var request = json.readValue("{\"begNum\":2,\"fetchNum\":50}", PageQueryParam.class);
         Assert.assertEquals(2, request.getBegNum());
         Assert.assertEquals(50, request.getFetchNum());
-        Assert.assertEquals(json.readTree("{\"begNum\":2,\"fetchNum\":50}"), json.valueToTree(request));
+        Assert.assertEquals(
+                json.readTree("{\"begNum\":2,\"fetchNum\":50}"), json.valueToTree(request));
     }
 }

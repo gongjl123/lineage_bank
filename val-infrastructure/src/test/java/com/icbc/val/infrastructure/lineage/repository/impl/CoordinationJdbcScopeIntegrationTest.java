@@ -1,5 +1,7 @@
 package com.icbc.val.infrastructure.lineage.repository.impl;
 
+import com.icbc.val.infrastructure.lineage.repository.LineageStorageSettings;
+
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.pool.DruidPooledConnection;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,7 +20,8 @@ import static org.mockito.ArgumentMatchers.*;
 public class CoordinationJdbcScopeIntegrationTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
-    @Test public void testNetwork_TimeoutIsLocalToBorrowAndRestoredBeforeReturn() throws Exception {
+    @Test
+    public void testNetworkTimeoutIsLocalToBorrowAndRestoredBeforeReturn() throws Exception {
         Connection connection = mock(Connection.class);
         try (CoordinationJdbcScope scope = new CoordinationJdbcScope(connection, true, 10000)) {
             assertSame(connection, scope.connection());
@@ -32,7 +35,9 @@ public class CoordinationJdbcScopeIntegrationTest {
         verify(connection, never()).abort(any());
     }
 
-    @Test public void testStricter_HostTimeoutIsPreservedAndSqliteDoesNotNeedNetworkTimeoutSupport() throws Exception {
+    @Test
+    public void testStricterHostTimeoutIsPreservedAndSqliteDoesNotNeedNetworkTimeoutSupport()
+            throws Exception {
         Connection host = mock(Connection.class);
         when(host.getNetworkTimeout()).thenReturn(2000);
         try (CoordinationJdbcScope scope = new CoordinationJdbcScope(host, true, 10000)) {
@@ -47,15 +52,21 @@ public class CoordinationJdbcScopeIntegrationTest {
         verify(sqlite).close();
     }
 
-    @Test public void testUnsupported_TimeoutFailsClosedAndReleasesTheBorrow() throws Exception {
+    @Test
+    public void testUnsupportedTimeoutFailsClosedAndReleasesTheBorrow() throws Exception {
         Connection connection = mock(Connection.class);
-        doThrow(new SQLFeatureNotSupportedException("unsupported")).when(connection).setNetworkTimeout(any(), eq(10000));
-        assertThrows(SQLFeatureNotSupportedException.class, () -> new CoordinationJdbcScope(connection, true, 10000));
+        doThrow(new SQLFeatureNotSupportedException("unsupported"))
+                .when(connection)
+                .setNetworkTimeout(any(), eq(10000));
+        assertThrows(
+                SQLFeatureNotSupportedException.class,
+                () -> new CoordinationJdbcScope(connection, true, 10000));
         verify(connection).abort(any());
         verify(connection).close();
     }
 
-    @Test public void testRestore_FailureDiscardsConnectionAndPreservesCleanupFailures() throws Exception {
+    @Test
+    public void testRestoreFailureDiscardsConnectionAndPreservesCleanupFailures() throws Exception {
         Connection connection = mock(Connection.class);
         CoordinationJdbcScope scope = new CoordinationJdbcScope(connection, true, 10000);
         SQLException restore = new SQLException("restore failed");
@@ -67,7 +78,9 @@ public class CoordinationJdbcScopeIntegrationTest {
         verify(connection).close();
     }
 
-    @Test public void testDruid_RestoreFailureClosesPhysicalConnectionBeforeReturningBorrow() throws Exception {
+    @Test
+    public void testDruidRestoreFailureClosesPhysicalConnectionBeforeReturningBorrow()
+            throws Exception {
         DruidPooledConnection pooled = mock(DruidPooledConnection.class);
         Connection physical = mock(Connection.class);
         when(pooled.getConnection()).thenReturn(physical);
@@ -79,15 +92,23 @@ public class CoordinationJdbcScopeIntegrationTest {
         order.verify(pooled).close();
     }
 
-    @Test public void testSaturated_DruidPoolUsesHostConnectionWaitLimit() throws Exception {
+    @Test
+    public void testSaturatedDruidPoolUsesHostConnectionWaitLimit() throws Exception {
         try (DruidDataSource source = new DruidDataSource()) {
             source.setDriverClassName("org.sqlite.JDBC");
             source.setUrl("jdbc:sqlite:" + temporary.newFile());
             source.setMaxActive(1);
             source.setInitialSize(1);
             source.setMaxWait(100);
-            LineageRepositoryImpl repository = com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(source, "sqlite", "", new ObjectMapper(),
-                    true, "", false, 1, 1000);
+            LineageRepositoryImpl repository =
+                    com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(
+                            source,
+                            new LineageStorageSettings("sqlite", "", new ObjectMapper()),
+                            true,
+                            "",
+                            false,
+                            1,
+                            1000);
             try (Connection held = source.getConnection()) {
                 long start = System.nanoTime();
                 assertThrows(LineageStorageException.class, repository::revision);
@@ -99,11 +120,22 @@ public class CoordinationJdbcScopeIntegrationTest {
         }
     }
 
-    @Test public void testInvalid_CoordinationLimitsFailBeforeOpeningConnections() {
+    @Test
+    public void testInvalidCoordinationLimitsFailBeforeOpeningConnections() {
         var source = mock(javax.sql.DataSource.class);
-        for (int[] values : new int[][]{{0,1000},{61,1000},{1,999},{1,120001}}) {
-            assertThrows(IllegalArgumentException.class, () -> com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(source, "gaussdb", "test",
-                    new ObjectMapper(), false, "", false, values[0], values[1]));
+        for (int[] values : new int[][] {{0, 1000}, {61, 1000}, {1, 999}, {1, 120001}}) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () ->
+                            com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(
+                                    source,
+                                    new LineageStorageSettings(
+                                            "gaussdb", "test", new ObjectMapper()),
+                                    false,
+                                    "",
+                                    false,
+                                    values[0],
+                                    values[1]));
         }
         verifyZeroInteractions(source);
     }

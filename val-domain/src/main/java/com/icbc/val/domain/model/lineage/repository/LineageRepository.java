@@ -1,16 +1,12 @@
 package com.icbc.val.domain.model.lineage.repository;
 
-import com.icbc.val.domain.model.lineage.DatabaseRevision;
-import com.icbc.val.domain.model.lineage.ImportProgress;
-import com.icbc.val.domain.model.lineage.LoadedState;
-import com.icbc.val.domain.model.lineage.LineageSharedRecordDO;
-import com.icbc.val.domain.model.lineage.LineageStoredDocumentDO;
-import com.icbc.val.domain.model.lineage.WriteLease;
+import com.icbc.val.domain.model.lineage.*;
 import com.icbc.val.domain.model.lineage.catalog.CatalogBundle;
 import com.icbc.val.domain.model.lineage.catalog.NameDictionary;
 import com.icbc.val.domain.model.lineage.catalog.TableNameMapper;
 import com.icbc.val.domain.model.lineage.graph.LineageGraph;
 import com.icbc.val.domain.model.lineage.graph.MappedLineageGraph;
+
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -31,16 +27,23 @@ public interface LineageRepository extends AutoCloseable {
 
     /** 在一致事务中读取目录和版本；includeDocuments 决定是否同时载入文档正文。 */
     LoadedState loadState(boolean includeDocuments);
+
     /** 读取任何文档正文之前，先检查全量发布输入是否符合资源上限。 */
-    com.icbc.val.domain.model.lineage.LineagePublicationInputDO loadForPublication(DatabaseRevision expected,
-            com.icbc.val.domain.model.lineage.LineagePublicationLimitsDO limits);
+    LineagePublicationInputDO loadForPublication(
+            DatabaseRevision expected,
+            LineagePublicationLimitsDO limits);
+
     /** 在同一次一致性读取中流式处理已通过资源检查的正文；返回值只保留元数据，不持有全部文档。 */
-    com.icbc.val.domain.model.lineage.LineagePublicationInputDO visitForPublication(DatabaseRevision expected,
-            com.icbc.val.domain.model.lineage.LineagePublicationLimitsDO limits,Consumer<LineageStoredDocumentDO> visitor);
+    LineagePublicationInputDO visitForPublication(
+            DatabaseRevision expected,
+            LineagePublicationLimitsDO limits,
+            Consumer<LineageStoredDocumentDO> visitor);
 
     /** 读取一致状态时复用已知发布版本中未变化的不可变文档，减少重复解析。 */
-    LoadedState loadState(boolean includeDocuments, DatabaseRevision previousRevision,
-                          Map<String, LineageStoredDocumentDO> previousDocuments);
+    LoadedState loadState(
+            boolean includeDocuments,
+            DatabaseRevision previousRevision,
+            Map<String, LineageStoredDocumentDO> previousDocuments);
 
     /** 获取全局写租约；新持有者使用新的 fencing token，防止旧实例继续提交。 */
     WriteLease acquireWrite(String owner, long durationMillis);
@@ -63,42 +66,81 @@ public interface LineageRepository extends AutoCloseable {
     List<LineageSharedRecordDO> expiredSharedRecords(String kind, int limit);
 
     /** 创建共享记录并预留资源；活动记录数和预留容量由仓储统一检查。 */
-    LineageSharedRecordDO createSharedRecord(String kind, String id, Map<String, Object> data, boolean active,
-                                    long reservedBytes, long ttlMillis, int maxActive, long maxReservedBytes);
+    LineageSharedRecordDO createSharedRecord(
+            String kind,
+            String id,
+            Map<String, Object> data,
+            boolean active,
+            long reservedBytes,
+            LineageSharedRecordLimitsDO limits);
 
     /** 按 expected 的记录版本条件更新；并发修改时拒绝覆盖新状态。 */
-    LineageSharedRecordDO updateSharedRecord(LineageSharedRecordDO expected, Map<String, Object> data, boolean active,
-                                    long reservedBytes, long ttlMillis);
+    LineageSharedRecordDO updateSharedRecord(
+            LineageSharedRecordDO expected,
+            Map<String, Object> data,
+            boolean active,
+            long reservedBytes,
+            long ttlMillis);
 
     /** 仅当记录仍与 expected 匹配时删除，避免清理掉已经被其他实例推进的任务。 */
     boolean deleteSharedRecord(LineageSharedRecordDO expected);
 
-    DatabaseRevision replaceAll(List<LineageStoredDocumentDO> documents, LineageGraph graph,
-                               Consumer<ImportProgress> progress, WriteLease lease, DatabaseRevision expected);
+    DatabaseRevision replaceAll(
+            List<LineageStoredDocumentDO> documents,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected);
 
     /** 在同一事务中发布变化文档及完整图中受影响的记录。 */
-    DatabaseRevision applyChanges(List<LineageStoredDocumentDO> changedDocuments, List<String> removedDocuments,
-                                  LineageGraph graph, Consumer<ImportProgress> progress,
-                                  WriteLease lease, DatabaseRevision expected);
+    DatabaseRevision applyChanges(
+            List<LineageStoredDocumentDO> changedDocuments,
+            List<String> removedDocuments,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected);
 
     /** 启用查询投影时，投影与原始文档、发布版本在同一事务中提交。 */
-    DatabaseRevision applyChanges(List<LineageStoredDocumentDO> changedDocuments, List<String> removedDocuments,
-                                  LineageGraph graph, Consumer<ImportProgress> progress,
-                                  WriteLease lease, DatabaseRevision expected, MappedLineageGraph queryProjection);
-    DatabaseRevision applyChanges(List<LineageStoredDocumentDO> changedDocuments,List<String> removedDocuments,
-            LineageGraph graph,Consumer<ImportProgress> progress,WriteLease lease,DatabaseRevision expected,
-            MappedLineageGraph queryProjection,Runnable checkpoint);
+    DatabaseRevision applyChanges(
+            List<LineageStoredDocumentDO> changedDocuments,
+            List<String> removedDocuments,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected,
+            MappedLineageGraph queryProjection);
 
-    DatabaseRevision publishCatalog(CatalogBundle next, String note,
-                                   WriteLease lease, DatabaseRevision expected, MappedLineageGraph queryProjection);
-    DatabaseRevision publishCatalog(CatalogBundle next,String note,
-            WriteLease lease,DatabaseRevision expected,MappedLineageGraph queryProjection,Runnable checkpoint);
+    DatabaseRevision applyChanges(
+            LineageDocumentChangesDO changes,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected,
+            MappedLineageGraph queryProjection,
+            Runnable checkpoint);
+
+    DatabaseRevision publishCatalog(
+            CatalogBundle next,
+            String note,
+            WriteLease lease,
+            DatabaseRevision expected,
+            MappedLineageGraph queryProjection);
+
+    DatabaseRevision publishCatalog(
+            CatalogBundle next,
+            String note,
+            WriteLease lease,
+            DatabaseRevision expected,
+            MappedLineageGraph queryProjection,
+            Runnable checkpoint);
 
     /** 为已有版本显式准备查询投影，并沿用相同的写锁与 fencing token 校验。 */
-    DatabaseRevision publishQueryProjection(MappedLineageGraph queryProjection, WriteLease lease, DatabaseRevision expected);
+    DatabaseRevision publishQueryProjection(
+            MappedLineageGraph queryProjection, WriteLease lease, DatabaseRevision expected);
 
-    DatabaseRevision publishCatalog(CatalogBundle next, String note,
-                                   WriteLease lease, DatabaseRevision expected);
+    DatabaseRevision publishCatalog(
+            CatalogBundle next, String note, WriteLease lease, DatabaseRevision expected);
 
     String backend();
 
@@ -121,8 +163,10 @@ public interface LineageRepository extends AutoCloseable {
 
     void replaceAll(List<LineageStoredDocumentDO> documents, LineageGraph graph);
 
-    void replaceAll(List<LineageStoredDocumentDO> documents, LineageGraph graph,
-                    Consumer<ImportProgress> progress);
+    void replaceAll(
+            List<LineageStoredDocumentDO> documents,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress);
 
     @Override
     void close();

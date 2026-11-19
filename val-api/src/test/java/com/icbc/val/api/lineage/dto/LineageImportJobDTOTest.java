@@ -12,13 +12,15 @@ import org.junit.Test;
 public class LineageImportJobDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
         DtoContractFixture.assertExamples(LineageImportJobDTO.class, 43, 46, 85, 185);
     }
 
     @Test
-    public void testJson_WithJobId() throws Exception {
+    public void testJsonWithJobId() throws Exception {
         var json = new ObjectMapper();
-        Assert.assertEquals(json.readTree("{\"id\":\"job-1\"}"), json.valueToTree(new LineageImportJobDTO("job-1")));
+        Assert.assertEquals(
+                json.readTree("{\"id\":\"job-1\"}"),
+                json.valueToTree(new LineageImportJobDTO("job-1")));
     }
 }

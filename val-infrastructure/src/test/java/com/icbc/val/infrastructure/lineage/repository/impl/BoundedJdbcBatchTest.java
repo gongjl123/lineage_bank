@@ -12,15 +12,12 @@ import static org.mockito.Mockito.*;
 
 @RunWith(MockitoJUnitRunner.class)
 public class BoundedJdbcBatchTest {
-    @Mock
-    private PreparedStatement statement;
-    @Mock
-    private PreparedStatement parent;
-    @Mock
-    private PreparedStatement child;
+    @Mock private PreparedStatement statement;
+    @Mock private PreparedStatement parent;
+    @Mock private PreparedStatement child;
 
     @Test
-    public void testBounds_RowsAndReleasesParametersWithoutCommitting() throws Exception {
+    public void testBoundsRowsAndReleasesParametersWithoutCommitting() throws Exception {
         try (BoundedJdbcBatch batch = new BoundedJdbcBatch(statement)) {
             for (int index = 0; index < BoundedJdbcBatch.MAX_ROWS + 1; index++) {
                 batch.add("row", index);
@@ -36,7 +33,7 @@ public class BoundedJdbcBatchTest {
     }
 
     @Test
-    public void testFlushes_BeforeByteLimitAndIsolatesOversizedValues() throws Exception {
+    public void testFlushesBeforeByteLimitAndIsolatesOversizedValues() throws Exception {
         byte[] half = new byte[(int) BoundedJdbcBatch.MAX_BYTES / 2];
         byte[] oversized = new byte[(int) BoundedJdbcBatch.MAX_BYTES + 1];
         try (BoundedJdbcBatch batch = new BoundedJdbcBatch(statement)) {
@@ -52,10 +49,10 @@ public class BoundedJdbcBatchTest {
     }
 
     @Test
-    public void testSends_ReferencedRowsFirstAndDoesNotFlushAfterFailureOnClose() throws Exception {
+    public void testSendsReferencedRowsFirstAndDoesNotFlushAfterFailureOnClose() throws Exception {
         try (BoundedJdbcBatch payloads = new BoundedJdbcBatch(parent);
-             BoundedJdbcBatch documents = new BoundedJdbcBatch(child, payloads)) {
-            payloads.add("payload", new byte[]{1});
+                BoundedJdbcBatch documents = new BoundedJdbcBatch(child, payloads)) {
+            payloads.add("payload", new byte[] {1});
             documents.add("document", null);
             doThrow(new SQLException("failure")).when(child).executeBatch();
             Assert.assertThrows(SQLException.class, documents::flush);

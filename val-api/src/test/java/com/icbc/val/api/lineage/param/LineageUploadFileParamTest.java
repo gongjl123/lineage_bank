@@ -12,9 +12,13 @@ import org.junit.Test;
 public class LineageUploadFileParamTest {
 
     @Test
-    public void testJson_WithReviewedValues() throws Exception {
+    public void testJsonWithReviewedValues() throws Exception {
         var json = new ObjectMapper();
         var sample = json.readTree("{\"filename\":\"a.json\",\"size\":10,\"lastModified\":123}");
-        Assert.assertEquals(sample, json.readTree(json.writeValueAsBytes(json.treeToValue(sample, LineageUploadFileParam.class))));
+        Assert.assertEquals(
+                sample,
+                json.readTree(
+                        json.writeValueAsBytes(
+                                json.treeToValue(sample, LineageUploadFileParam.class))));
     }
 }

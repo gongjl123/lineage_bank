@@ -20,27 +20,44 @@ import static org.junit.Assert.*;
 public class PublicationAlreadyCommittedTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
-    @Test public void testCommitted_OperationReturnsItsRevisionWithoutPublishingAgain() throws Exception {
+    @Test
+    public void testCommittedOperationReturnsItsRevisionWithoutPublishingAgain() throws Exception {
         var source = new SQLiteDataSource();
         source.setUrl("jdbc:sqlite:" + temporary.newFile().getAbsolutePath());
-        try (var repository = LineageLocalStorage.open(source,"sqlite","");
-             var store = new LineageServiceImpl(repository,
-                     new LineageDocumentConverter(new LineageJsonParser(),new LineageSchemaValidator(),new LineageSemanticValidator()),
-                     new DruidValueLineageDecider(),TableNameMapper.empty(),NameDictionary.empty())) {
-            var file = new ImportFile(BusinessLine.EAST,"once.json","""
+        try (var repository = LineageLocalStorage.open(source, "sqlite", "");
+                var store =
+                        new LineageServiceImpl(
+                                repository,
+                                new LineageDocumentConverter(
+                                        new LineageJsonParser(),
+                                        new LineageSchemaValidator(),
+                                        new LineageSemanticValidator()),
+                                new DruidValueLineageDecider(),
+                                TableNameMapper.empty(),
+                                NameDictionary.empty())) {
+            var file =
+                    new ImportFile(
+                            BusinessLine.EAST,
+                            "once.json",
+                            """
                     {"schema_version":"1.0","dataset_id":"once","script_name":"once.sql","derivations":[
                      {"target":"S.OUT::ID","sources":[{"kind":"column","ref":"S.IN::ID","path":"p"}],
                       "transform_logic":{"p":{"expression":"S.IN.ID"}}}]}
                     """);
             store.beginOperation("already-committed");
             try {
-                store.importFiles(List.of(file),false);
+                store.importFiles(List.of(file), false);
                 var committed = repository.revision();
-                var repeated = assertThrows(PublicationAlreadyCommitted.class,()->store.importFiles(List.of(file),false));
-                assertEquals(committed,repeated.revision());
-                assertEquals(committed,repository.revision());
-                assertEquals(1,repository.loadDocuments().size());
-            } finally { store.endOperation(); }
+                var repeated =
+                        assertThrows(
+                                PublicationAlreadyCommitted.class,
+                                () -> store.importFiles(List.of(file), false));
+                assertEquals(committed, repeated.revision());
+                assertEquals(committed, repository.revision());
+                assertEquals(1, repository.loadDocuments().size());
+            } finally {
+                store.endOperation();
+            }
         }
     }
 }
