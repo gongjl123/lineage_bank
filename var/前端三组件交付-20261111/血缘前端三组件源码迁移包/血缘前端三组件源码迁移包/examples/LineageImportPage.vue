@@ -1,9 +1,9 @@
 <script setup>
 // 将本示例放到宿主 src/views，组件及运行依赖按迁移包原有 src 目录合并。
 import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { getImportLimits, getMetadata, getApplications, getLineageLines } from '@/api/knowledgeManagement/lineageView/lineage.js';
+import { getImportLimits, getMetadata, getApplications, getLineageLines } from '@/api/lineageView/lineage.js';
 import LineageResponse from '@/utils/lineage/services/response.js';
-import LineageImport from '@/components/lineage/LineageImport.vue';
+import LineageImport from '@/components/Lineage/lineageImport.vue';
 
 // defaultApplication 是默认选中值；下拉选项来自下面的 getApplications 接口。
 const importOptions = {

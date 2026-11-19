@@ -8,7 +8,7 @@ import static org.junit.Assert.*;
 
 public class LineageDocumentIdsTest {
     @Test
-    public void testConstructor_CopiesIdsAndKeepsOrderAndDuplicates() {
+    public void testConstructorCopiesIdsAndKeepsOrderAndDuplicates() {
         var input = new ArrayList<>(List.of("b", "a", "b"));
         var result = new LineageDocumentIds(input);
         input.clear();
@@ -18,8 +18,9 @@ public class LineageDocumentIdsTest {
     }
 
     @Test
-    public void testConstructor_RejectsNullListAndNullIds() {
+    public void testConstructorRejectsNullListAndNullIds() {
         assertThrows(NullPointerException.class, () -> new LineageDocumentIds(null));
-        assertThrows(NullPointerException.class, () -> new LineageDocumentIds(Arrays.asList("a", null)));
+        assertThrows(
+                NullPointerException.class, () -> new LineageDocumentIds(Arrays.asList("a", null)));
     }
 }

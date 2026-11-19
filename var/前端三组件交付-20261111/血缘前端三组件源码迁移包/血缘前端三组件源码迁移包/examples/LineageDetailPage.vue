@@ -1,6 +1,6 @@
 <script setup>
 import { computed, getCurrentInstance } from 'vue';
-import LineageTableViewer from '@/components/lineage/LineageTableViewer.vue';
+import LineageTableViewer from '@/components/Lineage/lineageTableViewer.vue';
 // 挂载到宿主路由时从 $route.query 取参；无路由的独立挂载继续支持 props。
 const props = defineProps({
   tableName: {

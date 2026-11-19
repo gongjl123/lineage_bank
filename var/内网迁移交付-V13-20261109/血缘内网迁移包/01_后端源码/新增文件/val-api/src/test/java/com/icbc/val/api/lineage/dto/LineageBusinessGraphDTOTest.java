@@ -9,7 +9,24 @@ import org.junit.Test;
 public class LineageBusinessGraphDTOTest {
 
     @Test
-    public void testSerialization_WithPublishedResponseSamples() throws Exception {
-        DtoContractFixture.assertExamples(LineageBusinessGraphDTO.class, 35, 36, 61, 62, 67, 68, 69, 74, 76, 176, 177, 178, 179, 180, 181, 182);
+    public void testSerializationWithPublishedResponseSamples() throws Exception {
+        DtoContractFixture.assertExamples(
+                LineageBusinessGraphDTO.class,
+                35,
+                36,
+                61,
+                62,
+                67,
+                68,
+                69,
+                74,
+                76,
+                176,
+                177,
+                178,
+                179,
+                180,
+                181,
+                182);
     }
 }

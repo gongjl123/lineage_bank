@@ -22,18 +22,29 @@ public final class LineageSnapshotRevisionAdvice implements ResponseBodyAdvice<O
     }
 
     @Override
-    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+    public boolean supports(
+            MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
         return true;
     }
 
     @Override
-    public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType contentType,
-                                  Class<? extends HttpMessageConverter<?>> converterType,
-                                  ServerHttpRequest request, ServerHttpResponse response) {
+    public Object beforeBodyWrite(
+            Object body,
+            MethodParameter returnType,
+            MediaType contentType,
+            Class<? extends HttpMessageConverter<?>> converterType,
+            ServerHttpRequest request,
+            ServerHttpResponse response) {
         // 查询响应头已经对应拦截器固定的快照；Servlet 消息转换器会追加响应头，
         // 重复设置会产生类似 "3,3" 的值，因此只在写响应中补充。
-        if (HttpMethod.GET.equals(request.getMethod()) || request instanceof ServletServerHttpRequest servlet
-                && Boolean.TRUE.equals(servlet.getServletRequest().getAttribute(LineageSnapshotReadInterceptor.PINNED_READ))) return body;
+        if (HttpMethod.GET.equals(request.getMethod())
+                || (request instanceof ServletServerHttpRequest servlet
+                        && Boolean.TRUE.equals(
+                                servlet.getServletRequest()
+                                        .getAttribute(
+                                                LineageSnapshotReadInterceptor.PINNED_READ)))) {
+            return body;
+        }
         var revision = store.snapshot().revision();
         response.getHeaders().set("X-Lineage-Revision", Long.toString(revision.revision()));
         response.getHeaders().set("X-Lineage-Epoch", revision.epoch());

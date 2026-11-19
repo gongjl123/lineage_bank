@@ -79,11 +79,16 @@ import java.util.function.Function;
  */
 public final class LineageResponseConverter {
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
-    private LineageResponseConverter() { }
+
+    private LineageResponseConverter() {}
 
     public static LineageUploadSessionDTO uploadSession(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageUploadSessionDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageUploadSessionDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageUploadSessionDTO(
                 text(row.get("application")),
@@ -104,36 +109,46 @@ public final class LineageResponseConverter {
     }
 
     public static LineageUploadReceiptDTO uploadReceipt(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageUploadReceiptDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageUploadReceiptDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageUploadReceiptDTO(
-                number(row.get("index")),
-                text(row.get("sha256")),
-                bool(row.get("uploaded")));
+                number(row.get("index")), text(row.get("sha256")), bool(row.get("uploaded")));
     }
 
     public static LineageJobSubmissionDTO jobSubmission(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageJobSubmissionDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageJobSubmissionDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
-        return new LineageJobSubmissionDTO(
-                bool(row.get("existing")),
-                text(row.get("id")));
+        return new LineageJobSubmissionDTO(bool(row.get("existing")), text(row.get("id")));
     }
 
     public static LineageUploadCancellationDTO uploadCancellation(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageUploadCancellationDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageUploadCancellationDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
-        return new LineageUploadCancellationDTO(
-                text(row.get("id")),
-                text(row.get("status")));
+        return new LineageUploadCancellationDTO(text(row.get("id")), text(row.get("status")));
     }
 
     public static LineageLinesDTO lines(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageLinesDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageLinesDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageLinesDTO(
                 list(row.get("items"), LineageResponseConverter::line),
@@ -141,8 +156,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageStatsDTO stats(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageStatsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageStatsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageStatsDTO(
                 number(row.get("column_edges")),
@@ -167,32 +186,58 @@ public final class LineageResponseConverter {
     }
 
     public static LineageTableMappingsDTO tableMappings(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageTableMappingsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageTableMappingsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageTableMappingsDTO(
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::tableMapping)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::tableMapping)),
                 mappingSummary(row.get("summary")));
     }
 
     public static LineageMappingStatusDTO mappingStatus(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingStatusDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingStatusDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingStatusDTO(
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::mappingStatusItem)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::mappingStatusItem)),
                 mappingConnectivity(row.get("summary")));
     }
 
     public static PlainPage<LineageNodeDTO> nodes(Object value, int pageSize) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         Map<String, ?> row = object(value);
-        return LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::node));
+        return LineagePages.of(
+                number(row.get("total")),
+                number(row.get("offset")),
+                pageSize,
+                list(row.get("items"), LineageResponseConverter::node));
     }
 
     public static LineageNodeDTO node(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageNodeDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageNodeDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageNodeDTO(
                 text(row.get("application")),
@@ -212,7 +257,9 @@ public final class LineageResponseConverter {
                 text(row.get("display_table")),
                 number(row.get("distance")),
                 number(row.get("downstream_count")),
-                row.containsKey("downstream_distance") ? new LineageNullableFieldDTO<>(number(row.get("downstream_distance"))) : null,
+                row.containsKey("downstream_distance")
+                        ? new LineageNullableFieldDTO<>(number(row.get("downstream_distance")))
+                        : null,
                 number(row.get("field_count")),
                 text(row.get("id")),
                 text(row.get("lineage_view")),
@@ -236,9 +283,13 @@ public final class LineageResponseConverter {
                 strings(row.get("original_names")),
                 text(row.get("original_qualified_name")),
                 text(row.get("original_table")),
-                row.containsKey("parent_id") ? new LineageNullableFieldDTO<>(text(row.get("parent_id"))) : null,
+                row.containsKey("parent_id")
+                        ? new LineageNullableFieldDTO<>(text(row.get("parent_id")))
+                        : null,
                 number(row.get("pending_field_count")),
-                row.containsKey("predecessor") ? new LineageNullableFieldDTO<>(text(row.get("predecessor"))) : null,
+                row.containsKey("predecessor")
+                        ? new LineageNullableFieldDTO<>(text(row.get("predecessor")))
+                        : null,
                 text(row.get("qualified_name")),
                 strings(row.get("referenced_lines")),
                 number(row.get("self_reference_count")),
@@ -247,12 +298,18 @@ public final class LineageResponseConverter {
                 text(row.get("type")),
                 bool(row.get("unresolved")),
                 number(row.get("upstream_count")),
-                row.containsKey("upstream_distance") ? new LineageNullableFieldDTO<>(number(row.get("upstream_distance"))) : null);
+                row.containsKey("upstream_distance")
+                        ? new LineageNullableFieldDTO<>(number(row.get("upstream_distance")))
+                        : null);
     }
 
     public static LineageGraphDTO graph(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageGraphDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageGraphDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageGraphDTO(
                 bool(row.get("approximation")),
@@ -279,8 +336,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageImpactDTO impact(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageImpactDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageImpactDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageImpactDTO(
                 strings(row.get("affected_tables")),
@@ -299,8 +360,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageAssociatedTablesDTO associatedTables(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageAssociatedTablesDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageAssociatedTablesDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageAssociatedTablesDTO(
                 text(row.get("distance_basis")),
@@ -317,8 +382,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageTablePathDTO tablePath(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageTablePathDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageTablePathDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageTablePathDTO(
                 bool(row.get("approximation")),
@@ -345,14 +414,22 @@ public final class LineageResponseConverter {
     }
 
     public static LineageEvidencePageDTO evidencePage(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageEvidencePageDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageEvidencePageDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageEvidencePageDTO(
                 number(row.get("direct_downstream")),
                 number(row.get("direct_upstream")),
                 number(row.get("internal")),
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::evidence)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::evidence)),
                 text(row.get("lineage_view")),
                 text(row.get("query")),
                 text(row.get("scope")),
@@ -360,35 +437,61 @@ public final class LineageResponseConverter {
     }
 
     public static LineageDefinitionsPageDTO definitionsPage(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageDefinitionsPageDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageDefinitionsPageDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageDefinitionsPageDTO(
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::definition)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::definition)),
                 text(row.get("lineage_view")),
                 text(row.get("query")),
                 number(row.get("unfiltered_total")));
     }
 
     public static PlainPage<LineageIssueDTO> issuesPage(Object value, int pageSize) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         Map<String, ?> row = object(value);
-        return LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::issue));
+        return LineagePages.of(
+                number(row.get("total")),
+                number(row.get("offset")),
+                pageSize,
+                list(row.get("items"), LineageResponseConverter::issue));
     }
 
     public static LineageDocumentsDTO documents(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageDocumentsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageDocumentsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageDocumentsDTO(
                 number(row.get("all_total")),
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::document)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::document)),
                 revision(row.get("revision")));
     }
 
     public static LineageDocumentDetailDTO documentDetail(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageDocumentDetailDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageDocumentDetailDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageDocumentDetailDTO(
                 json(row.get("content")),
@@ -398,8 +501,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageUploadLimitsDTO uploadLimits(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageUploadLimitsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageUploadLimitsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageUploadLimitsDTO(
                 number(row.get("expires_seconds")),
@@ -411,17 +518,29 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessTagsDTO businessTags(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessTagsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessTagsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessTagsDTO(
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::businessTag)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::businessTag)),
                 text(row.get("root")));
     }
 
     public static LineageBusinessGraphDTO businessGraph(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessGraphDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessGraphDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessGraphDTO(
                 bool(row.get("approximation")),
@@ -452,28 +571,48 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessBranchesDTO businessBranches(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessBranchesDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessBranchesDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessBranchesDTO(
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::businessBranch)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::businessBranch)),
                 text(row.get("root")),
                 text(row.get("tag")));
     }
 
     public static LineageBusinessEvidenceDTO businessEvidence(Object value, int pageSize) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessEvidenceDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessEvidenceDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessEvidenceDTO(
-                LineagePages.of(number(row.get("total")), number(row.get("offset")), pageSize, list(row.get("items"), LineageResponseConverter::businessLabelEvidence)),
+                LineagePages.of(
+                        number(row.get("total")),
+                        number(row.get("offset")),
+                        pageSize,
+                        list(row.get("items"), LineageResponseConverter::businessLabelEvidence)),
                 text(row.get("root")),
                 counts(row.get("status_counts")));
     }
 
     public static LineageJobStatusDTO jobStatus(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageJobStatusDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageJobStatusDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageJobStatusDTO(
                 bool(row.get("dry_run")),
@@ -502,8 +641,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageReassignmentPreviewDTO reassignmentPreview(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageReassignmentPreviewDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageReassignmentPreviewDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageReassignmentPreviewDTO(
                 bool(row.get("can_apply")),
@@ -519,8 +662,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogDTO catalog(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogDTO(
                 json(row.get("content")),
@@ -531,8 +678,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogPreviewDTO catalogPreview(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogPreviewDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogPreviewDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogPreviewDTO(
                 bool(row.get("changed")),
@@ -544,8 +695,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogPublicationDTO catalogPublication(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogPublicationDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogPublicationDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogPublicationDTO(
                 bool(row.get("changed")),
@@ -555,8 +710,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageWriteResultDTO writeResult(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageWriteResultDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageWriteResultDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageWriteResultDTO(
                 number(row.get("added")),
@@ -582,8 +741,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageMappingBasisDTO mappingBasis(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingBasisDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingBasisDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingBasisDTO(
                 text(row.get("configuration_fingerprint")),
@@ -595,18 +758,24 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessLabelSourceDTO businessLabelSource(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessLabelSourceDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessLabelSourceDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessLabelSourceDTO(
-                text(row.get("document")),
-                text(row.get("path")),
-                text(row.get("target")));
+                text(row.get("document")), text(row.get("path")), text(row.get("target")));
     }
 
     public static LineageSourceDTO source(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageSourceDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageSourceDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageSourceDTO(
                 text(row.get("kind")),
@@ -616,8 +785,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageEvidenceDTO evidence(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageEvidenceDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageEvidenceDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageEvidenceDTO(
                 text(row.get("source_chinese_name")),
@@ -649,8 +822,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageUploadFileDTO uploadFile(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageUploadFileDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageUploadFileDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageUploadFileDTO(
                 text(row.get("filename")),
@@ -662,8 +839,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageMappingSummaryDTO mappingSummary(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingSummaryDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingSummaryDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingSummaryDTO(
                 number(row.get("changed_sources")),
@@ -680,8 +861,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageNameDictionarySummaryDTO nameDictionarySummary(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageNameDictionarySummaryDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageNameDictionarySummaryDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageNameDictionarySummaryDTO(
                 text(row.get("configuration_fingerprint")),
@@ -695,8 +880,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageClusterStatusDTO clusterStatus(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageClusterStatusDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageClusterStatusDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageClusterStatusDTO(
                 number(row.get("check_age_millis")),
@@ -712,8 +901,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageMappingConnectivityDTO mappingConnectivity(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingConnectivityDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingConnectivityDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingConnectivityDTO(
                 number(row.get("business_tables")),
@@ -726,8 +919,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageLineDTO line(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageLineDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageLineDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageLineDTO(
                 number(row.get("columns")),
@@ -738,8 +935,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageSqlStatisticsDTO sqlStatistics(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageSqlStatisticsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageSqlStatisticsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageSqlStatisticsDTO(
                 number(row.get("relations")),
@@ -748,8 +949,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageOriginalCountsDTO originalCounts(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageOriginalCountsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageOriginalCountsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageOriginalCountsDTO(
                 number(row.get("columns")),
@@ -760,8 +965,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageTableMappingDTO tableMapping(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageTableMappingDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageTableMappingDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageTableMappingDTO(
                 text(row.get("source_application")),
@@ -774,8 +983,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageMappingStatusItemDTO mappingStatusItem(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingStatusItemDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingStatusItemDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingStatusItemDTO(
                 text(row.get("business_table")),
@@ -789,8 +1002,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageMappingMemberDTO mappingMember(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingMemberDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingMemberDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingMemberDTO(
                 bool(row.get("defined")),
@@ -802,8 +1019,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageEdgeDTO edge(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageEdgeDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageEdgeDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageEdgeDTO(
                 number(row.get("business_direct_count")),
@@ -820,8 +1041,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessTagDTO businessTag(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessTagDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessTagDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessTagDTO(
                 number(row.get("branch_count")),
@@ -834,17 +1059,24 @@ public final class LineageResponseConverter {
     }
 
     public static LineageAssociatedTablesSummaryDTO associatedTablesSummary(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageAssociatedTablesSummaryDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageAssociatedTablesSummaryDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageAssociatedTablesSummaryDTO(
-                directionSummary(row.get("downstream")),
-                directionSummary(row.get("upstream")));
+                directionSummary(row.get("downstream")), directionSummary(row.get("upstream")));
     }
 
     public static LineageDefinitionDTO definition(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageDefinitionDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageDefinitionDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageDefinitionDTO(
                 text(row.get("target_chinese_name")),
@@ -865,8 +1097,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageIssueDTO issue(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageIssueDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageIssueDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageIssueDTO(
                 text(row.get("code")),
@@ -878,8 +1114,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageRevisionDTO revision(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageRevisionDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageRevisionDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageRevisionDTO(
                 number(row.get("catalogVersion")),
@@ -890,8 +1130,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageDocumentDTO document(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageDocumentDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageDocumentDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageDocumentDTO(
                 text(row.get("application")),
@@ -907,8 +1151,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessFilterDTO businessFilter(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessFilterDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessFilterDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessFilterDTO(
                 strings(row.get("constrained_targets")),
@@ -920,8 +1168,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessBranchDTO businessBranch(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessBranchDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessBranchDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessBranchDTO(
                 text(row.get("business_line")),
@@ -940,8 +1192,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessLabelEvidenceDTO businessLabelEvidence(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessLabelEvidenceDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessLabelEvidenceDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessLabelEvidenceDTO(
                 text(row.get("document")),
@@ -959,8 +1215,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageReassignmentItemDTO reassignmentItem(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageReassignmentItemDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageReassignmentItemDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageReassignmentItemDTO(
                 text(row.get("dataset_id")),
@@ -974,8 +1234,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogPreviewDiffDTO catalogPreviewDiff(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogPreviewDiffDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogPreviewDiffDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogPreviewDiffDTO(
                 catalogPreviewDiffMappings(row.get("mappings")),
@@ -984,8 +1248,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageMappingBasisRowDTO mappingBasisRow(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageMappingBasisRowDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageMappingBasisRowDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageMappingBasisRowDTO(
                 text(row.get("field_status")),
@@ -995,8 +1263,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageValueCorrectionDTO valueCorrection(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageValueCorrectionDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageValueCorrectionDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageValueCorrectionDTO(
                 text(row.get("intermediate_field")),
@@ -1011,8 +1283,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageDirectionSummaryDTO directionSummary(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageDirectionSummaryDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageDirectionSummaryDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageDirectionSummaryDTO(
                 number(row.get("direct")),
@@ -1023,8 +1299,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageSqlAnalysisDTO sqlAnalysis(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageSqlAnalysisDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageSqlAnalysisDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageSqlAnalysisDTO(
                 text(row.get("dialect")),
@@ -1035,8 +1315,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessProofDTO businessProof(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessProofDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessProofDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessProofDTO(
                 number(row.get("derivation_index")),
@@ -1052,8 +1336,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageBusinessLabelDTO businessLabel(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageBusinessLabelDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageBusinessLabelDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageBusinessLabelDTO(
                 strings(row.get("conditions")),
@@ -1062,8 +1350,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogPreviewDiffMappingsDTO catalogPreviewDiffMappings(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogPreviewDiffMappingsDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogPreviewDiffMappingsDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogPreviewDiffMappingsDTO(
                 number(row.get("added")),
@@ -1073,8 +1365,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogPreviewDiffNamesDTO catalogPreviewDiffNames(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogPreviewDiffNamesDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogPreviewDiffNamesDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogPreviewDiffNamesDTO(
                 number(row.get("added")),
@@ -1084,8 +1380,12 @@ public final class LineageResponseConverter {
     }
 
     public static LineageCatalogChangeDTO catalogChange(Object value) {
-        if (value == null) return null;
-        if (value instanceof LineageCatalogChangeDTO typed) return typed;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LineageCatalogChangeDTO typed) {
+            return typed;
+        }
         Map<String, ?> row = object(value);
         return new LineageCatalogChangeDTO(
                 json(row.get("after")),
@@ -1094,35 +1394,79 @@ public final class LineageResponseConverter {
                 text(row.get("operation")));
     }
 
-    private static String text(Object value) { return value == null ? null : value.toString(); }
-    private static Long number(Object value) { return value == null ? null : ((Number) value).longValue(); }
-    private static Boolean bool(Object value) { return value == null ? null : (Boolean) value; }
-    private static JsonNode json(Object value) { return value == null ? null : value instanceof JsonNode node ? node : JSON.valueToTree(value); }
-    private static List<JsonNode> jsonlist(Object value) { return list(value, LineageResponseConverter::json); }
-    private static List<String> strings(Object value) { return list(value, LineageResponseConverter::text); }
+    private static String text(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static Long number(Object value) {
+        return value == null ? null : ((Number) value).longValue();
+    }
+
+    private static Boolean bool(Object value) {
+        return value == null ? null : (Boolean) value;
+    }
+
+    private static JsonNode json(Object value) {
+        if (value == null) {
+            return null;
+        } else {
+            if (value instanceof JsonNode node) {
+                return node;
+            } else {
+                return JSON.valueToTree(value);
+            }
+        }
+    }
+
+    private static List<JsonNode> jsonlist(Object value) {
+        return list(value, LineageResponseConverter::json);
+    }
+
+    private static List<String> strings(Object value) {
+        return list(value, LineageResponseConverter::text);
+    }
+
     private static <T> List<T> list(Object value, Function<Object, T> mapper) {
         return value == null ? null : ((Collection<?>) value).stream().map(mapper).toList();
     }
+
     private static Map<String, Long> counts(Object value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         Map<String, Long> counts = new LinkedHashMap<>();
         object(value).forEach((key, count) -> counts.put(key, number(count)));
         return Collections.unmodifiableMap(counts);
     }
+
     @SuppressWarnings("unchecked")
     private static Map<String, ?> object(Object value) {
-        if (value instanceof Map<?, ?> map) return (Map<String, ?>) map;
+        if (value instanceof Map<?, ?> map) {
+            return (Map<String, ?>) map;
+        }
         Map<String, Object> fields = new LinkedHashMap<>();
         if (value instanceof DatabaseRevision revision) {
-            fields.put("epoch", revision.epoch()); fields.put("revision", revision.revision());
-            fields.put("documentRevision", revision.documentRevision()); fields.put("publicationId", revision.publicationId());
+            fields.put("epoch", revision.epoch());
+            fields.put("revision", revision.revision());
+            fields.put("documentRevision", revision.documentRevision());
+            fields.put("publicationId", revision.publicationId());
             fields.put("catalogVersion", revision.catalogVersion());
         } else if (value instanceof LineageIssue issue) {
-            fields.put("code", issue.code()); fields.put("message", issue.message()); fields.put("document", issue.document());
-            fields.put("location", issue.location()); fields.put("severity", issue.severity()); fields.put("data", issue.data());
+            fields.put("code", issue.code());
+            fields.put("message", issue.message());
+            fields.put("document", issue.document());
+            fields.put("location", issue.location());
+            fields.put("severity", issue.severity());
+            fields.put("data", issue.data());
         } else if (value instanceof LineageSource source) {
-            fields.put("kind", source.kind()); fields.put("ref", source.ref()); fields.put("value", source.value()); fields.put("path", source.path());
-        } else throw new IllegalArgumentException("Unsupported internal response projection: " + value.getClass().getName());
+            fields.put("kind", source.kind());
+            fields.put("ref", source.ref());
+            fields.put("value", source.value());
+            fields.put("path", source.path());
+        } else {
+            throw new IllegalArgumentException(
+                    "Unsupported internal response projection: " + value.getClass().getName());
+        }
         return fields;
     }
 }

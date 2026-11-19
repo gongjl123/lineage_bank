@@ -13,8 +13,20 @@ public enum LineageErrorCode implements IErrorCode {
     private final int status;
     private final String desc;
 
-    LineageErrorCode(int status, String desc) { this.status = status; this.desc = desc; }
-    public String getCode() { return "LINEAGE_" + name(); }
-    public String getDesc() { return desc; }
-    public int getStatus() { return status; }
+    LineageErrorCode(int status, String desc) {
+        this.status = status;
+        this.desc = desc;
+    }
+
+    public String getCode() {
+        return "LINEAGE_" + name();
+    }
+
+    public String getDesc() {
+        return desc;
+    }
+
+    public int getStatus() {
+        return status;
+    }
 }

@@ -1,0 +1,282 @@
+{
+  "maven_build_success": true,
+  "test_totals": {
+    "tests": 710,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "baseline_test_count": 708,
+  "missing_tests_after_name_normalization": [],
+  "new_tests": [
+    [
+      "val-domain",
+      "com.icbc.val.domain.model.lineage.LineageDocumentChangesDOTest",
+      "testDeferredDocumentsRemainLazyUntilPublicationReadsThem"
+    ],
+    [
+      "val-domain",
+      "com.icbc.val.domain.model.lineage.LineageSharedRecordLimitsDOTest",
+      "testLimitUnitsAndLargeBudgetsSurviveNamedArgumentBinding"
+    ]
+  ],
+  "modules": {
+    "val-api": {
+      "tests": 98,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 4,
+          "covered": 4879
+        },
+        "BRANCH": {
+          "missed": 1,
+          "covered": 113
+        },
+        "LINE": {
+          "missed": 0,
+          "covered": 336
+        },
+        "COMPLEXITY": {
+          "missed": 1,
+          "covered": 872
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 814
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 97
+        }
+      }
+    },
+    "val-app": {
+      "tests": 163,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 932,
+          "covered": 20093
+        },
+        "BRANCH": {
+          "missed": 317,
+          "covered": 1528
+        },
+        "LINE": {
+          "missed": 239,
+          "covered": 4230
+        },
+        "COMPLEXITY": {
+          "missed": 302,
+          "covered": 1102
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 479
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 27
+        }
+      }
+    },
+    "val-common": {
+      "tests": 51,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 6,
+          "covered": 516
+        },
+        "BRANCH": {
+          "missed": 4,
+          "covered": 12
+        },
+        "LINE": {
+          "missed": 0,
+          "covered": 135
+        },
+        "COMPLEXITY": {
+          "missed": 4,
+          "covered": 63
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 59
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 10
+        }
+      }
+    },
+    "val-domain": {
+      "tests": 127,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 540,
+          "covered": 26314
+        },
+        "BRANCH": {
+          "missed": 315,
+          "covered": 1894
+        },
+        "LINE": {
+          "missed": 122,
+          "covered": 4507
+        },
+        "COMPLEXITY": {
+          "missed": 298,
+          "covered": 1755
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 945
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 98
+        }
+      }
+    },
+    "val-infrastructure": {
+      "tests": 195,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 760,
+          "covered": 18042
+        },
+        "BRANCH": {
+          "missed": 286,
+          "covered": 1485
+        },
+        "LINE": {
+          "missed": 203,
+          "covered": 3459
+        },
+        "COMPLEXITY": {
+          "missed": 275,
+          "covered": 1212
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 599
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 75
+        }
+      }
+    },
+    "val-start": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 43,
+          "covered": 560
+        },
+        "BRANCH": {
+          "missed": 24,
+          "covered": 54
+        },
+        "LINE": {
+          "missed": 11,
+          "covered": 107
+        },
+        "COMPLEXITY": {
+          "missed": 22,
+          "covered": 35
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 18
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 4
+        }
+      }
+    },
+    "val-web": {
+      "tests": 68,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "coverage": {
+        "INSTRUCTION": {
+          "missed": 11,
+          "covered": 1375
+        },
+        "BRANCH": {
+          "missed": 5,
+          "covered": 71
+        },
+        "LINE": {
+          "missed": 1,
+          "covered": 218
+        },
+        "COMPLEXITY": {
+          "missed": 5,
+          "covered": 116
+        },
+        "METHOD": {
+          "missed": 0,
+          "covered": 83
+        },
+        "CLASS": {
+          "missed": 0,
+          "covered": 10
+        }
+      }
+    }
+  },
+  "pom_changes": [],
+  "changed_existing_java_files": 327,
+  "new_java_files": [
+    "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageEvidencePageQueryDO.java",
+    "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineagePageRequestDO.java",
+    "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageRuntimeSettings.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageDocumentChangesDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageDocumentIdentityDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageSharedRecordLimitsDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNodeFilterDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageQueryRecordScopeDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageQueryRecordSearchDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageTraversalDO.java",
+    "val-domain/src/test/java/com/icbc/val/domain/model/lineage/LineageDocumentChangesDOTest.java",
+    "val-domain/src/test/java/com/icbc/val/domain/model/lineage/LineageSharedRecordLimitsDOTest.java",
+    "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/LineageReadLimitsDO.java",
+    "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/LineageStorageSettings.java"
+  ],
+  "quality_patterns_before": {
+    "CheckLogic": 21,
+    "S107": 23,
+    "S107_annotation_exemption": 13,
+    "S107_record_exemption": 6,
+    "S122_candidate": 1405,
+    "S2387_candidate": 1,
+    "S3358": 32,
+    "S3578": 660
+  },
+  "quality_patterns_after": {
+    "S107_annotation_exemption": 7,
+    "S107_record_exemption": 6
+  },
+  "java_source_count_after": 554
+}

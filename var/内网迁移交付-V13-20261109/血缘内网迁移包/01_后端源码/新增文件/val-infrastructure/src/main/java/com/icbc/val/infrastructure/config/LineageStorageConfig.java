@@ -1,5 +1,8 @@
 package com.icbc.val.infrastructure.config;
 
+import com.icbc.val.infrastructure.lineage.repository.LineageReadLimitsDO;
+import com.icbc.val.infrastructure.lineage.repository.LineageStorageSettings;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icbc.val.common.exception.LineageStorageException;
 import com.icbc.val.domain.model.lineage.LineagePublicationLimitsDO;
@@ -18,8 +21,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-
-
 /** 血缘存储配置：直接复用内网 primaryDataSource，连接池生命周期由原配置管理。 */
 @Configuration
 public class LineageStorageConfig {
@@ -31,31 +32,50 @@ public class LineageStorageConfig {
             @Value("${lineage.publication.max-derivations:500000}") long derivations,
             @Value("${lineage.publication.max-relations:2000000}") long relations,
             @Value("${lineage.publication.max-calculation-seconds:3600}") int seconds) {
-        return new LineagePublicationLimitsDO(documents,bytes,derivations,relations,seconds);
+        return new LineagePublicationLimitsDO(documents, bytes, derivations, relations, seconds);
     }
 
     @Value("${lineage.database.table-prefix:lineage_}")
     private String tablePrefix = "lineage_";
+
     @Value("${lineage.database.managed-data-source:true}")
     private boolean managedDataSource = true;
+
     @Value("${lineage.database.coordination.query-timeout-seconds:5}")
     private int coordinationQuerySeconds = 5;
+
     @Value("${lineage.database.coordination.network-timeout-millis:10000}")
     private int coordinationNetworkMillis = 10000;
 
     @Bean(destroyMethod = "")
-    public LineageRepository lineageRepository(@Qualifier("primaryDataSource") DataSource lineageDataSource,
-                                                @Qualifier("sqlSessionTemplate") org.mybatis.spring.SqlSessionTemplate sessions,
-                                                org.springframework.transaction.PlatformTransactionManager transactions,
-                                                @Value("${lineage.database.backend:gaussdb}") String backend,
-                                                @Value("${lineage.database.schema:}") String schema) {
+    public LineageRepository lineageRepository(
+            @Qualifier("primaryDataSource") DataSource lineageDataSource,
+            @Qualifier("sqlSessionTemplate") org.mybatis.spring.SqlSessionTemplate sessions,
+            org.springframework.transaction.PlatformTransactionManager transactions,
+            @Value("${lineage.database.backend:gaussdb}") String backend,
+            @Value("${lineage.database.schema:}") String schema) {
         if (managedDataSource && tablePrefix.isBlank()) {
-            throw new IllegalArgumentException("Host-managed lineage storage requires a non-empty table prefix");
+            throw new IllegalArgumentException(
+                    "Host-managed lineage storage requires a non-empty table prefix");
         }
         schema = resolveSchema(lineageDataSource, backend, schema);
-        return new LineageRepositoryImpl(lineageDataSource, sessions, transactions, backend, schema,
-                new ObjectMapper().findAndRegisterModules(), tablePrefix, false,
-                coordinationQuerySeconds, coordinationNetworkMillis);
+        return new LineageRepositoryImpl(
+                lineageDataSource,
+                sessions,
+                transactions,
+                new LineageStorageSettings(
+                        backend, schema, new ObjectMapper().findAndRegisterModules(), tablePrefix),
+                false,
+                coordinationQuerySeconds,
+                coordinationNetworkMillis);
+    }
+
+    @Bean
+    public LineageReadLimitsDO lineageReadLimits(
+            @Value("${lineage.query.max-read-rows:10000}") int maxRows,
+            @Value("${lineage.query.max-read-bytes:16777216}") long maxBytes,
+            @Value("${lineage.query.timeout-seconds:30}") int timeoutSeconds) {
+        return new LineageReadLimitsDO(maxRows, maxBytes, timeoutSeconds);
     }
 
     @Bean
@@ -65,41 +85,53 @@ public class LineageStorageConfig {
             org.springframework.transaction.PlatformTransactionManager transactions,
             @Value("${lineage.database.backend:gaussdb}") String backend,
             @Value("${lineage.database.schema:}") String schema,
-            @Value("${lineage.query.max-read-rows:10000}") int maxRows,
-            @Value("${lineage.query.max-read-bytes:16777216}") long maxBytes,
-            @Value("${lineage.query.timeout-seconds:30}") int timeoutSeconds) {
+            LineageReadLimitsDO limits) {
         if (managedDataSource && tablePrefix.isBlank()) {
-            throw new IllegalArgumentException("Host-managed lineage storage requires a non-empty table prefix");
+            throw new IllegalArgumentException(
+                    "Host-managed lineage storage requires a non-empty table prefix");
         }
         schema = resolveSchema(source, backend, schema);
         return new LineageReadRepositoryImpl(
-                source, sessions, transactions, backend, schema, tablePrefix, maxRows, maxBytes, timeoutSeconds);
+                source,
+                sessions,
+                transactions,
+                backend,
+                schema,
+                tablePrefix,
+                limits);
     }
 
     private String resolveSchema(DataSource source, String backend, String schema) {
-        if (!"gaussdb".equalsIgnoreCase(backend) || !schema.isBlank()) return schema;
-        if (!managedDataSource) return "lineage";
+        if (!"gaussdb".equalsIgnoreCase(backend) || !schema.isBlank()) {
+            return schema;
+        }
+        if (!managedDataSource) {
+            return "lineage";
+        }
         try (var connection = source.getConnection()) {
             String currentSchema = connection.getSchema();
-            if (currentSchema == null || currentSchema.isBlank()) throw new LineageStorageException("Host database has no current schema");
+            if (currentSchema == null || currentSchema.isBlank()) {
+                throw new LineageStorageException("Host database has no current schema");
+            }
             return currentSchema;
         } catch (java.sql.SQLException failure) {
             throw new LineageStorageException("Cannot resolve host database schema", failure);
         }
     }
 
-
-
     @Bean
-    @ConditionalOnProperty(name = "lineage.catalog.dqc-enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(
+            name = "lineage.catalog.dqc-enabled",
+            havingValue = "true",
+            matchIfMissing = true)
     public DqcMetadataRepository dqcMetadataRepository(
             @Qualifier("sqlSessionTemplate") org.mybatis.spring.SqlSessionTemplate sessions,
             org.springframework.transaction.PlatformTransactionManager transactions,
             @Value("${lineage.catalog.dqc-schema:}") String schema,
             @Value("${lineage.database.backend:gaussdb}") String backend,
             @Value("${lineage.catalog.dqc-query-timeout-seconds:30}") int timeout) {
-        return new DqcMetadataRepositoryImpl(sessions, transactions, schema,
-                "sqlite".equalsIgnoreCase(backend), timeout);
+        return new DqcMetadataRepositoryImpl(
+                sessions, transactions, schema, "sqlite".equalsIgnoreCase(backend), timeout);
     }
 
     @Bean

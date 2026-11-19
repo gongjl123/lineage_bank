@@ -31,8 +31,9 @@ public class LineageDocumentConverterTest {
     }
 
     @Test
-    public void testStandard_DocumentIsParsedAndSemanticIssuesAreRetained() {
-        String json = """
+    public void testStandardDocumentIsParsedAndSemanticIssuesAreRetained() {
+        String json =
+                """
                 {
                   "schema_version":"1.0",
                   "dataset_id":"east-a",
@@ -61,19 +62,26 @@ public class LineageDocumentConverterTest {
                 """;
         NormalizedDocument result = adapter.parseAndNormalize(json, "a.json", BusinessLine.STD);
         Assert.assertEquals("east-a", result.document().datasetId());
-        Assert.assertEquals(BusinessLine.EAST, result.document().businessLine(result.requestedLine()));
+        Assert.assertEquals(
+                BusinessLine.EAST, result.document().businessLine(result.requestedLine()));
         Assert.assertEquals(2, result.document().derivations().size());
         Assert.assertNull(result.document().metadata().get("nullable"));
         Assert.assertNull(result.document().derivations().get(0).metadata().get("x"));
-        Assert.assertTrue(result.issues().stream().anyMatch(issue -> "SELF_DEPENDENCY".equals(issue.code())));
-        Assert.assertTrue(result.issues().stream().anyMatch(issue -> "UNUSED_LOGIC".equals(issue.code())));
-        Assert.assertTrue(result.issues().stream().anyMatch(issue -> "EMPTY_SOURCES".equals(issue.code())));
-        Assert.assertTrue(result.issues().stream().anyMatch(issue -> "MULTIPLE_DERIVATIONS".equals(issue.code())));
+        Assert.assertTrue(
+                result.issues().stream().anyMatch(issue -> "SELF_DEPENDENCY".equals(issue.code())));
+        Assert.assertTrue(
+                result.issues().stream().anyMatch(issue -> "UNUSED_LOGIC".equals(issue.code())));
+        Assert.assertTrue(
+                result.issues().stream().anyMatch(issue -> "EMPTY_SOURCES".equals(issue.code())));
+        Assert.assertTrue(
+                result.issues().stream()
+                        .anyMatch(issue -> "MULTIPLE_DERIVATIONS".equals(issue.code())));
     }
 
     @Test
-    public void testLegacy_DocumentNormalizesColumnsConstantsAndSummaryWarnings() {
-        String json = """
+    public void testLegacyDocumentNormalizesColumnsConstantsAndSummaryWarnings() {
+        String json =
+                """
                 {
                   "script_name":"legacy.sql",
                   "sources":["WRONG::SOURCE"],
@@ -85,23 +93,31 @@ public class LineageDocumentConverterTest {
                   }]
                 }
                 """;
-        NormalizedDocument result = adapter.parseAndNormalize(json, "dir\\legacy.json", BusinessLine.YBT);
+        NormalizedDocument result =
+                adapter.parseAndNormalize(json, "dir\\legacy.json", BusinessLine.YBT);
         Assert.assertEquals("legacy:dir/legacy.json", result.document().datasetId());
         Assert.assertEquals("legacy", result.document().metadata().get("format"));
-        Assert.assertEquals("S.IN::A", result.document().derivations().get(0).sources().get(0).ref());
+        Assert.assertEquals(
+                "S.IN::A", result.document().derivations().get(0).sources().get(0).ref());
         Assert.assertEquals("固定值", result.document().derivations().get(0).sources().get(1).value());
-        Assert.assertEquals(2, result.issues().stream().filter(issue -> "SUMMARY_MISMATCH".equals(issue.code())).count());
+        Assert.assertEquals(
+                2,
+                result.issues().stream()
+                        .filter(issue -> "SUMMARY_MISMATCH".equals(issue.code()))
+                        .count());
     }
 
     @Test
-    public void testInvalid_JsonAndSchemaReturnStructuredErrors() {
+    public void testInvalidJsonAndSchemaReturnStructuredErrors() {
         try {
-            adapter.parseAndNormalize("{\"schema_version\":\"1.0\"}", "bad.json", BusinessLine.EAST);
+            adapter.parseAndNormalize(
+                    "{\"schema_version\":\"1.0\"}", "bad.json", BusinessLine.EAST);
             Assert.fail("Expected schema failure");
         } catch (LineageDataValidationException exception) {
-            Assert.assertTrue(exception.getIssues().stream().allMatch(issue -> "SCHEMA_ERROR".equals(issue.code())));
+            Assert.assertTrue(
+                    exception.getIssues().stream()
+                            .allMatch(issue -> "SCHEMA_ERROR".equals(issue.code())));
             Assert.assertTrue(exception.getIssues().size() <= 50);
         }
     }
-
 }

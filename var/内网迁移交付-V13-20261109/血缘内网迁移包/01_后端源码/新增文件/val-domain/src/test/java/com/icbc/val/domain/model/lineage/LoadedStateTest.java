@@ -16,15 +16,15 @@ import org.junit.Test;
 public class LoadedStateTest {
 
     @Test
-    public void testConstructor_WithImmutableDocuments() throws Exception {
+    public void testConstructorWithImmutableDocuments() throws Exception {
         var revision = new DatabaseRevision("epoch", 3, 2, 1, "publication");
         var documents = new ArrayList<LineageStoredDocumentDO>();
         var catalog = new CatalogBundle(TableNameMapper.empty(), NameDictionary.empty());
         var state = new LoadedState(revision, documents, catalog);
         Assert.assertEquals(revision, state.revision());
-                Assert.assertEquals(catalog, state.catalog());
-                documents.add(null);
-                Assert.assertEquals(List.of(), state.documents());
-                Assert.assertThrows(UnsupportedOperationException.class, () -> state.documents().add(null));
+        Assert.assertEquals(catalog, state.catalog());
+        documents.add(null);
+        Assert.assertEquals(List.of(), state.documents());
+        Assert.assertThrows(UnsupportedOperationException.class, () -> state.documents().add(null));
     }
 }

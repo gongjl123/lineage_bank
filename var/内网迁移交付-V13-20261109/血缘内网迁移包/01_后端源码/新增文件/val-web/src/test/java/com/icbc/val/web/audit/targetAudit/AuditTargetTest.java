@@ -14,7 +14,7 @@ public class AuditTargetTest {
     // ==================== 规范构造器测试 ====================
 
     @Test
-    public void testConstructor_WithBothValues() {
+    public void testConstructorWithBothValues() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
 
         Assert.assertEquals("targetId应正确", "T001", target.targetId());
@@ -22,7 +22,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testConstructor_WithNullBoth() {
+    public void testConstructorWithNullBoth() {
         AuditTarget target = new AuditTarget(null, null);
 
         Assert.assertNull("targetId应为null", target.targetId());
@@ -30,7 +30,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testConstructor_WithOnlyTargetId() {
+    public void testConstructorWithOnlyTargetId() {
         AuditTarget target = new AuditTarget("T001", null);
 
         Assert.assertEquals("targetId应正确", "T001", target.targetId());
@@ -38,7 +38,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testConstructor_WithOnlyTargetName() {
+    public void testConstructorWithOnlyTargetName() {
         AuditTarget target = new AuditTarget(null, "测试目标");
 
         Assert.assertNull("targetId应为null", target.targetId());
@@ -48,7 +48,7 @@ public class AuditTargetTest {
     // ==================== empty() 静态工厂测试 ====================
 
     @Test
-    public void testEmpty_ShouldReturnTargetWithNullFields() {
+    public void testEmptyShouldReturnTargetWithNullFields() {
         AuditTarget target = AuditTarget.empty();
 
         Assert.assertNull("empty()的targetId应为null", target.targetId());
@@ -58,7 +58,7 @@ public class AuditTargetTest {
     // ==================== merge() 方法测试 ====================
 
     @Test
-    public void testMerge_WithNullNewer_ShouldReturnThis() {
+    public void testMergeWithNullNewerShouldReturnThis() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
 
         AuditTarget result = target.merge(null);
@@ -67,7 +67,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_WhenNewerBothNull_ShouldKeepOriginal() {
+    public void testMergeWhenNewerBothNullShouldKeepOriginal() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
         AuditTarget newer = new AuditTarget(null, null);
 
@@ -78,7 +78,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_WhenNewerHasBoth_ShouldUseNewer() {
+    public void testMergeWhenNewerHasBothShouldUseNewer() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
         AuditTarget newer = new AuditTarget("T002", "新目标");
 
@@ -89,7 +89,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_WhenNewerHasOnlyId_ShouldReplaceIdKeepName() {
+    public void testMergeWhenNewerHasOnlyIdShouldReplaceIdKeepName() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
         AuditTarget newer = new AuditTarget("T002", null);
 
@@ -100,7 +100,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_WhenNewerHasOnlyName_ShouldKeepIdReplaceName() {
+    public void testMergeWhenNewerHasOnlyNameShouldKeepIdReplaceName() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
         AuditTarget newer = new AuditTarget(null, "新目标");
 
@@ -111,7 +111,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_WhenOriginalBothNull_ShouldUseNewer() {
+    public void testMergeWhenOriginalBothNullShouldUseNewer() {
         AuditTarget target = new AuditTarget(null, null);
         AuditTarget newer = new AuditTarget("T001", "测试目标");
 
@@ -122,7 +122,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_WhenBothHavePartialNulls_ShouldMergeCorrectly() {
+    public void testMergeWhenBothHavePartialNullsShouldMergeCorrectly() {
         AuditTarget target = new AuditTarget("T001", null);
         AuditTarget newer = new AuditTarget(null, "新目标");
 
@@ -133,7 +133,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testMerge_ShouldNotMutateOriginal() {
+    public void testMergeShouldNotMutateOriginal() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
         AuditTarget newer = new AuditTarget("T002", "新目标");
 
@@ -146,7 +146,7 @@ public class AuditTargetTest {
     // ==================== Record 特性测试 ====================
 
     @Test
-    public void testEquals_WithSameValues() {
+    public void testEqualsWithSameValues() {
         AuditTarget t1 = new AuditTarget("T001", "测试");
         AuditTarget t2 = new AuditTarget("T001", "测试");
 
@@ -155,7 +155,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testEquals_WithDifferentValues() {
+    public void testEqualsWithDifferentValues() {
         AuditTarget t1 = new AuditTarget("T001", "测试");
         AuditTarget t2 = new AuditTarget("T002", "测试");
 
@@ -163,7 +163,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testEquals_WithNullBoth() {
+    public void testEqualsWithNullBoth() {
         AuditTarget t1 = new AuditTarget(null, null);
         AuditTarget t2 = new AuditTarget(null, null);
 
@@ -171,7 +171,7 @@ public class AuditTargetTest {
     }
 
     @Test
-    public void testToString_ShouldContainFieldValues() {
+    public void testToStringShouldContainFieldValues() {
         AuditTarget target = new AuditTarget("T001", "测试目标");
 
         String str = target.toString();

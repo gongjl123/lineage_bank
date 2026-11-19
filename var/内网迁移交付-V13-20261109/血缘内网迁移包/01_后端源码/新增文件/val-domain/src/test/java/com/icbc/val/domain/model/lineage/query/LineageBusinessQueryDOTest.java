@@ -12,10 +12,29 @@ import org.junit.Test;
 public class LineageBusinessQueryDOTest {
 
     @Test
-    public void testConditions_WithBusinessScopeAndSearch() throws Exception {
-        var query = new LineageBusinessQueryDO("mapped", "id", "业务", LineageBusinessQueryDO.Purpose.FIELD, "proven");
+    public void testConditionsWithBusinessScopeAndSearch() throws Exception {
+        var query =
+                new LineageBusinessQueryDO(
+                        "mapped", "id", "业务", LineageBusinessQueryDO.Purpose.FIELD, "proven");
         Assert.assertEquals("both", query.direction());
-        Assert.assertEquals("", new LineageBusinessQueryDO("raw", null, "业务", LineageBusinessQueryDO.Purpose.SEARCH, "legacy", "downstream").root());
-        Assert.assertThrows(IllegalArgumentException.class, () -> new LineageBusinessQueryDO("mapped", "", "业务", LineageBusinessQueryDO.Purpose.FIELD, "proven"));
+        Assert.assertEquals(
+                "",
+                new LineageBusinessQueryDO(
+                                "raw",
+                                null,
+                                "业务",
+                                LineageBusinessQueryDO.Purpose.SEARCH,
+                                "legacy",
+                                "downstream")
+                        .root());
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new LineageBusinessQueryDO(
+                                "mapped",
+                                "",
+                                "业务",
+                                LineageBusinessQueryDO.Purpose.FIELD,
+                                "proven"));
     }
 }

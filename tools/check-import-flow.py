@@ -19,7 +19,7 @@ def main():
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-db', type=Path)
-    parser.add_argument('--jar', type=Path, default=root / 'lineage-start/target/lineage-start-1.0.0-SNAPSHOT.jar')
+    parser.add_argument('--jar', type=Path, default=root / 'val-start/target/val-start-1.0.0-SNAPSHOT.jar')
     parser.add_argument('--java', default=r'C:\Program Files\Java\jdk-17\bin\java.exe')
     parser.add_argument('--output', type=Path, default=root / 'var/import-flow-result.json')
     parser.add_argument('--baseline', action='store_true', help='Measure import only, without requiring the optimized flow')
@@ -51,7 +51,7 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    base = f'http://127.0.0.1:{port}/api/'
+    base = f'http://127.0.0.1:{port}/lineage-service/'
 
     def request(route, method='GET', body=None):
         data = body if isinstance(body, bytes) else None if body is None else json.dumps(body).encode('utf-8')
@@ -98,12 +98,12 @@ def main():
         while True:
             assert process.poll() is None, f'Server failed: {run / "server.log"}'
             try:
-                request('health')
+                request('stats')
                 break
             except OSError:
                 assert time.monotonic() < deadline, 'Server did not start'
                 time.sleep(.2)
-        assert request('documents')['total'] == 0
+        assert request('document-files?limit=1')['total'] == 0
         total = 0
         for line, files in batches.items():
             session = upload(line, files)
@@ -112,12 +112,12 @@ def main():
                 assert preview['status'] == 'succeeded', preview.get('error')
                 assert preview['result']['graph_rebuilt'] is False
                 assert preview['result']['graph_analysis_pending'] is True
-                assert request('documents')['total'] == total
+                assert request('document-files?limit=1')['total'] == total
                 assert not any(s['phase'] in ('building', 'writing', 'committing') for s in results[-1]['observations'])
             imported = submit(session, False, line + '-import')
             assert imported['status'] == 'succeeded', imported.get('error')
             total += len(files)
-            assert request('documents')['total'] == total
+            assert request('document-files?limit=1')['total'] == total
         stats = request('stats')
         if expected:
             assert all(stats[key] == count for key, count in expected.items()), (expected, stats)

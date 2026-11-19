@@ -9,7 +9,12 @@ public record ImportScope(String application, String schema, long catalogVersion
     public ImportScope {
         application = DqcMetadataCatalog.application(application);
         schema = schema == null || schema.isBlank() ? "" : QualifiedReference.identifier(schema);
-        if (catalogVersion < 0) throw new IllegalArgumentException("目录版本不能小于零");
+        if (catalogVersion < 0) {
+            throw new IllegalArgumentException("目录版本不能小于零");
+        }
     }
-    public String key() { return "scope_" + LineageDigestUtils.sha256(application + "\0" + schema); }
+
+    public String key() {
+        return "scope_" + LineageDigestUtils.sha256(application + "\0" + schema);
+    }
 }

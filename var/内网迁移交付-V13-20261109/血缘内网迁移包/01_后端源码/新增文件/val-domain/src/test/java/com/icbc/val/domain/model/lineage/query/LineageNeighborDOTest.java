@@ -13,10 +13,12 @@ import org.junit.Test;
 public class LineageNeighborDOTest {
 
     @Test
-    public void testJson_WithSourceTargetAndEvidenceCount() throws Exception {
+    public void testJsonWithSourceTargetAndEvidenceCount() throws Exception {
         var json = new ObjectMapper();
         var neighbor = new LineageNeighborDO("a", "b", 3);
-                Assert.assertEquals(neighbor, json.readValue(json.writeValueAsBytes(neighbor), LineageNeighborDO.class));
+        Assert.assertEquals(
+                neighbor,
+                json.readValue(json.writeValueAsBytes(neighbor), LineageNeighborDO.class));
         Assert.assertEquals(3, neighbor.evidenceCount());
     }
 }

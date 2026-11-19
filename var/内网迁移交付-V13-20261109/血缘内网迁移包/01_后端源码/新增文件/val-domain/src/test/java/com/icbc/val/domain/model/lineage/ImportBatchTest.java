@@ -17,13 +17,13 @@ import org.junit.Test;
 public class ImportBatchTest {
 
     @Test
-    public void testSummary_WithCommittedBatch() throws Exception {
+    public void testSummaryWithCommittedBatch() throws Exception {
         ImportBatch batch = new ImportBatch("batch", 1, 0, 1, 3, Instant.EPOCH);
         Assert.assertEquals(1, batch.changed());
-                Assert.assertEquals("batch", batch.id());
-                Assert.assertEquals(0, batch.unchanged());
-                Assert.assertEquals(1, batch.inputCount());
-                Assert.assertEquals(3, batch.elapsedMillis());
-                Assert.assertEquals(Instant.EPOCH, batch.createdAt());
+        Assert.assertEquals("batch", batch.id());
+        Assert.assertEquals(0, batch.unchanged());
+        Assert.assertEquals(1, batch.inputCount());
+        Assert.assertEquals(3, batch.elapsedMillis());
+        Assert.assertEquals(Instant.EPOCH, batch.createdAt());
     }
 }

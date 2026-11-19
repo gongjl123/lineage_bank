@@ -1,5 +1,5 @@
 import axios from 'axios';
-import errorCode from '@/utils/errorCode.js';
+import errorCode from './errorCode.js';
 import LineageResponse from '@/utils/lineage/services/response.js';
 const request = axios.create({
   timeout: 20000,

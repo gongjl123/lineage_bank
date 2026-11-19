@@ -12,8 +12,9 @@ import org.junit.Test;
 public class AssetLineageSummaryDTOTest {
 
     @Test
-    public void testJson_WithTableWithoutRelations() throws Exception {
+    public void testJsonWithTableWithoutRelations() throws Exception {
         var wire = new ObjectMapper().valueToTree(AssetDtoFixture.summary());
-        Assert.assertFalse(wire.path("hasLineage").asBoolean()); Assert.assertEquals(1, wire.path("fieldCount").asInt());
+        Assert.assertFalse(wire.path("hasLineage").asBoolean());
+        Assert.assertEquals(1, wire.path("fieldCount").asInt());
     }
 }

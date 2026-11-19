@@ -12,9 +12,13 @@ import org.junit.Test;
 public class AssetLineageRelationDTOTest {
 
     @Test
-    public void testJson_WithDirectRelation() throws Exception {
+    public void testJsonWithDirectRelation() throws Exception {
         var json = new ObjectMapper();
         var relation = new AssetLineageRelationDTO(AssetDtoFixture.table(), "upstream");
-        Assert.assertEquals(json.valueToTree(relation), json.valueToTree(json.readValue(json.writeValueAsBytes(relation), AssetLineageRelationDTO.class)));
+        Assert.assertEquals(
+                json.valueToTree(relation),
+                json.valueToTree(
+                        json.readValue(
+                                json.writeValueAsBytes(relation), AssetLineageRelationDTO.class)));
     }
 }

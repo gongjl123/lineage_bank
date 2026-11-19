@@ -1,5 +1,7 @@
 package com.icbc.val.app.api.impl.lineage;
 
+import com.icbc.val.domain.model.lineage.LineageSharedRecordLimitsDO;
+
 import org.junit.Assert;
 import com.icbc.val.api.lineage.*;
 import com.icbc.val.api.lineage.dto.*;
@@ -26,35 +28,56 @@ public class LineageUploadServiceImplTest {
     private SharedRecordFixture records;
     private LineageUploadServiceImpl uploads;
 
-    @Before public void setUp() {
+    @Before
+    public void setUp() {
         records = new SharedRecordFixture(repository);
         when(repository.fileContents()).thenReturn(contents);
         uploads = new LineageUploadServiceImpl(1, 2, 3, 3600, repository, jobs);
     }
-    @After public void tearDown() { uploads.close(); }
 
-    @Test public void testUpload_RestoresSessionAndSubmitsExactFileReference() throws Exception {
+    @After
+    public void tearDown() {
+        uploads.close();
+    }
+
+    @Test
+    public void testUploadRestoresSessionAndSubmitsExactFileReference() throws Exception {
         var scope = new ImportScope("FSIS", "YBT", 1);
-        var session = uploads.createScoped(List.of(new LineageUploadFileParam("分片/a.json", 2, 0),
-                new LineageUploadFileParam(".ipynb_checkpoints/a.json", 2, 0)), scope);
+        var session =
+                uploads.createScoped(
+                        List.of(
+                                new LineageUploadFileParam("分片/a.json", 2, 0),
+                                new LineageUploadFileParam(".ipynb_checkpoints/a.json", 2, 0)),
+                        scope);
         String id = session.id();
         Assert.assertEquals(1, session.ignored().intValue());
         Assert.assertEquals(1048576L, uploads.limits().maxFileBytes().longValue());
         uploads.create(List.of(new LineageUploadFileParam("empty.json", 0, 0)), BusinessLine.EAST);
-        var receipt = uploads.upload(id, 0, new ByteArrayInputStream(new byte[]{'{', '}'}), 2);
+        var receipt = uploads.upload(id, 0, new ByteArrayInputStream(new byte[] {'{', '}'}), 2);
         Assert.assertTrue(receipt.uploaded());
         ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);
-        verify(contents).save(eq("uploads"), eq(id), startsWith("uploads/" + id + "/0-"), bytes.capture());
-        Assert.assertArrayEquals(new byte[]{'{', '}'}, bytes.getValue());
+        verify(contents)
+                .save(eq("uploads"), eq(id), startsWith("uploads/" + id + "/0-"), bytes.capture());
+        Assert.assertArrayEquals(new byte[] {'{', '}'}, bytes.getValue());
         uploads.close(); // 下一次从持久化状态恢复。
         Assert.assertEquals(1, uploads.get(id).uploaded().intValue());
-        when(jobs.submitWithId(anyString(), anyList(), eq(true), any())).thenAnswer(call -> call.getArgument(0));
-        when(jobs.get(anyString())).thenReturn(LineageResponseConverter.jobStatus(Map.of("status", "running")));
-        var submitted = uploads.submit(id, true, jobs, List.of(new LineageImportDecisionParam("分片/a.json", "add", null, null, null)));
+        when(jobs.submitWithId(anyString(), anyList(), eq(true), any()))
+                .thenAnswer(call -> call.getArgument(0));
+        when(jobs.get(anyString()))
+                .thenReturn(LineageResponseConverter.jobStatus(Map.of("status", "running")));
+        var submitted =
+                uploads.submit(
+                        id,
+                        true,
+                        jobs,
+                        List.of(
+                                new LineageImportDecisionParam(
+                                        "分片/a.json", "add", null, null, null)));
         Assert.assertEquals("processing", uploads.get(id).status());
         ArgumentCaptor<List> files = ArgumentCaptor.forClass(List.class);
         ArgumentCaptor<Consumer> callback = ArgumentCaptor.forClass(Consumer.class);
-        verify(jobs).submitWithId(eq(submitted.id()), files.capture(), eq(true), callback.capture());
+        verify(jobs)
+                .submitWithId(eq(submitted.id()), files.capture(), eq(true), callback.capture());
         ImportFile file = (ImportFile) files.getValue().get(0);
         Assert.assertEquals(scope, file.scope());
         Assert.assertEquals("add", file.decision().action());
@@ -68,47 +91,98 @@ public class LineageUploadServiceImplTest {
         verify(contents).deleteOwner("uploads", id);
     }
 
-    @Test public void testCommit_ReconcilesCompletedTaskAndRemovesStagedContent() {
+    @Test
+    public void testCommitReconcilesCompletedTaskAndRemovesStagedContent() {
         String id = uploadedEmpty();
-        when(jobs.submitWithId(anyString(), anyList(), eq(false), any())).thenAnswer(call -> call.getArgument(0));
+        when(jobs.submitWithId(anyString(), anyList(), eq(false), any()))
+                .thenAnswer(call -> call.getArgument(0));
         String task = uploads.submit(id, false, jobs).id();
         records.put("jobs", task, Map.of("status", "succeeded", "dry_run", false));
-        when(jobs.get(task)).thenReturn(LineageResponseConverter.jobStatus(Map.of("id", task, "status", "succeeded")));
+        when(jobs.get(task))
+                .thenReturn(
+                        LineageResponseConverter.jobStatus(
+                                Map.of("id", task, "status", "succeeded")));
         Assert.assertEquals("succeeded", uploads.get(id).status());
         Assert.assertTrue(uploads.submit(id, false, jobs).existing());
         verify(contents).deleteOwner("uploads", id);
     }
 
-    @Test public void testIncompleteUpload_CanRetryAndInvalidChoicesDoNotSubmit() {
-        String id = uploads.create(List.of(new LineageUploadFileParam("a.json", 2, 0)), BusinessLine.EAST).id();
+    @Test
+    public void testIncompleteUploadCanRetryAndInvalidChoicesDoNotSubmit() {
+        String id =
+                uploads.create(
+                                List.of(new LineageUploadFileParam("a.json", 2, 0)),
+                                BusinessLine.EAST)
+                        .id();
         Assert.assertThrows(LineageUploadException.class, () -> uploads.submit(id, true, jobs));
-        Assert.assertThrows(LineageUploadException.class, () -> uploads.upload(id, 0, new ByteArrayInputStream(new byte[]{1}), 2));
+        Assert.assertThrows(
+                LineageUploadException.class,
+                () -> uploads.upload(id, 0, new ByteArrayInputStream(new byte[] {1}), 2));
         Assert.assertEquals(0, uploads.get(id).uploaded().intValue());
         verify(contents).delete(startsWith("uploads/" + id));
-        Assert.assertThrows(LineageUploadException.class, () -> uploads.upload(id, 0, new ByteArrayInputStream(new byte[3]), 2));
+        Assert.assertThrows(
+                LineageUploadException.class,
+                () -> uploads.upload(id, 0, new ByteArrayInputStream(new byte[3]), 2));
         uploads.upload(id, 0, new ByteArrayInputStream(new byte[2]), 2);
-        Assert.assertThrows(LineageUploadException.class, () -> uploads.upload(id, 0, new ByteArrayInputStream(new byte[2]), 2));
-        Assert.assertThrows(LineageUploadException.class, () -> uploads.submit(id, true, jobs,
-                List.of(new LineageImportDecisionParam("unknown.json", "add", null, null, null))));
+        Assert.assertThrows(
+                LineageUploadException.class,
+                () -> uploads.upload(id, 0, new ByteArrayInputStream(new byte[2]), 2));
+        Assert.assertThrows(
+                LineageUploadException.class,
+                () ->
+                        uploads.submit(
+                                id,
+                                true,
+                                jobs,
+                                List.of(
+                                        new LineageImportDecisionParam(
+                                                "unknown.json", "add", null, null, null))));
         verifyZeroInteractions(jobs);
     }
 
-    @Test public void testInvalidDeclaration_AndDatabaseQuotaAreReported() {
+    @Test
+    public void testInvalidDeclarationAndDatabaseQuotaAreReported() {
         for (String name : List.of("../a.json", "/a.json", "a.txt", "a//b.json")) {
-            Assert.assertThrows(LineageUploadException.class, () -> uploads.create(List.of(new LineageUploadFileParam(name, 0, 0)), BusinessLine.EAST));
+            Assert.assertThrows(
+                    LineageUploadException.class,
+                    () ->
+                            uploads.create(
+                                    List.of(new LineageUploadFileParam(name, 0, 0)),
+                                    BusinessLine.EAST));
         }
-        Assert.assertThrows(LineageUploadException.class, () -> uploads.create(List.of(), BusinessLine.EAST));
-        Assert.assertThrows(IllegalArgumentException.class, () -> new LineageUploadServiceImpl(0, 2, 3, 3600, repository, jobs));
+        Assert.assertThrows(
+                LineageUploadException.class, () -> uploads.create(List.of(), BusinessLine.EAST));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new LineageUploadServiceImpl(0, 2, 3, 3600, repository, jobs));
         Assert.assertThrows(LineageUploadException.class, () -> uploads.get("missing"));
-        doThrow(new IllegalStateException("quota")).when(repository).createSharedRecord(anyString(), anyString(), anyMap(), anyBoolean(), anyLong(), anyLong(), anyInt(), anyLong());
-        Assert.assertEquals(409, Assert.assertThrows(LineageUploadException.class, () -> uploads.create(
-                List.of(new LineageUploadFileParam("a.json", 0, 0)), BusinessLine.EAST)).status());
+        doThrow(new IllegalStateException("quota"))
+                .when(repository)
+                .createSharedRecord(
+                        anyString(),
+                        anyString(),
+                        anyMap(),
+                        anyBoolean(),
+                        anyLong(),
+                        any(LineageSharedRecordLimitsDO.class));
+        Assert.assertEquals(
+                409,
+                Assert.assertThrows(
+                                LineageUploadException.class,
+                                () ->
+                                        uploads.create(
+                                                List.of(new LineageUploadFileParam("a.json", 0, 0)),
+                                                BusinessLine.EAST))
+                        .status());
     }
 
-    @Test public void testCleanup_ExpiresIdleSessionAndRetriesPendingRemoval() {
+    @Test
+    public void testCleanupExpiresIdleSessionAndRetriesPendingRemoval() {
         String id = uploadedEmpty();
         var existing = repository.sharedRecord("uploads", id);
-        var expired = new LineageSharedRecordDO("uploads", id, existing.version() + 1, existing.data(), 1, 2, 3);
+        var expired =
+                new LineageSharedRecordDO(
+                        "uploads", id, existing.version() + 1, existing.data(), 1, 2, 3);
         records.records.put("uploads/" + id, expired);
         when(repository.sharedRecords("uploads", true, 100)).thenReturn(List.of(expired));
         when(repository.expiredSharedRecords("uploads", 20)).thenReturn(List.of(expired));
@@ -119,7 +193,11 @@ public class LineageUploadServiceImplTest {
     }
 
     private String uploadedEmpty() {
-        String id = uploads.create(List.of(new LineageUploadFileParam("empty.json", 0, 0)), BusinessLine.EAST).id();
+        String id =
+                uploads.create(
+                                List.of(new LineageUploadFileParam("empty.json", 0, 0)),
+                                BusinessLine.EAST)
+                        .id();
         uploads.upload(id, 0, new ByteArrayInputStream(new byte[0]), 0);
         return id;
     }

@@ -20,11 +20,13 @@ final class BoundedJdbcBatch implements AutoCloseable {
     }
 
     BoundedJdbcBatch(PreparedStatement statement, BoundedJdbcBatch prerequisite) {
-        this(statement, prerequisite, ignored -> { });
+        this(statement, prerequisite, ignored -> {});
     }
 
-    BoundedJdbcBatch(PreparedStatement statement, BoundedJdbcBatch prerequisite,
-                     java.util.function.LongConsumer executed) {
+    BoundedJdbcBatch(
+            PreparedStatement statement,
+            BoundedJdbcBatch prerequisite,
+            java.util.function.LongConsumer executed) {
         this.statement = statement;
         this.prerequisite = prerequisite;
         this.executed = executed;
@@ -60,8 +62,13 @@ final class BoundedJdbcBatch implements AutoCloseable {
         // 按 UTF-8 保守估算参数大小；该值不是驱动或本地内存的实测占用。
         long size = 64L + 16L * values.length;
         for (Object value : values) {
-            size += value instanceof byte[] data ? data.length
-                    : value instanceof String text ? 3L * text.length() : 16L;
+            if (value instanceof byte[] data) {
+                size += data.length;
+            } else if (value instanceof String text) {
+                size += 3L * text.length();
+            } else {
+                size += 16L;
+            }
         }
         return size;
     }

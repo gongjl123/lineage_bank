@@ -13,4 +13,4 @@
 
 `tests/fixtures/ComponentHost.vue` 仅验证宿主集成契约，不迁入内网运行代码。历史 `src` 和旧测试文件在本地暂留，已退出当前命令和首次纳管范围。
 
-内网使用源码合并方式，复用现有路由、菜单、统一请求和鉴权。API 全路径集中在 `src/api/knowledgeManagement/lineageView/lineage.js`；`@` 指向宿主 `src`。无需复制本目录的独立入口、构建配置或发布文件。
+内网使用源码合并方式，复用现有路由、菜单、统一请求和鉴权。API 全路径集中在 `src/api/lineageView/lineage.js`，旧长路径仅转发。`@` 指向宿主 `src`。无需复制本目录的独立入口、构建配置或发布文件。

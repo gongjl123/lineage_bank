@@ -16,8 +16,8 @@ import org.junit.Test;
 public class LineageSourceTest {
 
     @Test
-    public void testFactory_WithColumnAndConstant() throws Exception {
+    public void testFactoryWithColumnAndConstant() throws Exception {
         Assert.assertEquals(SourceKind.COLUMN, LineageSource.column("S.T::C", "p").kind());
-                Assert.assertEquals(SourceKind.CONSTANT, LineageSource.constant("1", "p").kind());
+        Assert.assertEquals(SourceKind.CONSTANT, LineageSource.constant("1", "p").kind());
     }
 }

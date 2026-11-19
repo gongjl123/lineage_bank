@@ -15,14 +15,24 @@ import java.util.Set;
 /** 登录校验通过后，为血缘只读请求固定发布快照，请求结束时释放。 */
 @Component
 public final class LineageSnapshotReadInterceptor implements HandlerInterceptor {
-    public static final String PINNED_READ = LineageSnapshotReadInterceptor.class.getName() + ".pinnedRead";
-    private static final Set<String> POST_QUERIES = Set.of(
-            "/lineage-service/nodes", "/lineage-service/issues", "/lineage-service/document-files",
-            "/lineage-service/table-mappings", "/lineage-service/mapping-status", "/lineage-service/business-tags",
-            "/lineage-service/business-branches", "/lineage-service/business-label-evidence",
-            "/lineage-service/evidence", "/lineage-service/definitions", "/lineage-service/asset-lineage/resolve",
-            "/lineage-service/asset-lineage/summary", "/lineage-service/asset-lineage/business-tags",
-            "/lineage-service/document-files/reassign/preview");
+    public static final String PINNED_READ =
+            LineageSnapshotReadInterceptor.class.getName() + ".pinnedRead";
+    private static final Set<String> POST_QUERIES =
+            Set.of(
+                    "/lineage-service/nodes",
+                    "/lineage-service/issues",
+                    "/lineage-service/document-files",
+                    "/lineage-service/table-mappings",
+                    "/lineage-service/mapping-status",
+                    "/lineage-service/business-tags",
+                    "/lineage-service/business-branches",
+                    "/lineage-service/business-label-evidence",
+                    "/lineage-service/evidence",
+                    "/lineage-service/definitions",
+                    "/lineage-service/asset-lineage/resolve",
+                    "/lineage-service/asset-lineage/summary",
+                    "/lineage-service/asset-lineage/business-tags",
+                    "/lineage-service/document-files/reassign/preview");
     private final LineageService store;
     private final ObjectMapper json;
 
@@ -32,13 +42,17 @@ public final class LineageSnapshotReadInterceptor implements HandlerInterceptor 
     }
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+    public boolean preHandle(
+            HttpServletRequest request, HttpServletResponse response, Object handler)
             throws IOException {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         // 内网分页使用 POST，因此读取性质由路由约定判断，不能只看 HTTP 方法。
-        boolean read = "GET".equals(request.getMethod())
-                || "POST".equals(request.getMethod()) && POST_QUERIES.contains(path);
-        if (!read) return true;
+        boolean read =
+                "GET".equals(request.getMethod())
+                        || ("POST".equals(request.getMethod()) && POST_QUERIES.contains(path));
+        if (!read) {
+            return true;
+        }
         DatabaseRevision revision = store.pinSnapshot().revision();
         request.setAttribute(PINNED_READ, Boolean.TRUE);
         boolean accepted = false;
@@ -49,21 +63,34 @@ public final class LineageSnapshotReadInterceptor implements HandlerInterceptor 
                 response.setStatus(409);
                 response.setContentType("application/json;charset=UTF-8");
                 response.setHeader("Retry-After", "2");
-                Map<String, Object> body = Map.of("code", "SNAPSHOT_REFRESHING",
-                        "detail", "当前实例正在同步查询数据，请稍后重试。", "loaded_revision", revision);
-                json.writeValue(response.getOutputStream(), LineageErrorResponses.failure(body, 409));
+                Map<String, Object> body =
+                        Map.of(
+                                "code",
+                                "SNAPSHOT_REFRESHING",
+                                "detail",
+                                "当前实例正在同步查询数据，请稍后重试。",
+                                "loaded_revision",
+                                revision);
+                json.writeValue(
+                        response.getOutputStream(), LineageErrorResponses.failure(body, 409));
                 return false;
             }
             accepted = true;
             return true;
         } finally {
             // preHandle 返回 false 或抛异常时，MVC 不会调用本拦截器的 afterCompletion。
-            if (!accepted) release(request);
+            if (!accepted) {
+                release(request);
+            }
         }
     }
 
     @Override
-    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception failure) {
+    public void afterCompletion(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Object handler,
+            Exception failure) {
         release(request);
     }
 
@@ -78,8 +105,12 @@ public final class LineageSnapshotReadInterceptor implements HandlerInterceptor 
     private boolean satisfies(HttpServletRequest request, DatabaseRevision revision) {
         String minimum = request.getHeader("X-Lineage-Min-Revision");
         String epoch = request.getHeader("X-Lineage-Epoch");
-        if (epoch != null && !epoch.equals(revision.epoch())) return false;
-        if (minimum == null || minimum.isBlank()) return true;
+        if (epoch != null && !epoch.equals(revision.epoch())) {
+            return false;
+        }
+        if (minimum == null || minimum.isBlank()) {
+            return true;
+        }
         try {
             long required = Long.parseLong(minimum);
             return required >= 0 && revision.revision() >= required;

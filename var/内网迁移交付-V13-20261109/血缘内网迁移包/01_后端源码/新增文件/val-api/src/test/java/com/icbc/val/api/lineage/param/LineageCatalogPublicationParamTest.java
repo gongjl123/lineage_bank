@@ -13,8 +13,11 @@ import org.junit.Test;
 public class LineageCatalogPublicationParamTest {
 
     @Test
-    public void testJson_WithReviewedValues() throws Exception {
-        var publication = new LineageCatalogPublicationParam(Map.of("format_version", 1), "publish");
-        Assert.assertEquals("publish", new ObjectMapper().valueToTree(publication).path("previewToken").asText());
+    public void testJsonWithReviewedValues() throws Exception {
+        var publication =
+                new LineageCatalogPublicationParam(Map.of("format_version", 1), "publish");
+        Assert.assertEquals(
+                "publish",
+                new ObjectMapper().valueToTree(publication).path("previewToken").asText());
     }
 }

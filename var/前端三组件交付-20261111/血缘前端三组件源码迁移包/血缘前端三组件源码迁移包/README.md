@@ -1,6 +1,6 @@
 # 血缘前端三组件源码迁移包
 
-2026-11-17 修订：本目录中的源码作为三组件迁移内容的维护来源，后续直接修改这里的 examples 和 src，再验证、打包。三个页面分别位于 examples，全部组件位于 src/components/lineage。摘要、导入、详情各自管理业务逻辑和状态。宿主可取得摘要已确认的表标识，通过路由进入独立详情页。
+2026-11-19 已对照内网集成源码。此目录维护血缘三组件，修改 examples 和 src 后运行验证并打包。宿主可通过摘要取得已确认的表标识，再从原有路由进入详情。
 
 ## 目录结构
 
@@ -10,19 +10,19 @@ examples/
   LineageImportPage.vue           导入独立页面
   LineageDetailPage.vue           血缘详情独立页面
 src/
-  components/lineage/
-    LineageSummary.vue            摘要组件
-    LineageImport.vue             导入组件
-    LineageTableViewer.vue        详情组件
-    ImportDialog.vue              导入内部表单
-    GraphPanel.vue                详情图谱
-    GraphFinder.vue               图内查找
-    AssetResolution.vue           同名候选展示
+  components/Lineage/
+    lineageSummary.vue            摘要组件
+    lineageImport.vue             导入组件
+    lineageTableViewer.vue        详情组件
+    importDialog.vue              导入内部表单
+    graphPanel.vue                详情图谱
+    graphFinder.vue               图内查找
+    assetResolution.vue           同名候选展示
     index.js                     三个组件导出
-  api/knowledgeManagement/lineageView/lineage.js  每个接口一个具名函数，调用宿主统一 request
+  api/lineageView/lineage.js  每个接口一个具名函数，调用宿主统一 request
   assets/styles/lineage-components.scss          限定在组件内的 SCSS 样式
-  utils/request.js               统一请求入口（宿主已有时直接复用）
-  utils/errorCode.js             通用错误码
+  api/knowledgeManagement/lineageView/lineage.js  旧导入路径的具名接口转发
+
   utils/lineage/
     import-state.js               导入实例自己的操作状态
     viewer-state.js               详情实例自己的图谱状态
@@ -36,13 +36,13 @@ src/
 
 ## 接入方式
 
-依赖 Vue 3（script setup）和宿主统一请求封装；包内参考 request 使用 Axios 1.x，SCSS 构建需要 sass，验证版本见 dependencies.json。将 src 下的文件按上述相对目录合入宿主源码，将需要的 examples 页面复制到宿主 src/views，再使用宿主现有路由和构建流程。已有同名 API、请求或样式文件时先合并，避免覆盖宿主文件。构建别名 @ 指向宿主 src，包内源码和示例的本地引用统一使用 @/，不使用 ./ 或 ../。Vue、Axios 等第三方依赖继续使用包名引入。
+依赖 Vue 3（script setup）和宿主统一请求封装；本地预览用 Axios 1.x 模拟宿主请求入口，SCSS 构建需要 sass，验证版本见 dependencies.json。将 src 下的文件按上述相对目录合入宿主源码，将需要的 examples 页面复制到宿主 src/views，再使用宿主现有路由和构建流程。同名 API 或样式文件按业务内容合并。Windows 从旧包升级时，先经临时名称把组件目录及文件改为清单中的精确大小写，再合入内容，避免两套名称并存。构建别名 @ 指向宿主 src，包内源码和示例的本地引用统一使用 @/，不使用 ./ 或 ../。Vue、Axios 等第三方依赖继续使用包名引入。
 
 三个示例各自只引入对应组件：
 
-- LineageSummaryPage.vue 引用 @/components/lineage/LineageSummary.vue。
-- LineageImportPage.vue 引用 @/components/lineage/LineageImport.vue。
-- LineageDetailPage.vue 引用 @/components/lineage/LineageTableViewer.vue。
+- LineageSummaryPage.vue 引用 @/components/Lineage/lineageSummary.vue。
+- LineageImportPage.vue 引用 @/components/Lineage/lineageImport.vue。
+- LineageDetailPage.vue 引用 @/components/Lineage/lineageTableViewer.vue。
 
 组件还依赖 api、assets/styles 和 utils/lineage 下的文件，不能只复制 .vue 文件。三个页面可以分别挂载，不依赖另一个页面先运行；参数变化只更新当前页面。
 
@@ -50,13 +50,13 @@ examples 是可选的接入示例，不是另起一套应用：摘要示例接�
 
 ### 从摘要进入详情路由
 
-宿主现有的“查询血缘详情”按钮通过摘要组件 ref.getDetailParams() 取得当前表信息，再使用宿主 router 跳转。LineageSummary.vue 和 LineageSummaryPage.vue 均提供此方法；只返回新的普通对象，不触发查询、跳转或修改组件状态。未加载完成、请求失败、未找到表、同名候选尚未确认或输入条件已变化时返回 null，宿主应提示先完成摘要查询/选表，不能继续使用上一次表信息。
+宿主现有的“查询血缘详情”按钮通过摘要组件 ref.getDetailParams() 取得当前表信息，再使用宿主 router 跳转。lineageSummary.vue 和 LineageSummaryPage.vue 均提供此方法；只返回新的普通对象，不触发查询、跳转或修改组件状态。未加载完成、请求失败、未找到表、同名候选尚未确认或输入条件已变化时返回 null，宿主应提示先完成摘要查询/选表，不能继续使用上一次表信息。
 
 ```vue
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import LineageSummary from '@/components/lineage/LineageSummary.vue';
+import LineageSummary from '@/components/Lineage/lineageSummary.vue';
 
 const props = defineProps(['tableName', 'belongApp', 'schema']);
 const summary = ref(null);
@@ -130,7 +130,7 @@ importOptions 中的 defaultApplication 只是默认选中值，初始为空，�
 
 ## 接口与认证
 
-src/api/knowledgeManagement/lineageView/lineage.js 按宿主示例使用具名函数，每个函数直接调用统一入口，不再使用 createLineageApi、动态接口注册表或自行封装服务地址。这里只保留 /lineage-service 业务路径；域名、端口、网关基础地址、认证和拦截器全部复用宿主 request。
+src/api/lineageView/lineage.js 按宿主示例使用具名函数，每个函数直接调用统一入口，不再使用 createLineageApi、动态接口注册表或自行封装服务地址。这里只保留 /lineage-service 业务路径；域名、端口、网关基础地址、认证和拦截器全部复用宿主 request。
 
 ```js
 import request from '@/utils/request';
@@ -157,7 +157,7 @@ export function getLineageSummary(data = {}, options = {}) {
 
 utils/lineage/services/response.js 保留：它由摘要、详情、导入和通用 request 共同使用，只负责 code/msg/result 解包、公共字段/分页格式转换和业务错误，没有接口路径表或单接口专属处理。table_name/belong_app/schema 转为 tableEnName/belongApp/dbSchema，offset/limit 转为 begNum/fetchNum，begNum 从 1 开始。摘要同名候选分页需要后端支持，选定后带 nodeId 回到第 1 页。单接口特有的状态展示和业务处理留在对应 Vue 或其已有控制器，不再为其提取公共类。
 
-已移除 auth.js，组件不读取 Cookie、不设置 Token。request.js 和 errorCode.js 位于 src/utils。宿主已有统一 request 时复用现有文件，不用包内参考文件覆盖宿主的地址和登录配置。请求封装需支持普通 Axios 选项，如 signal、timeout、onUploadProgress 和原始文件上传。
+宿主提供 `@/utils/request`、错误码、认证和登录提示。迁移包不含 `src/utils/request.js` 与 `errorCode.js`。本地预览使用独立夹具。宿主请求须透传 signal、timeout、onUploadProgress 和原始上传内容。宿主拒绝 Promise 时，API 入口将字符串转换为 Error 供页面展示，已有 Error 原样传播。
 
 兼容宿主直接返回 code/msg/result 响应体，以及通过 rawResponse 返回完整 Axios 响应；可取得版本响应头时启用读请求版本核验，仅返回响应体时正常展示。写入/上传失败不自动重放。
 

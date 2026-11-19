@@ -16,12 +16,12 @@ import org.junit.Test;
 public class DatabaseRevisionTest {
 
     @Test
-    public void testIdentity_WithPublishedRevisions() throws Exception {
+    public void testIdentityWithPublishedRevisions() throws Exception {
         var revision = new DatabaseRevision("epoch", 3, 2, 1, "publication");
         Assert.assertEquals("epoch", revision.epoch());
-                Assert.assertEquals(3, revision.revision());
-                Assert.assertEquals(2, revision.documentRevision());
-                Assert.assertEquals(1, revision.catalogVersion());
-                Assert.assertEquals("publication", revision.publicationId());
+        Assert.assertEquals(3, revision.revision());
+        Assert.assertEquals(2, revision.documentRevision());
+        Assert.assertEquals(1, revision.catalogVersion());
+        Assert.assertEquals("publication", revision.publicationId());
     }
 }

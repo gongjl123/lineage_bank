@@ -3,7 +3,7 @@ import '@/assets/styles/lineage-components.scss';
 import { computed, inject } from 'vue';
 import { viewerKey } from '@/utils/lineage/viewer-state.js';
 import { GRAPH_LIMIT_OPTIONS, graphLimits, graphNotice } from '@/utils/lineage/services/graph-display.js';
-import GraphFinder from '@/components/lineage/GraphFinder.vue';
+import GraphFinder from '@/components/Lineage/graphFinder.vue';
 const { state, ui, actions } = inject(viewerKey);
 const notice = computed(() => graphNotice(state.graph, ui.depths));
 const displayLimits = computed(() => graphLimits(ui.maxNodes));

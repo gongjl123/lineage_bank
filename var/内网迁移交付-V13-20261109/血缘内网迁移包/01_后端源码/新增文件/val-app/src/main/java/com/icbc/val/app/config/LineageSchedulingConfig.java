@@ -14,7 +14,10 @@ import java.time.Instant;
 @Configuration
 public class LineageSchedulingConfig {
     @Bean(initMethod = "start", destroyMethod = "close")
-    public Control lineageControl(LineageService store, LineageImportJobService jobs, LineageUploadService uploads,
+    public Control lineageControl(
+            LineageService store,
+            LineageImportJobService jobs,
+            LineageUploadService uploads,
             @Value("${lineage.cluster.refresh-interval-millis:5000}") long refreshMillis) {
         return new Control(store, jobs, uploads, refreshMillis);
     }
@@ -27,8 +30,14 @@ public class LineageSchedulingConfig {
         private final LineageUploadService uploads;
         private final long refreshMillis;
 
-        Control(LineageService store, LineageImportJobService jobs, LineageUploadService uploads, long refreshMillis) {
-            if (refreshMillis <= 0) throw new IllegalArgumentException("Refresh interval must be positive");
+        Control(
+                LineageService store,
+                LineageImportJobService jobs,
+                LineageUploadService uploads,
+                long refreshMillis) {
+            if (refreshMillis <= 0) {
+                throw new IllegalArgumentException("Refresh interval must be positive");
+            }
             this.store = store;
             this.jobs = jobs;
             this.uploads = uploads;
@@ -41,11 +50,19 @@ public class LineageSchedulingConfig {
         public void start() {
             scheduler.initialize();
             Instant now = Instant.now();
-            scheduler.scheduleWithFixedDelay(store::scheduledRefresh, now.plusMillis(refreshMillis), Duration.ofMillis(refreshMillis));
-            scheduler.scheduleWithFixedDelay(jobs::recoverPending, now.plusSeconds(1), Duration.ofSeconds(1));
-            scheduler.scheduleWithFixedDelay(uploads::scheduledCleanup, now.plusSeconds(30), Duration.ofSeconds(30));
+            scheduler.scheduleWithFixedDelay(
+                    store::scheduledRefresh,
+                    now.plusMillis(refreshMillis),
+                    Duration.ofMillis(refreshMillis));
+            scheduler.scheduleWithFixedDelay(
+                    jobs::recoverPending, now.plusSeconds(1), Duration.ofSeconds(1));
+            scheduler.scheduleWithFixedDelay(
+                    uploads::scheduledCleanup, now.plusSeconds(30), Duration.ofSeconds(30));
         }
 
-        @Override public void close() { scheduler.shutdown(); }
+        @Override
+        public void close() {
+            scheduler.shutdown();
+        }
     }
 }

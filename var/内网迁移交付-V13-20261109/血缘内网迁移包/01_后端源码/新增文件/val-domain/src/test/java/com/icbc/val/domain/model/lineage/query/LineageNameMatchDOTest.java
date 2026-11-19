@@ -13,9 +13,12 @@ import org.junit.Test;
 public class LineageNameMatchDOTest {
 
     @Test
-    public void testJson_WithSeparateIdentityComponents() throws Exception {
+    public void testJsonWithSeparateIdentityComponents() throws Exception {
         var json = new ObjectMapper();
         var value = new LineageNameMatchDO("APP", "S", "T", "ID");
-        Assert.assertEquals(json.valueToTree(Map.of("application", "APP", "schema", "S", "table", "T", "column", "ID")), json.valueToTree(value));
+        Assert.assertEquals(
+                json.valueToTree(
+                        Map.of("application", "APP", "schema", "S", "table", "T", "column", "ID")),
+                json.valueToTree(value));
     }
 }

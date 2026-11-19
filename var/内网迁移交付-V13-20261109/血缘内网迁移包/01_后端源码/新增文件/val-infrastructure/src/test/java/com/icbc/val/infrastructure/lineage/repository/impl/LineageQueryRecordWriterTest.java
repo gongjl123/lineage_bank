@@ -22,16 +22,29 @@ public class LineageQueryRecordWriterTest {
     @Mock private Statement cleanup;
     @Mock private LineageImportMapper mapper;
     private final ObjectMapper json = new ObjectMapper();
-    private final MappedLineageGraph graph = StorageGraphFixture.mapped(StorageGraphFixture.document("a", "S.A", "hash", true));
-    @Before public void setUp() throws Exception {
+    private final MappedLineageGraph graph =
+            StorageGraphFixture.mapped(StorageGraphFixture.document("a", "S.A", "hash", true));
+
+    @Before
+    public void setUp() throws Exception {
         when(connection.prepareStatement(startsWith("INSERT INTO records("))).thenReturn(inserts);
         when(connection.prepareStatement(startsWith("INSERT INTO contents("))).thenReturn(contents);
-        lenient().when(connection.prepareStatement(startsWith("INSERT INTO lineage_publication_record_ids("))).thenReturn(seen);
-        lenient().when(connection.prepareStatement(startsWith("INSERT INTO orders("))).thenReturn(seen);
+        lenient()
+                .when(
+                        connection.prepareStatement(
+                                startsWith("INSERT INTO lineage_publication_record_ids(")))
+                .thenReturn(seen);
+        lenient()
+                .when(connection.prepareStatement(startsWith("INSERT INTO orders(")))
+                .thenReturn(seen);
         lenient().when(connection.createStatement()).thenReturn(cleanup);
     }
-    @Test public void testInitialWrite_SharesLargeContentAndSkipsOldRecordComparison() throws Exception {
-        new LineageQueryRecordWriter(connection, mapper, json, "records", "contents", "orders", true).write(graph, () -> {});
+
+    @Test
+    public void testInitialWriteSharesLargeContentAndSkipsOldRecordComparison() throws Exception {
+        new LineageQueryRecordWriter(
+                        connection, mapper, json, "records", "contents", "orders", true)
+                .write(graph, () -> {});
         verify(mapper, never()).selectQueryRecords(anyString(), anyList(), anyBoolean());
         verify(mapper, atLeastOnce()).selectContentIds(eq("contents"), anyList());
         verify(contents, atLeastOnce()).addBatch();
@@ -40,12 +53,18 @@ public class LineageQueryRecordWriterTest {
         verify(connection, never()).createStatement();
         verify(connection, never()).commit();
     }
-    @Test public void testUnchangedRecords_OnlyMarkIdsAndReuseSharedContent() throws Exception {
+
+    @Test
+    public void testUnchangedRecordsOnlyMarkIdsAndReuseSharedContent() throws Exception {
         when(mapper.hasQueryRecords("records")).thenReturn(true);
         var previous = previous(false);
-        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(false))).thenAnswer(call -> select(previous, call.getArgument(1)));
-        when(mapper.selectContentIds(eq("contents"), anyList())).thenAnswer(call -> call.getArgument(1));
-        new LineageQueryRecordWriter(connection, mapper, json, "records", "contents", "orders", false).write(graph, () -> {});
+        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(false)))
+                .thenAnswer(call -> select(previous, call.getArgument(1)));
+        when(mapper.selectContentIds(eq("contents"), anyList()))
+                .thenAnswer(call -> call.getArgument(1));
+        new LineageQueryRecordWriter(
+                        connection, mapper, json, "records", "contents", "orders", false)
+                .write(graph, () -> {});
         verify(inserts, never()).addBatch();
         verify(contents, never()).addBatch();
         verify(seen, times(previous.size())).addBatch();
@@ -53,64 +72,153 @@ public class LineageQueryRecordWriterTest {
         verify(cleanup).executeUpdate(startsWith("DELETE FROM records WHERE NOT EXISTS"));
         verify(cleanup).executeUpdate("DROP TABLE lineage_publication_record_ids");
     }
-    @Test public void testChangedRecords_ReplaceOnlyChangedIdUsingServerDigests() throws Exception {
+
+    @Test
+    public void testChangedRecordsReplaceOnlyChangedIdUsingServerDigests() throws Exception {
         when(mapper.hasQueryRecords("records")).thenReturn(true);
         var previous = previous(true);
         var old = previous.get(0);
-        previous.set(0, new LineageImportRecordEntity(old.id(), old.viewName(), old.kind(), old.ordinal(), old.source(), old.target(),
-                old.sourceParent(), old.targetParent(), old.code(), old.severity(), old.searchText(), "changed-digest", old.contentId()));
-        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(true))).thenAnswer(call -> select(previous, call.getArgument(1)));
-        new LineageQueryRecordWriter(connection, mapper, json, "records", "contents", "orders", true).write(graph, () -> {});
+        previous.set(
+                0,
+                new LineageImportRecordEntity(
+                        old.id(),
+                        old.viewName(),
+                        old.kind(),
+                        old.ordinal(),
+                        old.source(),
+                        old.target(),
+                        old.sourceParent(),
+                        old.targetParent(),
+                        old.code(),
+                        old.severity(),
+                        old.searchText(),
+                        "changed-digest",
+                        old.contentId()));
+        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(true)))
+                .thenAnswer(call -> select(previous, call.getArgument(1)));
+        new LineageQueryRecordWriter(
+                        connection, mapper, json, "records", "contents", "orders", true)
+                .write(graph, () -> {});
         verify(mapper).deleteQueryRecords("records", List.of(old.id()));
         verify(inserts).addBatch();
         verify(connection, never()).commit();
     }
-    @Test public void testReorderedRecords_UpdateOnlyOrderWithoutReplacingPayloads() throws Exception {
+
+    @Test
+    public void testReorderedRecordsUpdateOnlyOrderWithoutReplacingPayloads() throws Exception {
         when(mapper.hasQueryRecords("records")).thenReturn(true);
         var previous = previous(true);
-        var old=previous.get(0);
-        previous.set(0,new LineageImportRecordEntity(old.id(),old.viewName(),old.kind(),old.ordinal()+1,
-                old.source(),old.target(),old.sourceParent(),old.targetParent(),old.code(),old.severity(),old.searchText(),old.detail(),old.contentId()));
-        when(mapper.selectQueryRecords(eq("records"),anyList(),eq(true))).thenAnswer(call->select(previous,call.getArgument(1)));
-        when(mapper.selectContentIds(eq("contents"),anyList())).thenAnswer(call->call.getArgument(1));
-        new LineageQueryRecordWriter(connection,mapper,json,"records","contents","orders",true).write(graph,()->{});
-        verify(inserts,never()).addBatch(); verify(contents,never()).addBatch();
-        verify(mapper,never()).deleteQueryRecords(anyString(),anyList());
+        var old = previous.get(0);
+        previous.set(
+                0,
+                new LineageImportRecordEntity(
+                        old.id(),
+                        old.viewName(),
+                        old.kind(),
+                        old.ordinal() + 1,
+                        old.source(),
+                        old.target(),
+                        old.sourceParent(),
+                        old.targetParent(),
+                        old.code(),
+                        old.severity(),
+                        old.searchText(),
+                        old.detail(),
+                        old.contentId()));
+        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(true)))
+                .thenAnswer(call -> select(previous, call.getArgument(1)));
+        when(mapper.selectContentIds(eq("contents"), anyList()))
+                .thenAnswer(call -> call.getArgument(1));
+        new LineageQueryRecordWriter(
+                        connection, mapper, json, "records", "contents", "orders", true)
+                .write(graph, () -> {});
+        verify(inserts, never()).addBatch();
+        verify(contents, never()).addBatch();
+        verify(mapper, never()).deleteQueryRecords(anyString(), anyList());
         verify(cleanup).executeUpdate(startsWith("UPDATE orders AS r SET ordinal="));
-        verify(connection,never()).commit();
+        verify(connection, never()).commit();
     }
-    @Test public void testNullOptionalColumns_DoNotRewriteUnchangedRecordsWithServerDigests() throws Exception {
+
+    @Test
+    public void testNullOptionalColumnsDoNotRewriteUnchangedRecordsWithServerDigests()
+            throws Exception {
         when(mapper.hasQueryRecords("records")).thenReturn(true);
-        var previous = previous(true).stream().map(row -> new LineageImportRecordEntity(
-                row.id(), row.viewName(), row.kind(), row.ordinal(), emptyToNull(row.source()), emptyToNull(row.target()),
-                emptyToNull(row.sourceParent()), emptyToNull(row.targetParent()), emptyToNull(row.code()), emptyToNull(row.severity()),
-                row.searchText(), row.detail(), row.contentId())).toList();
-        Assert.assertTrue(previous.stream().anyMatch(row -> row.code() == null && row.searchText() == null));
-        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(true))).thenAnswer(call -> select(previous, call.getArgument(1)));
-        when(mapper.selectContentIds(eq("contents"), anyList())).thenAnswer(call -> call.getArgument(1));
-        new LineageQueryRecordWriter(connection, mapper, json, "records", "contents", "orders", true).write(graph, () -> {});
+        var previous =
+                previous(true).stream()
+                        .map(
+                                row ->
+                                        new LineageImportRecordEntity(
+                                                row.id(),
+                                                row.viewName(),
+                                                row.kind(),
+                                                row.ordinal(),
+                                                emptyToNull(row.source()),
+                                                emptyToNull(row.target()),
+                                                emptyToNull(row.sourceParent()),
+                                                emptyToNull(row.targetParent()),
+                                                emptyToNull(row.code()),
+                                                emptyToNull(row.severity()),
+                                                row.searchText(),
+                                                row.detail(),
+                                                row.contentId()))
+                        .toList();
+        Assert.assertTrue(
+                previous.stream().anyMatch(row -> row.code() == null && row.searchText() == null));
+        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(true)))
+                .thenAnswer(call -> select(previous, call.getArgument(1)));
+        when(mapper.selectContentIds(eq("contents"), anyList()))
+                .thenAnswer(call -> call.getArgument(1));
+        new LineageQueryRecordWriter(
+                        connection, mapper, json, "records", "contents", "orders", true)
+                .write(graph, () -> {});
         verify(inserts, never()).addBatch();
         verify(mapper, never()).deleteQueryRecords(anyString(), anyList());
         verify(seen, times(previous.size())).addBatch();
     }
+
     private List<LineageImportRecordEntity> previous(boolean digest) throws Exception {
         var codec = new LineageQueryContentCodec(json);
         var result = new ArrayList<LineageImportRecordEntity>();
         try (var rows = graph.streamQueryRecords()) {
             for (var row : rows.toList()) {
                 var split = codec.split(row);
-                result.add(new LineageImportRecordEntity(row.id(), row.view(), row.kind().name(), Math.toIntExact(row.ordinal()),
-                        row.source(), row.target(), row.sourceParent(), row.targetParent(), row.code(), row.severity(),
-                        digest ? md5(emptyToNull(row.searchText())) : row.searchText(), digest ? md5(split.detail()) : split.detail(), split.id()));
+                result.add(
+                        new LineageImportRecordEntity(
+                                row.id(),
+                                row.view(),
+                                row.kind().name(),
+                                Math.toIntExact(row.ordinal()),
+                                row.source(),
+                                row.target(),
+                                row.sourceParent(),
+                                row.targetParent(),
+                                row.code(),
+                                row.severity(),
+                                digest ? md5(emptyToNull(row.searchText())) : row.searchText(),
+                                digest ? md5(split.detail()) : split.detail(),
+                                split.id()));
             }
         }
         return result;
     }
-    private List<LineageImportRecordEntity> select(List<LineageImportRecordEntity> rows, List<String> ids) {
+
+    private List<LineageImportRecordEntity> select(
+            List<LineageImportRecordEntity> rows, List<String> ids) {
         return rows.stream().filter(row -> ids.contains(row.id())).toList();
     }
+
     private String md5(String value) throws Exception {
-        return value == null ? null : HexFormat.of().formatHex(java.security.MessageDigest.getInstance("MD5").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return value == null
+                ? null
+                : HexFormat.of()
+                        .formatHex(
+                                java.security.MessageDigest.getInstance("MD5")
+                                        .digest(
+                                                value.getBytes(
+                                                        java.nio.charset.StandardCharsets.UTF_8)));
     }
-    private String emptyToNull(String value) { return value == null || value.isEmpty() ? null : value; }
+
+    private String emptyToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
+    }
 }

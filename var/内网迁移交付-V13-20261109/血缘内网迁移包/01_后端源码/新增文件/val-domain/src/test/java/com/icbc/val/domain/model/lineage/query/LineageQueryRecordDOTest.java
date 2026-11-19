@@ -13,10 +13,25 @@ import org.junit.Test;
 public class LineageQueryRecordDOTest {
 
     @Test
-    public void testWithDetail_WithPreservedRecordIdentity() throws Exception {
+    public void testWithDetailWithPreservedRecordIdentity() throws Exception {
         var json = new ObjectMapper();
-        var row = new LineageQueryRecordDO("id","raw",LineageRecordQueryDO.Kind.EVIDENCE,3,"s","t","sp","tp","code","INFO","text",java.util.Map.of("id","old"));
-                Assert.assertEquals(row, json.readValue(json.writeValueAsBytes(row), LineageQueryRecordDO.class));
-                Assert.assertEquals("new", row.withDetail(java.util.Map.of("id","new")).detail().get("id"));
+        var row =
+                new LineageQueryRecordDO(
+                        "id",
+                        "raw",
+                        LineageRecordQueryDO.Kind.EVIDENCE,
+                        3,
+                        "s",
+                        "t",
+                        "sp",
+                        "tp",
+                        "code",
+                        "INFO",
+                        "text",
+                        java.util.Map.of("id", "old"));
+        Assert.assertEquals(
+                row, json.readValue(json.writeValueAsBytes(row), LineageQueryRecordDO.class));
+        Assert.assertEquals(
+                "new", row.withDetail(java.util.Map.of("id", "new")).detail().get("id"));
     }
 }

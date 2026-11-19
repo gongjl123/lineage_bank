@@ -12,13 +12,13 @@ import org.junit.Test;
 public class LineageReadPageDOTest {
 
     @Test
-    public void testItems_WithImmutableInputCopy() throws Exception {
+    public void testItemsWithImmutableInputCopy() throws Exception {
         var record = new LineageProjectionRecordDO("x", Map.of());
         var items = new ArrayList<>(List.of(record));
-                var page = new LineageReadPageDO<>(2, 5, items);
-                items.clear();
-                Assert.assertEquals(1, page.items().size());
-                Assert.assertEquals(2, page.total());
-                Assert.assertEquals(5, page.offset());
+        var page = new LineageReadPageDO<>(2, 5, items);
+        items.clear();
+        Assert.assertEquals(1, page.items().size());
+        Assert.assertEquals(2, page.total());
+        Assert.assertEquals(5, page.offset());
     }
 }

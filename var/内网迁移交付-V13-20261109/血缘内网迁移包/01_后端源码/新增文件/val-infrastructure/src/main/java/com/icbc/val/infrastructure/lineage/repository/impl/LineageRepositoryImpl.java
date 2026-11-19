@@ -1,5 +1,10 @@
 package com.icbc.val.infrastructure.lineage.repository.impl;
 
+import com.icbc.val.domain.model.lineage.LineageDocumentChangesDO;
+import com.icbc.val.domain.model.lineage.LineageDocumentIdentityDO;
+import com.icbc.val.domain.model.lineage.LineageSharedRecordLimitsDO;
+import com.icbc.val.infrastructure.lineage.repository.LineageStorageSettings;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -58,8 +63,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-
-
 import com.icbc.val.infrastructure.entity.*;
 
 /** Spring 事务仓储；Mapper 读取与有界 JDBC 批写共享同一事务连接。 */
@@ -67,7 +70,7 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     private static final Logger LOG = LoggerFactory.getLogger(LineageRepositoryImpl.class);
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
-    private static final TypeReference<List<LineageIssue>> ISSUES = new TypeReference<>() { };
+    private static final TypeReference<List<LineageIssue>> ISSUES = new TypeReference<>() {};
 
     private final DataSource dataSource;
     private final DataSource transactionalSource;
@@ -86,40 +89,61 @@ public final class LineageRepositoryImpl implements LineageRepository {
     private final int coordinationQuerySeconds;
     private final int coordinationNetworkMillis;
 
-    public LineageRepositoryImpl(DataSource dataSource, SqlSessionTemplate sessions,
-                                 PlatformTransactionManager transactions, String backend, String schema, ObjectMapper json,
-                                 String tablePrefix, boolean ownsDataSource,
-                                 int coordinationQuerySeconds, int coordinationNetworkMillis) {
-        if (coordinationQuerySeconds < 1 || coordinationQuerySeconds > 60
-                || coordinationNetworkMillis < 1000 || coordinationNetworkMillis > 120000) {
+    public LineageRepositoryImpl(
+            DataSource dataSource,
+            SqlSessionTemplate sessions,
+            PlatformTransactionManager transactions,
+            LineageStorageSettings settings,
+            boolean ownsDataSource,
+            int coordinationQuerySeconds,
+            int coordinationNetworkMillis) {
+        if (coordinationQuerySeconds < 1
+                || coordinationQuerySeconds > 60
+                || coordinationNetworkMillis < 1000
+                || coordinationNetworkMillis > 120000) {
             throw new IllegalArgumentException("Invalid coordination timeout limits");
         }
         this.coordinationQuerySeconds = coordinationQuerySeconds;
         this.coordinationNetworkMillis = coordinationNetworkMillis;
         this.dataSource = dataSource;
         this.transactionalSource = new TransactionAwareDataSourceProxy(dataSource);
-        if (sessions.getSqlSessionFactory().getConfiguration().getEnvironment().getDataSource() != dataSource)
+        if (sessions.getSqlSessionFactory().getConfiguration().getEnvironment().getDataSource()
+                != dataSource) {
             throw new IllegalArgumentException("Lineage Mapper must use primaryDataSource");
+        }
         this.mapper = sessions.getMapper(LineageStorageMapper.class);
         this.importMapper = sessions.getMapper(LineageImportMapper.class);
         this.documentMapper = sessions.getMapper(LineageDocumentReadMapper.class);
         this.writeTransactions = transactionTemplate(transactions);
         this.snapshotTransactions = transactionTemplate(transactions);
-        this.snapshotTransactions.setIsolationLevel("sqlite".equalsIgnoreCase(backend)
-                ? TransactionDefinition.ISOLATION_SERIALIZABLE : TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        this.backend = normalizeBackend(backend);
-        this.schema = schema == null || schema.isBlank() ? "lineage" : schema;
+        this.snapshotTransactions.setIsolationLevel(
+                "sqlite".equalsIgnoreCase(settings.backend())
+                        ? TransactionDefinition.ISOLATION_SERIALIZABLE
+                        : TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        this.backend = normalizeBackend(settings.backend());
+        this.schema =
+                settings.schema() == null || settings.schema().isBlank()
+                        ? "lineage"
+                        : settings.schema();
         if (this.backend.equals("gaussdb") && !IDENTIFIER.matcher(this.schema).matches()) {
             throw new IllegalArgumentException("Invalid GaussDB schema name");
         }
         this.prefix = this.backend.equals("gaussdb") ? quote(this.schema) + "." : "";
-        this.tablePrefix = tablePrefix == null ? "" : tablePrefix;
-        if (!this.tablePrefix.isEmpty() && (!IDENTIFIER.matcher(this.tablePrefix).matches()
-                || this.tablePrefix.length() > 20)) throw new IllegalArgumentException("Invalid lineage table prefix");
+        this.tablePrefix = settings.tablePrefix() == null ? "" : settings.tablePrefix();
+        if (!this.tablePrefix.isEmpty()
+                && (!IDENTIFIER.matcher(this.tablePrefix).matches()
+                        || this.tablePrefix.length() > 20)) {
+            throw new IllegalArgumentException("Invalid lineage table prefix");
+        }
         this.ownsDataSource = ownsDataSource;
-        this.json = json;
-        this.fileContents = new LineageFileRepositoryImpl(sessions, table("upload_contents"), table("shared_records"));
-        if (schemaVersion() != SCHEMA_VERSION) throw new LineageStorageException("Storage migration is required before starting this instance");
+        this.json = settings.json();
+        this.fileContents =
+                new LineageFileRepositoryImpl(
+                        sessions, table("upload_contents"), table("shared_records"));
+        if (schemaVersion() != SCHEMA_VERSION) {
+            throw new LineageStorageException(
+                    "Storage migration is required before starting this instance");
+        }
         revision();
         sharedRecords("jobs", true, 1);
     }
@@ -130,13 +154,16 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     @Override
-    public com.icbc.val.domain.model.lineage.repository.LineageFileRepository fileContents() { return fileContents; }
+    public com.icbc.val.domain.model.lineage.repository.LineageFileRepository fileContents() {
+        return fileContents;
+    }
 
     @Override
     public int schemaVersion() {
         try (CoordinationJdbcScope scope = coordination();
-             Statement statement = shortQuery(scope.connection());
-             ResultSet rows = statement.executeQuery("SELECT version FROM " + table("schema_version"))) {
+                Statement statement = shortQuery(scope.connection());
+                ResultSet rows =
+                        statement.executeQuery("SELECT version FROM " + table("schema_version"))) {
             if (!rows.next()) {
                 throw new LineageStorageException("Storage schema version is missing");
             }
@@ -161,57 +188,91 @@ public final class LineageRepositoryImpl implements LineageRepository {
                 }
             }
         }
-        throw new LineageStorageException("Cannot load lineage documents after one connection retry");
+        throw new LineageStorageException(
+                "Cannot load lineage documents after one connection retry");
     }
 
     private List<LineageStoredDocumentDO> loadDocumentsOnce() {
-        return transact(writeTransactions, () -> {
-        try (Connection connection = connection()) {
-            return loadDocuments(connection);
-        } catch (SQLException | java.io.IOException exception) {
-            throw failure("Cannot load lineage documents", exception);
-        }
-        });
+        return transact(
+                writeTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        return loadDocuments(connection);
+                    } catch (SQLException | java.io.IOException exception) {
+                        throw failure("Cannot load lineage documents", exception);
+                    }
+                });
     }
 
-    private List<LineageStoredDocumentDO> loadDocuments(Connection connection) throws SQLException, java.io.IOException {
+    private List<LineageStoredDocumentDO> loadDocuments(Connection connection)
+            throws SQLException, java.io.IOException {
         return loadDocuments(connection, Map.of());
     }
 
-    private List<LineageStoredDocumentDO> loadDocuments(Connection connection,
-            Map<String, LineageStoredDocumentDO> previous) throws SQLException, java.io.IOException {
+    private List<LineageStoredDocumentDO> loadDocuments(
+            Connection connection, Map<String, LineageStoredDocumentDO> previous)
+            throws SQLException, java.io.IOException {
         List<LineageStoredDocumentDO> result = new ArrayList<>();
         int reused = 0;
         for (var row : mapper.documents(table("documents"))) {
             List<LineageIssue> issues = json.readValue(row.issues(), ISSUES);
-            Instant updatedAt = row.updatedAt() == null ? Instant.EPOCH : row.updatedAt().toInstant();
+            Instant updatedAt =
+                    row.updatedAt() == null ? Instant.EPOCH : row.updatedAt().toInstant();
             LineageStoredDocumentDO old = previous.get(row.id());
-            if (sameStoredDocument(old, row, issues, updatedAt)) { result.add(old); reused++; continue; }
+            if (sameStoredDocument(old, row, issues, updatedAt)) {
+                result.add(old);
+                reused++;
+                continue;
+            }
             byte[] original = payload(connection, row.originalKey());
-            LineageDocumentDO normalized = json.readValue(payload(connection, row.normalizedKey()), LineageDocumentDO.class);
+            LineageDocumentDO normalized =
+                    json.readValue(
+                            payload(connection, row.normalizedKey()), LineageDocumentDO.class);
             try {
-                result.add(LineageStoredDocumentDO.fromOriginalJson(row.id(), row.line(), row.filename(), row.hash(), original,
-                        normalized, issues, updatedAt));
-            } catch (IllegalArgumentException exception) { throw new java.io.IOException("Invalid persisted original JSON: " + row.id(), exception); }
+                result.add(
+                        LineageStoredDocumentDO.fromOriginalJson(
+                                new LineageDocumentIdentityDO(row.id(), row.line(), row.filename(), row.hash()),
+                                original,
+                                normalized,
+                                issues,
+                                updatedAt));
+            } catch (IllegalArgumentException exception) {
+                throw new java.io.IOException(
+                        "Invalid persisted original JSON: " + row.id(), exception);
+            }
         }
-        LOG.info("Lineage documents loaded={} reused={} total={}", result.size() - reused, reused, result.size());
+        LOG.info(
+                "Lineage documents loaded={} reused={} total={}",
+                result.size() - reused,
+                reused,
+                result.size());
         return List.copyOf(result);
     }
 
-    private boolean sameStoredDocument(LineageStoredDocumentDO old, LineageDocumentEntity row,
-                                       List<LineageIssue> issues, Instant updatedAt) throws SQLException {
+    private boolean sameStoredDocument(
+            LineageStoredDocumentDO old,
+            LineageDocumentEntity row,
+            List<LineageIssue> issues,
+            Instant updatedAt)
+            throws SQLException {
         // 应用写入在同一事务中替换正文载荷与文档元数据行。
         // 不能只比较内容摘要；更正业务归属可能保持原始 JSON 摘要不变。
-        if (old == null || !Objects.equals(old.hash(), row.hash())
+        if (old == null
+                || !Objects.equals(old.hash(), row.hash())
                 || !Objects.equals(old.line(), row.line())
                 || !Objects.equals(old.filename(), row.filename())
-                || !Objects.equals(old.updatedAt(), updatedAt) || !old.issues().equals(issues)
+                || !Objects.equals(old.updatedAt(), updatedAt)
+                || !old.issues().equals(issues)
                 || !Objects.equals("original:" + old.id() + ":" + old.hash(), row.originalKey())
-                || !Objects.equals("normalized:" + old.id() + ":" + old.hash(), row.normalizedKey())) return false;
+                || !Objects.equals(
+                        "normalized:" + old.id() + ":" + old.hash(), row.normalizedKey())) {
+            return false;
+        }
         Map<String, Object> metadata = old.normalized().metadata();
         return Objects.equals(text(metadata.get("application")), text(row.application()))
                 && Objects.equals(text(metadata.get("import_schema")), text(row.importSchema()))
-                && Objects.equals(text(metadata.getOrDefault("identity_version", 1)), row.identityVersion());
+                && Objects.equals(
+                        text(metadata.getOrDefault("identity_version", 1)), row.identityVersion());
     }
 
     @Override
@@ -224,11 +285,21 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     private DatabaseRevision revision(Connection connection) throws SQLException {
-        try (Statement query = shortQuery(connection); ResultSet rows = query.executeQuery(
-                "SELECT epoch,revision,document_revision,catalog_version,publication_id FROM "
-                        + table("data_state") + " WHERE id=1")) {
-            if (!rows.next()) throw new LineageStorageException("Database revision is missing");
-            return new DatabaseRevision(rows.getString(1), rows.getLong(2), rows.getLong(3), rows.getLong(4), rows.getString(5));
+        try (Statement query = shortQuery(connection);
+                ResultSet rows =
+                        query.executeQuery(
+                                "SELECT epoch,revision,document_revision,catalog_version,publication_id FROM "
+                                        + table("data_state")
+                                        + " WHERE id=1")) {
+            if (!rows.next()) {
+                throw new LineageStorageException("Database revision is missing");
+            }
+            return new DatabaseRevision(
+                    rows.getString(1),
+                    rows.getLong(2),
+                    rows.getLong(3),
+                    rows.getLong(4),
+                    rows.getString(5));
         }
     }
 
@@ -237,93 +308,190 @@ public final class LineageRepositoryImpl implements LineageRepository {
         return loadState(includeDocuments, null, Map.of());
     }
 
-    @Override public LineagePublicationInputDO loadForPublication(DatabaseRevision expected,
-            LineagePublicationLimitsDO limits) {
-        Objects.requireNonNull(expected); Objects.requireNonNull(limits);
-        return transact(snapshotTransactions,()->{
-            try(Connection connection=connection()) {
-                var version=revision(connection);
-                if(!expected.equals(version)) throw new LineageReadVersionException();
-                limits.require(new LineagePublicationSizeDO(documentMapper.allCount(table("documents")),0,0,0));
-                var sizes=new LinkedHashMap<String,LineagePublicationSizeDO>();
-                var total=new LineagePublicationSizeDO(0,0,0,0);
-                for(var row:documentMapper.publicationSizes(table("documents"),table("payloads"),backend.equals("sqlite"),limits.maxDocuments()+1)) {
-                    if(row.bytes()<0) throw new LineageStorageException("Missing publication payload: "+row.id());
-                    var size=new LineagePublicationSizeDO(1,row.bytes(),row.derivations(),row.relations());
-                    total=total.plus(size);limits.require(total);sizes.put(row.id(),size);
-                }
-                var documents=loadDocuments(connection);
-                if(documents.size()!=sizes.size()) throw new LineageStorageException("Publication documents changed inside their read transaction");
-                return new LineagePublicationInputDO(new LoadedState(version,documents,loadCatalog(connection,version.catalogVersion())),sizes);
-            } catch(SQLException | java.io.IOException failure) {throw failure("Cannot load admitted publication input",failure);}
-        });
-    }
-
-    @Override public LineagePublicationInputDO visitForPublication(DatabaseRevision expected,
-            LineagePublicationLimitsDO limits,Consumer<LineageStoredDocumentDO> visitor) {
-        Objects.requireNonNull(expected);Objects.requireNonNull(limits);Objects.requireNonNull(visitor);
-        return transact(snapshotTransactions,()->{
-            try(Connection connection=connection()) {
-                var version=revision(connection);
-                if(!expected.equals(version))throw new LineageReadVersionException();
-                limits.require(new LineagePublicationSizeDO(documentMapper.allCount(table("documents")),0,0,0));
-                var sizes=new LinkedHashMap<String,LineagePublicationSizeDO>();
-                var total=new LineagePublicationSizeDO(0,0,0,0);
-                for(var row:documentMapper.publicationSizes(table("documents"),table("payloads"),backend.equals("sqlite"),limits.maxDocuments()+1)) {
-                    if(row.bytes()<0)throw new LineageStorageException("Missing publication payload: "+row.id());
-                    var size=new LineagePublicationSizeDO(1,row.bytes(),row.derivations(),row.relations());
-                    total=total.plus(size);limits.require(total);sizes.put(row.id(),size);
-                }
-                int count=0;
-                try(var documents=mapper.publicationDocuments(table("documents"))) {
-                    for(var row:documents) {
-                        if(!sizes.containsKey(row.id()))throw new LineageStorageException("Unadmitted publication document");
-                        var issues=json.readValue(row.issues(),ISSUES);
-                        var original=payload(connection,row.originalKey());
-                        var normalized=json.readValue(payload(connection,row.normalizedKey()),LineageDocumentDO.class);
-                        visitor.accept(LineageStoredDocumentDO.fromOriginalJson(row.id(),row.line(),row.filename(),row.hash(),original,
-                                normalized,issues,row.updatedAt()==null?Instant.EPOCH:row.updatedAt().toInstant()));
-                        count++;
+    @Override
+    public LineagePublicationInputDO loadForPublication(
+            DatabaseRevision expected, LineagePublicationLimitsDO limits) {
+        Objects.requireNonNull(expected);
+        Objects.requireNonNull(limits);
+        return transact(
+                snapshotTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        var version = revision(connection);
+                        if (!expected.equals(version)) {
+                            throw new LineageReadVersionException();
+                        }
+                        limits.require(
+                                new LineagePublicationSizeDO(
+                                        documentMapper.allCount(table("documents")), 0, 0, 0));
+                        var sizes = new LinkedHashMap<String, LineagePublicationSizeDO>();
+                        var total = new LineagePublicationSizeDO(0, 0, 0, 0);
+                        for (var row :
+                                documentMapper.publicationSizes(
+                                        table("documents"),
+                                        table("payloads"),
+                                        backend.equals("sqlite"),
+                                        limits.maxDocuments() + 1)) {
+                            if (row.bytes() < 0) {
+                                throw new LineageStorageException(
+                                        "Missing publication payload: " + row.id());
+                            }
+                            var size =
+                                    new LineagePublicationSizeDO(
+                                            1, row.bytes(), row.derivations(), row.relations());
+                            total = total.plus(size);
+                            limits.require(total);
+                            sizes.put(row.id(), size);
+                        }
+                        var documents = loadDocuments(connection);
+                        if (documents.size() != sizes.size()) {
+                            throw new LineageStorageException(
+                                    "Publication documents changed inside their read transaction");
+                        }
+                        return new LineagePublicationInputDO(
+                                new LoadedState(
+                                        version,
+                                        documents,
+                                        loadCatalog(connection, version.catalogVersion())),
+                                sizes);
+                    } catch (SQLException | java.io.IOException failure) {
+                        throw failure("Cannot load admitted publication input", failure);
                     }
-                }
-                if(count!=sizes.size())throw new LineageStorageException("Publication documents changed inside their read transaction");
-                return new LineagePublicationInputDO(new LoadedState(version,List.of(),loadCatalog(connection,version.catalogVersion())),sizes);
-            }catch(SQLException|java.io.IOException failure){throw failure("Cannot stream admitted publication input",failure);}
-        });
+                });
     }
 
     @Override
-    public LoadedState loadState(boolean includeDocuments, DatabaseRevision previousRevision,
-                                 Map<String, LineageStoredDocumentDO> previousDocuments) {
-        return transact(snapshotTransactions, () -> {
-        try (Connection connection = connection()) {
-
-            DatabaseRevision version = revision(connection);
-            CatalogBundle catalog = loadCatalog(connection, version.catalogVersion());
-            boolean reusable = previousRevision != null && version.epoch().equals(previousRevision.epoch())
-                    && version.documentRevision() >= previousRevision.documentRevision()
-                    && (version.revision() > previousRevision.revision() || version.equals(previousRevision));
-            List<LineageStoredDocumentDO> documents = includeDocuments
-                    ? loadDocuments(connection, reusable ? previousDocuments : Map.of()) : List.of();
-
-            return new LoadedState(version, documents, catalog);
-        } catch (SQLException | java.io.IOException exception) {
-            throw failure("Cannot load consistent lineage state", exception);
-        }
-        });
+    public LineagePublicationInputDO visitForPublication(
+            DatabaseRevision expected,
+            LineagePublicationLimitsDO limits,
+            Consumer<LineageStoredDocumentDO> visitor) {
+        Objects.requireNonNull(expected);
+        Objects.requireNonNull(limits);
+        Objects.requireNonNull(visitor);
+        return transact(
+                snapshotTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        var version = revision(connection);
+                        if (!expected.equals(version)) {
+                            throw new LineageReadVersionException();
+                        }
+                        limits.require(
+                                new LineagePublicationSizeDO(
+                                        documentMapper.allCount(table("documents")), 0, 0, 0));
+                        var sizes = new LinkedHashMap<String, LineagePublicationSizeDO>();
+                        var total = new LineagePublicationSizeDO(0, 0, 0, 0);
+                        for (var row :
+                                documentMapper.publicationSizes(
+                                        table("documents"),
+                                        table("payloads"),
+                                        backend.equals("sqlite"),
+                                        limits.maxDocuments() + 1)) {
+                            if (row.bytes() < 0) {
+                                throw new LineageStorageException(
+                                        "Missing publication payload: " + row.id());
+                            }
+                            var size =
+                                    new LineagePublicationSizeDO(
+                                            1, row.bytes(), row.derivations(), row.relations());
+                            total = total.plus(size);
+                            limits.require(total);
+                            sizes.put(row.id(), size);
+                        }
+                        int count = 0;
+                        try (var documents = mapper.publicationDocuments(table("documents"))) {
+                            for (var row : documents) {
+                                if (!sizes.containsKey(row.id())) {
+                                    throw new LineageStorageException(
+                                            "Unadmitted publication document");
+                                }
+                                var issues = json.readValue(row.issues(), ISSUES);
+                                var original = payload(connection, row.originalKey());
+                                var normalized =
+                                        json.readValue(
+                                                payload(connection, row.normalizedKey()),
+                                                LineageDocumentDO.class);
+                                visitor.accept(
+                                        LineageStoredDocumentDO.fromOriginalJson(
+                                                new LineageDocumentIdentityDO(row.id(), row.line(), row.filename(), row.hash()),
+                                                original,
+                                                normalized,
+                                                issues,
+                                                row.updatedAt() == null
+                                                        ? Instant.EPOCH
+                                                        : row.updatedAt().toInstant()));
+                                count++;
+                            }
+                        }
+                        if (count != sizes.size()) {
+                            throw new LineageStorageException(
+                                    "Publication documents changed inside their read transaction");
+                        }
+                        return new LineagePublicationInputDO(
+                                new LoadedState(
+                                        version,
+                                        List.of(),
+                                        loadCatalog(connection, version.catalogVersion())),
+                                sizes);
+                    } catch (SQLException | java.io.IOException failure) {
+                        throw failure("Cannot stream admitted publication input", failure);
+                    }
+                });
     }
 
-    private CatalogBundle loadCatalog(Connection connection, long version) throws SQLException, JsonProcessingException {
-        CatalogBundle published = version == 0 ? new CatalogBundle(TableNameMapper.empty(), NameDictionary.empty())
-                : catalogRelease(connection, version);
+    @Override
+    public LoadedState loadState(
+            boolean includeDocuments,
+            DatabaseRevision previousRevision,
+            Map<String, LineageStoredDocumentDO> previousDocuments) {
+        return transact(
+                snapshotTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+
+                        DatabaseRevision version = revision(connection);
+                        CatalogBundle catalog = loadCatalog(connection, version.catalogVersion());
+                        boolean reusable =
+                                previousRevision != null
+                                        && version.epoch().equals(previousRevision.epoch())
+                                        && version.documentRevision()
+                                                >= previousRevision.documentRevision()
+                                        && (version.revision() > previousRevision.revision()
+                                                || version.equals(previousRevision));
+                        List<LineageStoredDocumentDO> documents;
+                        if (includeDocuments) {
+                            documents =
+                                    loadDocuments(
+                                            connection, reusable ? previousDocuments : Map.of());
+                        } else {
+                            documents = List.of();
+                        }
+
+                        return new LoadedState(version, documents, catalog);
+                    } catch (SQLException | java.io.IOException exception) {
+                        throw failure("Cannot load consistent lineage state", exception);
+                    }
+                });
+    }
+
+    private CatalogBundle loadCatalog(Connection connection, long version)
+            throws SQLException, JsonProcessingException {
+        CatalogBundle published =
+                version == 0
+                        ? new CatalogBundle(TableNameMapper.empty(), NameDictionary.empty())
+                        : catalogRelease(connection, version);
         // 当前湖表映射直接取表内记录；目录记录提供已生效的名称与DQC元数据。
-        return new CatalogBundle(loadMappings(published.mapper()), published.dictionary(), published.metadata());
+        return new CatalogBundle(
+                loadMappings(published.mapper()), published.dictionary(), published.metadata());
     }
 
     private long databaseMillis(Connection connection) throws SQLException {
-        String sql = backend.equals("sqlite") ? "SELECT CAST(strftime('%s','now') AS INTEGER)*1000"
-                : "SELECT CAST(EXTRACT(EPOCH FROM clock_timestamp())*1000 AS BIGINT)";
-        try (Statement query = shortQuery(connection); ResultSet rows = query.executeQuery(sql)) {
+        String sql =
+                backend.equals("sqlite")
+                        ? "SELECT CAST(strftime('%s','now') AS INTEGER)*1000"
+                        : "SELECT CAST(EXTRACT(EPOCH FROM clock_timestamp())*1000 AS BIGINT)";
+        try (Statement query = shortQuery(connection);
+                ResultSet rows = query.executeQuery(sql)) {
             rows.next();
             return rows.getLong(1);
         }
@@ -331,23 +499,37 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     @Override
     public WriteLease acquireWrite(String owner, long durationMillis) {
-        if (owner == null || owner.isBlank() || owner.length() > 200 || durationMillis < 1000 || durationMillis > 3600000) {
+        if (owner == null
+                || owner.isBlank()
+                || owner.length() > 200
+                || durationMillis < 1000
+                || durationMillis > 3600000) {
             throw new IllegalArgumentException("Invalid write lease identity or duration");
         }
         try (CoordinationJdbcScope scope = coordination()) {
             scope.connection().setAutoCommit(false);
             try {
                 long now = databaseMillis(scope.connection());
-                try (PreparedStatement update = shortQuery(scope.connection(), "UPDATE " + table("write_coordination")
-                        + " SET owner=?,fence=fence+1,lease_until=? WHERE id=1 AND (owner IS NULL OR lease_until<=?)")) {
+                try (PreparedStatement update =
+                        shortQuery(
+                                scope.connection(),
+                                "UPDATE "
+                                        + table("write_coordination")
+                                        + " SET owner=?,fence=fence+1,lease_until=? WHERE id=1 AND (owner IS NULL OR lease_until<=?)")) {
                     update.setString(1, owner);
                     update.setLong(2, now + durationMillis);
                     update.setLong(3, now);
-                    if (update.executeUpdate() != 1) throw new WriterBusyException();
+                    if (update.executeUpdate() != 1) {
+                        throw new WriterBusyException();
+                    }
                 }
                 long fence;
-                try (Statement query = shortQuery(scope.connection()); ResultSet rows = query.executeQuery(
-                        "SELECT fence FROM " + table("write_coordination") + " WHERE id=1")) {
+                try (Statement query = shortQuery(scope.connection());
+                        ResultSet rows =
+                                query.executeQuery(
+                                        "SELECT fence FROM "
+                                                + table("write_coordination")
+                                                + " WHERE id=1")) {
                     rows.next();
                     fence = rows.getLong(1);
                 }
@@ -366,8 +548,12 @@ public final class LineageRepositoryImpl implements LineageRepository {
     public boolean renewWrite(WriteLease lease) {
         try (CoordinationJdbcScope scope = coordination()) {
             long now = databaseMillis(scope.connection());
-            try (PreparedStatement update = shortQuery(scope.connection(), "UPDATE " + table("write_coordination")
-                    + " SET lease_until=? WHERE id=1 AND owner=? AND fence=? AND lease_until>?")) {
+            try (PreparedStatement update =
+                    shortQuery(
+                            scope.connection(),
+                            "UPDATE "
+                                    + table("write_coordination")
+                                    + " SET lease_until=? WHERE id=1 AND owner=? AND fence=? AND lease_until>?")) {
                 update.setLong(1, now + lease.durationMillis());
                 update.setString(2, lease.owner());
                 update.setLong(3, lease.fencingToken());
@@ -381,8 +567,13 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     @Override
     public void releaseWrite(WriteLease lease) {
-        try (CoordinationJdbcScope scope = coordination(); PreparedStatement update = shortQuery(scope.connection(), 
-                "UPDATE " + table("write_coordination") + " SET owner=NULL,lease_until=0 WHERE id=1 AND owner=? AND fence=?")) {
+        try (CoordinationJdbcScope scope = coordination();
+                PreparedStatement update =
+                        shortQuery(
+                                scope.connection(),
+                                "UPDATE "
+                                        + table("write_coordination")
+                                        + " SET owner=NULL,lease_until=0 WHERE id=1 AND owner=? AND fence=?")) {
             update.setString(1, lease.owner());
             update.setLong(2, lease.fencingToken());
             update.executeUpdate();
@@ -391,42 +582,71 @@ public final class LineageRepositoryImpl implements LineageRepository {
         }
     }
 
-    private void lockWriter(Connection connection, WriteLease lease, DatabaseRevision expected) throws SQLException {
+    private void lockWriter(Connection connection, WriteLease lease, DatabaseRevision expected)
+            throws SQLException {
         long now = databaseMillis(connection);
         // 整个发布事务期间锁定该行，避免当前事务仍在提交时，
         // 接管实例已获取新的 fencing token 并开始写入。
-        try (PreparedStatement lock = shortQuery(connection, "UPDATE " + table("write_coordination")
-                + " SET lease_until=? WHERE id=1 AND owner=? AND fence=? AND lease_until>?")) {
+        try (PreparedStatement lock =
+                shortQuery(
+                        connection,
+                        "UPDATE "
+                                + table("write_coordination")
+                                + " SET lease_until=? WHERE id=1 AND owner=? AND fence=? AND lease_until>?")) {
             lock.setLong(1, now + lease.durationMillis());
             lock.setString(2, lease.owner());
             lock.setLong(3, lease.fencingToken());
             lock.setLong(4, now);
-            if (lock.executeUpdate() != 1) throw new IllegalStateException("数据写入资格已失效，请重新读取数据后重试。");
+            if (lock.executeUpdate() != 1) {
+                throw new IllegalStateException("数据写入资格已失效，请重新读取数据后重试。");
+            }
         }
-        if (!expected.equals(revision(connection))) throw new IllegalStateException("数据库数据已变化，请刷新后重试。");
+        if (!expected.equals(revision(connection))) {
+            throw new IllegalStateException("数据库数据已变化，请刷新后重试。");
+        }
     }
 
-    private DatabaseRevision advanceRevision(Connection connection, DatabaseRevision expected, WriteLease lease,
-                                              boolean documentsChanged, long catalogVersion) throws SQLException {
-        DatabaseRevision next = new DatabaseRevision(expected.epoch(), expected.revision() + 1,
-                expected.documentRevision() + (documentsChanged ? 1 : 0), catalogVersion, UUID.randomUUID().toString());
-        try (PreparedStatement update = connection.prepareStatement("UPDATE " + table("data_state")
-                + " SET revision=?,document_revision=?,publication_id=? WHERE id=1 AND epoch=? AND revision=? AND publication_id=?")) {
+    private DatabaseRevision advanceRevision(
+            Connection connection,
+            DatabaseRevision expected,
+            WriteLease lease,
+            boolean documentsChanged,
+            long catalogVersion)
+            throws SQLException {
+        DatabaseRevision next =
+                new DatabaseRevision(
+                        expected.epoch(),
+                        expected.revision() + 1,
+                        expected.documentRevision() + (documentsChanged ? 1 : 0),
+                        catalogVersion,
+                        UUID.randomUUID().toString());
+        try (PreparedStatement update =
+                connection.prepareStatement(
+                        "UPDATE "
+                                + table("data_state")
+                                + " SET revision=?,document_revision=?,publication_id=? WHERE id=1 AND epoch=? AND revision=? AND publication_id=?")) {
             update.setLong(1, next.revision());
             update.setLong(2, next.documentRevision());
             update.setString(3, next.publicationId());
             update.setString(4, expected.epoch());
             update.setLong(5, expected.revision());
             update.setString(6, expected.publicationId());
-            if (update.executeUpdate() != 1) throw new IllegalStateException("Database publication changed");
+            if (update.executeUpdate() != 1) {
+                throw new IllegalStateException("Database publication changed");
+            }
         }
         insertPublication(connection, lease, next);
         return next;
     }
 
-    private void insertPublication(Connection connection, WriteLease lease, DatabaseRevision next) throws SQLException {
-        try (PreparedStatement insert = shortQuery(connection, "INSERT INTO " + table("operation_publications")
-                + "(operation_id,epoch,revision,document_revision,catalog_version,publication_id) VALUES (?,?,?,?,?,?)")) {
+    private void insertPublication(Connection connection, WriteLease lease, DatabaseRevision next)
+            throws SQLException {
+        try (PreparedStatement insert =
+                shortQuery(
+                        connection,
+                        "INSERT INTO "
+                                + table("operation_publications")
+                                + "(operation_id,epoch,revision,document_revision,catalog_version,publication_id) VALUES (?,?,?,?,?,?)")) {
             insert.setString(1, lease.owner());
             insert.setString(2, next.epoch());
             insert.setLong(3, next.revision());
@@ -457,13 +677,23 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     @Override
     public DatabaseRevision committedRevision(String operationId) {
-        try (CoordinationJdbcScope scope = coordination(); PreparedStatement query = shortQuery(scope.connection(), 
-                "SELECT epoch,revision,document_revision,catalog_version,publication_id FROM "
-                        + table("operation_publications") + " WHERE operation_id=?")) {
+        try (CoordinationJdbcScope scope = coordination();
+                PreparedStatement query =
+                        shortQuery(
+                                scope.connection(),
+                                "SELECT epoch,revision,document_revision,catalog_version,publication_id FROM "
+                                        + table("operation_publications")
+                                        + " WHERE operation_id=?")) {
             query.setString(1, operationId);
             try (ResultSet rows = query.executeQuery()) {
-                return rows.next() ? new DatabaseRevision(rows.getString(1), rows.getLong(2), rows.getLong(3),
-                        rows.getLong(4), rows.getString(5)) : null;
+                return rows.next()
+                        ? new DatabaseRevision(
+                                rows.getString(1),
+                                rows.getLong(2),
+                                rows.getLong(3),
+                                rows.getLong(4),
+                                rows.getString(5))
+                        : null;
             }
         } catch (SQLException exception) {
             throw failure("Cannot reconcile database publication", exception);
@@ -479,8 +709,13 @@ public final class LineageRepositoryImpl implements LineageRepository {
     @Override
     public LineageSharedRecordDO sharedRecord(String kind, String id) {
         sharedKind(kind);
-        try (CoordinationJdbcScope scope = coordination(); PreparedStatement query = shortQuery(scope.connection(), 
-                "SELECT id,version,payload,updated_at,expires_at FROM " + table("shared_records") + " WHERE kind=? AND id=?")) {
+        try (CoordinationJdbcScope scope = coordination();
+                PreparedStatement query =
+                        shortQuery(
+                                scope.connection(),
+                                "SELECT id,version,payload,updated_at,expires_at FROM "
+                                        + table("shared_records")
+                                        + " WHERE kind=? AND id=?")) {
             query.setString(1, kind);
             query.setString(2, id);
             long now = databaseMillis(scope.connection());
@@ -492,25 +727,41 @@ public final class LineageRepositoryImpl implements LineageRepository {
         }
     }
 
-    private LineageSharedRecordDO sharedRecord(String kind, ResultSet rows, long now) throws SQLException, JsonProcessingException {
-        return new LineageSharedRecordDO(kind, rows.getString(1), rows.getLong(2),
-                json.readValue(rows.getString(3), new TypeReference<Map<String, Object>>() { }),
-                rows.getLong(4), rows.getLong(5), now);
+    private LineageSharedRecordDO sharedRecord(String kind, ResultSet rows, long now)
+            throws SQLException, JsonProcessingException {
+        return new LineageSharedRecordDO(
+                kind,
+                rows.getString(1),
+                rows.getLong(2),
+                json.readValue(rows.getString(3), new TypeReference<Map<String, Object>>() {}),
+                rows.getLong(4),
+                rows.getLong(5),
+                now);
     }
 
     @Override
     public List<LineageSharedRecordDO> sharedRecords(String kind, boolean activeOnly, int limit) {
         sharedKind(kind);
-        if (limit < 1 || limit > 5000) throw new IllegalArgumentException("Invalid shared record page size");
-        try (CoordinationJdbcScope scope = coordination(); PreparedStatement query = shortQuery(scope.connection(), 
-                "SELECT id,version,payload,updated_at,expires_at FROM " + table("shared_records")
-                        + " WHERE kind=?" + (activeOnly ? " AND active=1" : "") + " ORDER BY updated_at DESC,id LIMIT ?")) {
+        if (limit < 1 || limit > 5000) {
+            throw new IllegalArgumentException("Invalid shared record page size");
+        }
+        try (CoordinationJdbcScope scope = coordination();
+                PreparedStatement query =
+                        shortQuery(
+                                scope.connection(),
+                                "SELECT id,version,payload,updated_at,expires_at FROM "
+                                        + table("shared_records")
+                                        + " WHERE kind=?"
+                                        + (activeOnly ? " AND active=1" : "")
+                                        + " ORDER BY updated_at DESC,id LIMIT ?")) {
             query.setString(1, kind);
             query.setInt(2, limit);
             long now = databaseMillis(scope.connection());
             List<LineageSharedRecordDO> result = new ArrayList<>();
             try (ResultSet rows = query.executeQuery()) {
-                while (rows.next()) result.add(sharedRecord(kind, rows, now));
+                while (rows.next()) {
+                    result.add(sharedRecord(kind, rows, now));
+                }
             }
             return List.copyOf(result);
         } catch (SQLException | JsonProcessingException exception) {
@@ -521,17 +772,25 @@ public final class LineageRepositoryImpl implements LineageRepository {
     @Override
     public List<LineageSharedRecordDO> expiredSharedRecords(String kind, int limit) {
         sharedKind(kind);
-        if (limit < 1 || limit > 100) throw new IllegalArgumentException("Invalid expiration page size");
-        try (CoordinationJdbcScope scope = coordination(); PreparedStatement query = shortQuery(scope.connection(), 
-                "SELECT id,version,payload,updated_at,expires_at FROM " + table("shared_records")
-                        + " WHERE kind=? AND active=0 AND expires_at>0 AND expires_at<=? ORDER BY expires_at LIMIT ?")) {
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("Invalid expiration page size");
+        }
+        try (CoordinationJdbcScope scope = coordination();
+                PreparedStatement query =
+                        shortQuery(
+                                scope.connection(),
+                                "SELECT id,version,payload,updated_at,expires_at FROM "
+                                        + table("shared_records")
+                                        + " WHERE kind=? AND active=0 AND expires_at>0 AND expires_at<=? ORDER BY expires_at LIMIT ?")) {
             long now = databaseMillis(scope.connection());
             query.setString(1, kind);
             query.setLong(2, now);
             query.setInt(3, limit);
             List<LineageSharedRecordDO> result = new ArrayList<>();
             try (ResultSet rows = query.executeQuery()) {
-                while (rows.next()) result.add(sharedRecord(kind, rows, now));
+                while (rows.next()) {
+                    result.add(sharedRecord(kind, rows, now));
+                }
             }
             return List.copyOf(result);
         } catch (SQLException | JsonProcessingException exception) {
@@ -540,34 +799,63 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     @Override
-    public LineageSharedRecordDO createSharedRecord(String kind, String id, Map<String, Object> data, boolean active,
-                                           long reservedBytes, long ttlMillis, int maxActive, long maxReservedBytes) {
+    public LineageSharedRecordDO createSharedRecord(
+            String kind,
+            String id,
+            Map<String, Object> data,
+            boolean active,
+            long reservedBytes,
+            LineageSharedRecordLimitsDO limits) {
         sharedKind(kind);
-        if (id == null || !id.matches("[A-Za-z0-9:_-]{1,200}") || reservedBytes < 0 || ttlMillis < 0
-                || maxActive < 0 || maxReservedBytes < 0) throw new IllegalArgumentException("Invalid shared record limits");
+        if (id == null
+                || !id.matches("[A-Za-z0-9:_-]{1,200}")
+                || reservedBytes < 0
+                || limits.ttlMillis() < 0
+                || limits.maxActive() < 0
+                || limits.maxReservedBytes() < 0) {
+            throw new IllegalArgumentException("Invalid shared record limits");
+        }
         try (CoordinationJdbcScope scope = coordination()) {
             scope.connection().setAutoCommit(false);
             try {
-                try (PreparedStatement lock = shortQuery(scope.connection(), "UPDATE " + table("shared_record_locks")
-                        + " SET generation=generation+1 WHERE kind=?")) {
+                try (PreparedStatement lock =
+                        shortQuery(
+                                scope.connection(),
+                                "UPDATE "
+                                        + table("shared_record_locks")
+                                        + " SET generation=generation+1 WHERE kind=?")) {
                     lock.setString(1, kind);
-                    if (lock.executeUpdate() != 1) throw new LineageStorageException("Shared record lock is missing");
+                    if (lock.executeUpdate() != 1) {
+                        throw new LineageStorageException("Shared record lock is missing");
+                    }
                 }
-                try (PreparedStatement query = shortQuery(scope.connection(), "SELECT COUNT(*),COALESCE(SUM(reserved_bytes),0) FROM "
-                        + table("shared_records") + " WHERE kind=? AND active=1")) {
+                try (PreparedStatement query =
+                        shortQuery(
+                                scope.connection(),
+                                "SELECT COUNT(*),COALESCE(SUM(reserved_bytes),0) FROM "
+                                        + table("shared_records")
+                                        + " WHERE kind=? AND active=1")) {
                     query.setString(1, kind);
                     try (ResultSet rows = query.executeQuery()) {
                         rows.next();
-                        if (active && ((maxActive > 0 && rows.getLong(1) >= maxActive)
-                                || (maxReservedBytes > 0 && rows.getLong(2) + reservedBytes > maxReservedBytes))) {
+                        if (active
+                                && ((limits.maxActive() > 0
+                                                && rows.getLong(1) >= limits.maxActive())
+                                        || (limits.maxReservedBytes() > 0
+                                                && rows.getLong(2) + reservedBytes
+                                                        > limits.maxReservedBytes()))) {
                             throw new IllegalStateException("共享任务或暂存额度已用满，请等待已有批次完成。");
                         }
                     }
                 }
                 long now = databaseMillis(scope.connection());
-                long expires = ttlMillis == 0 ? 0 : Math.addExact(now, ttlMillis);
-                try (PreparedStatement insert = shortQuery(scope.connection(), "INSERT INTO " + table("shared_records")
-                        + "(kind,id,version,payload,active,reserved_bytes,updated_at,expires_at) VALUES (?,?,1,?,?,?,?,?)")) {
+                long expires = limits.ttlMillis() == 0 ? 0 : Math.addExact(now, limits.ttlMillis());
+                try (PreparedStatement insert =
+                        shortQuery(
+                                scope.connection(),
+                                "INSERT INTO "
+                                        + table("shared_records")
+                                        + "(kind,id,version,payload,active,reserved_bytes,updated_at,expires_at) VALUES (?,?,1,?,?,?,?,?)")) {
                     insert.setString(1, kind);
                     insert.setString(2, id);
                     insert.setString(3, json.writeValueAsString(data));
@@ -589,16 +877,26 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     @Override
-    public LineageSharedRecordDO updateSharedRecord(LineageSharedRecordDO expected, Map<String, Object> data, boolean active,
-                                           long reservedBytes, long ttlMillis) {
+    public LineageSharedRecordDO updateSharedRecord(
+            LineageSharedRecordDO expected,
+            Map<String, Object> data,
+            boolean active,
+            long reservedBytes,
+            long ttlMillis) {
         sharedKind(expected.kind());
-        if (reservedBytes < 0 || ttlMillis < 0) throw new IllegalArgumentException("Invalid shared record limits");
+        if (reservedBytes < 0 || ttlMillis < 0) {
+            throw new IllegalArgumentException("Invalid shared record limits");
+        }
         try (CoordinationJdbcScope scope = coordination()) {
             long now = databaseMillis(scope.connection());
             long expires = ttlMillis == 0 ? 0 : Math.addExact(now, ttlMillis);
-            try (PreparedStatement update = shortQuery(scope.connection(), "UPDATE " + table("shared_records")
-                    + " SET version=version+1,payload=?,active=?,reserved_bytes=?,updated_at=?,expires_at=? WHERE kind=? AND id=? AND version=?"
-                    + " AND reserved_bytes>=? AND (active=1 OR ?=0)")) {
+            try (PreparedStatement update =
+                    shortQuery(
+                            scope.connection(),
+                            "UPDATE "
+                                    + table("shared_records")
+                                    + " SET version=version+1,payload=?,active=?,reserved_bytes=?,updated_at=?,expires_at=? WHERE kind=? AND id=? AND version=?"
+                                    + " AND reserved_bytes>=? AND (active=1 OR ?=0)")) {
                 update.setString(1, json.writeValueAsString(data));
                 update.setInt(2, active ? 1 : 0);
                 update.setLong(3, reservedBytes);
@@ -609,8 +907,17 @@ public final class LineageRepositoryImpl implements LineageRepository {
                 update.setLong(8, expected.version());
                 update.setLong(9, reservedBytes);
                 update.setInt(10, active ? 1 : 0);
-                if (update.executeUpdate() != 1) throw new IllegalStateException("共享状态已变化，请刷新后重试。");
-                return new LineageSharedRecordDO(expected.kind(), expected.id(), expected.version() + 1, data, now, expires, now);
+                if (update.executeUpdate() != 1) {
+                    throw new IllegalStateException("共享状态已变化，请刷新后重试。");
+                }
+                return new LineageSharedRecordDO(
+                        expected.kind(),
+                        expected.id(),
+                        expected.version() + 1,
+                        data,
+                        now,
+                        expires,
+                        now);
             }
         } catch (SQLException | JsonProcessingException exception) {
             throw failure("Cannot update shared control state", exception);
@@ -620,8 +927,13 @@ public final class LineageRepositoryImpl implements LineageRepository {
     @Override
     public boolean deleteSharedRecord(LineageSharedRecordDO expected) {
         sharedKind(expected.kind());
-        try (CoordinationJdbcScope scope = coordination(); PreparedStatement delete = shortQuery(scope.connection(), 
-                "DELETE FROM " + table("shared_records") + " WHERE kind=? AND id=? AND version=?")) {
+        try (CoordinationJdbcScope scope = coordination();
+                PreparedStatement delete =
+                        shortQuery(
+                                scope.connection(),
+                                "DELETE FROM "
+                                        + table("shared_records")
+                                        + " WHERE kind=? AND id=? AND version=?")) {
             delete.setString(1, expected.kind());
             delete.setString(2, expected.id());
             delete.setLong(3, expected.version());
@@ -636,14 +948,19 @@ public final class LineageRepositoryImpl implements LineageRepository {
             if (!(cause instanceof SQLException sqlException)) {
                 continue;
             }
-            for (SQLException current = sqlException; current != null; current = current.getNextException()) {
+            for (SQLException current = sqlException;
+                    current != null;
+                    current = current.getNextException()) {
                 if (current instanceof SQLRecoverableException
                         || current instanceof SQLTransientConnectionException) {
                     return true;
                 }
                 String state = current.getSQLState();
-                if (state != null && (state.startsWith("08")
-                        || state.equals("57P01") || state.equals("57P02") || state.equals("57P03"))) {
+                if (state != null
+                        && (state.startsWith("08")
+                                || state.equals("57P01")
+                                || state.equals("57P02")
+                                || state.equals("57P03"))) {
                     return true;
                 }
             }
@@ -653,69 +970,105 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     @Override
     public TableNameMapper loadTableNameMapper(Supplier<TableNameMapper> fallback) {
-        return transact(writeTransactions, () -> {
-            try (Connection connection = connection()) {
-                long version = catalogVersion(connection);
-                TableNameMapper loaded = loadMappings(version == 0 ? TableNameMapper.empty() : catalogRelease(connection, version).mapper());
-                return version == 0 && loaded.mappings().isEmpty() ? fallback.get() : loaded;
-            } catch (Exception exception) { throw failure("Cannot load table mappings", exception); }
-        });
+        return transact(
+                writeTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        long version = catalogVersion(connection);
+                        TableNameMapper loaded =
+                                loadMappings(
+                                        version == 0
+                                                ? TableNameMapper.empty()
+                                                : catalogRelease(connection, version).mapper());
+                        return version == 0 && loaded.mappings().isEmpty()
+                                ? fallback.get()
+                                : loaded;
+                    } catch (Exception exception) {
+                        throw failure("Cannot load table mappings", exception);
+                    }
+                });
     }
 
     @Override
-    public TableNameMapper loadTableNameMapper(DatabaseRevision expected, TableNameMapper settings) {
-        return transact(snapshotTransactions, () -> {
-            try (Connection connection = connection()) {
-                if (!expected.equals(revision(connection))) throw new LineageReadVersionException();
-                return loadMappings(settings);
-            } catch (SQLException | JsonProcessingException exception) {
-                throw failure("Cannot read current table mappings", exception);
-            }
-        });
+    public TableNameMapper loadTableNameMapper(
+            DatabaseRevision expected, TableNameMapper settings) {
+        return transact(
+                snapshotTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        if (!expected.equals(revision(connection))) {
+                            throw new LineageReadVersionException();
+                        }
+                        return loadMappings(settings);
+                    } catch (SQLException | JsonProcessingException exception) {
+                        throw failure("Cannot read current table mappings", exception);
+                    }
+                });
     }
 
     private TableNameMapper loadMappings(TableNameMapper settings) throws JsonProcessingException {
-        Map<String,String> mappings = new LinkedHashMap<>();
-        Map<String,Collection<String>> sheets = new LinkedHashMap<>();
+        Map<String, String> mappings = new LinkedHashMap<>();
+        Map<String, Collection<String>> sheets = new LinkedHashMap<>();
         for (var row : mapper.mappings(table("fsis_table_mappings"))) {
             mappings.put(row.sourceTable(), row.targetTable());
-            sheets.put(row.sourceTable(), json.readValue(row.sourceSheets(), new TypeReference<List<String>>() { }));
+            sheets.put(
+                    row.sourceTable(),
+                    json.readValue(row.sourceSheets(), new TypeReference<List<String>>() {}));
         }
         var summary = settings.summary();
-        return new TableNameMapper(mappings, sheets, text(summary.get("workbook")), text(summary.get("fingerprint")),
-                "database", (String) summary.get("initialized_at"));
+        return new TableNameMapper(
+                mappings,
+                sheets,
+                text(summary.get("workbook")),
+                text(summary.get("fingerprint")),
+                "database",
+                (String) summary.get("initialized_at"));
     }
 
     @Override
     public NameDictionary loadNameDictionary(Supplier<NameDictionary> fallback) {
-        return transact(writeTransactions, () -> {
-            try (Connection connection = connection()) {
-                long version = catalogVersion(connection);
-                return version == 0 ? fallback.get() : catalogRelease(connection, version).dictionary();
-            } catch (Exception exception) { throw failure("Cannot load name dictionary", exception); }
-        });
+        return transact(
+                writeTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        long version = catalogVersion(connection);
+                        return version == 0
+                                ? fallback.get()
+                                : catalogRelease(connection, version).dictionary();
+                    } catch (Exception exception) {
+                        throw failure("Cannot load name dictionary", exception);
+                    }
+                });
     }
 
     @Override
     public long initializeCatalog(CatalogBundle initial) {
-        return transact(writeTransactions, () -> {
-        try (Connection connection = connection()) {
+        return transact(
+                writeTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
 
-            long version = catalogVersion(connection);
-            if (version == 0 && (!initial.mapper().mappings().isEmpty() || !initial.dictionary().entries().isEmpty())) {
-                advanceCatalogVersion(connection, 0);
-                clearTable(connection, "fsis_table_mappings");
-                initializeMappings(connection, initial.mapper());
-                insertCatalogRelease(connection, 1, initial, "Initial database catalog / migration baseline");
-                mapper.deletePreviousCatalogs(table("catalog_releases"), 1);
-                version = 1;
-            }
+                        long version = catalogVersion(connection);
+                        if (version == 0
+                                && (!initial.mapper().mappings().isEmpty()
+                                        || !initial.dictionary().entries().isEmpty())) {
+                            advanceCatalogVersion(connection, 0);
+                            clearTable(connection, "fsis_table_mappings");
+                            initializeMappings(connection, initial.mapper());
+                            insertCatalogRelease(
+                                    connection,
+                                    1,
+                                    initial,
+                                    "Initial database catalog / migration baseline");
+                            mapper.deletePreviousCatalogs(table("catalog_releases"), 1);
+                            version = 1;
+                        }
 
-            return version;
-        } catch (SQLException | JsonProcessingException exception) {
-            throw failure("Cannot initialize catalog history", exception);
-        }
-        });
+                        return version;
+                    } catch (SQLException | JsonProcessingException exception) {
+                        throw failure("Cannot initialize catalog history", exception);
+                    }
+                });
     }
 
     @Override
@@ -723,7 +1076,9 @@ public final class LineageRepositoryImpl implements LineageRepository {
         WriteLease lease = acquireWrite(UUID.randomUUID().toString(), 120000);
         try {
             DatabaseRevision expected = revision();
-            if (expected.catalogVersion() != expectedVersion) throw new IllegalStateException("Catalog changed; preview again");
+            if (expected.catalogVersion() != expectedVersion) {
+                throw new IllegalStateException("Catalog changed; preview again");
+            }
             return publishCatalog(next, note, lease, expected).catalogVersion();
         } finally {
             releaseWriteQuietly(lease);
@@ -731,74 +1086,126 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     @Override
-    public DatabaseRevision publishCatalog(CatalogBundle next, String note,
-                                           WriteLease lease, DatabaseRevision expected) {
+    public DatabaseRevision publishCatalog(
+            CatalogBundle next, String note, WriteLease lease, DatabaseRevision expected) {
         return publishCatalog(next, note, lease, expected, null);
     }
 
     @Override
-    public DatabaseRevision publishCatalog(CatalogBundle next, String note,
-            WriteLease lease, DatabaseRevision expected,
+    public DatabaseRevision publishCatalog(
+            CatalogBundle next,
+            String note,
+            WriteLease lease,
+            DatabaseRevision expected,
             MappedLineageGraph queryProjection) {
-        return publishCatalog(next,note,lease,expected,queryProjection,()->{});
+        return publishCatalog(next, note, lease, expected, queryProjection, () -> {});
     }
 
-    @Override public DatabaseRevision publishCatalog(CatalogBundle next,String note,
-            WriteLease lease,DatabaseRevision expected,MappedLineageGraph queryProjection,Runnable checkpoint) {
-        return transact(writeTransactions, () -> {
-        checkpoint.run();
-        long expectedVersion = expected.catalogVersion();
-        try (Connection connection = connection()) {
+    @Override
+    public DatabaseRevision publishCatalog(
+            CatalogBundle next,
+            String note,
+            WriteLease lease,
+            DatabaseRevision expected,
+            MappedLineageGraph queryProjection,
+            Runnable checkpoint) {
+        return transact(
+                writeTransactions,
+                () -> {
+                    checkpoint.run();
+                    long expectedVersion = expected.catalogVersion();
+                    try (Connection connection = connection()) {
 
-            lockWriter(connection, lease, expected);
-            advanceCatalogVersion(connection, expectedVersion);
-            clearTable(connection, "fsis_table_mappings");
-            initializeMappings(connection, next.mapper());
-            insertCatalogRelease(connection, expectedVersion + 1, next, note);
-            mapper.deletePreviousCatalogs(table("catalog_releases"), expectedVersion + 1);
-            DatabaseRevision published = advanceRevision(connection, expected, lease, false, expectedVersion + 1);
-            if (queryProjection != null) new LineageQueryProjectionWriter(connection, importMapper, json, this::table, backend.equals("gaussdb")).write(queryProjection, published,checkpoint);
-            checkpoint.run();
+                        lockWriter(connection, lease, expected);
+                        advanceCatalogVersion(connection, expectedVersion);
+                        clearTable(connection, "fsis_table_mappings");
+                        initializeMappings(connection, next.mapper());
+                        insertCatalogRelease(connection, expectedVersion + 1, next, note);
+                        mapper.deletePreviousCatalogs(
+                                table("catalog_releases"), expectedVersion + 1);
+                        DatabaseRevision published =
+                                advanceRevision(
+                                        connection, expected, lease, false, expectedVersion + 1);
+                        if (queryProjection != null) {
+                            new LineageQueryProjectionWriter(
+                                            connection,
+                                            importMapper,
+                                            json,
+                                            this::table,
+                                            backend.equals("gaussdb"))
+                                    .write(queryProjection, published, checkpoint);
+                        }
+                        checkpoint.run();
 
-
-            return published;
-        } catch (SQLException | JsonProcessingException exception) {
-            throw failure("Cannot publish catalog", exception);
-        }
-        });
+                        return published;
+                    } catch (SQLException | JsonProcessingException exception) {
+                        throw failure("Cannot publish catalog", exception);
+                    }
+                });
     }
 
-    private CatalogBundle catalogRelease(Connection connection, long version) throws SQLException, JsonProcessingException {
+    private CatalogBundle catalogRelease(Connection connection, long version)
+            throws SQLException, JsonProcessingException {
         var row = mapper.catalogRelease(table("catalog_releases"), version);
-        if (row == null) throw new IllegalArgumentException("Unknown catalog version: " + version);
-        CatalogBundle release = CatalogBundle.restore(json.readValue(row.payload(), new TypeReference<Map<String, Object>>() { }));
+        if (row == null) {
+            throw new IllegalArgumentException("Unknown catalog version: " + version);
+        }
+        CatalogBundle release =
+                CatalogBundle.restore(
+                        json.readValue(row.payload(), new TypeReference<Map<String, Object>>() {}));
         TableNameMapper mappings = release.mapper();
         Map<String, Collection<String>> sheets = new LinkedHashMap<>();
-        for (String source : mappings.mappings().keySet()) sheets.put(source, mappings.sheets(source));
-        TableNameMapper loaded = new TableNameMapper(mappings.mappings(), sheets,
-                text(mappings.summary().get("workbook")), text(mappings.summary().get("fingerprint")), "database",
-                row.mappingInitializedAt() == null ? null : row.mappingInitializedAt().toInstant().toString());
+        for (String source : mappings.mappings().keySet()) {
+            sheets.put(source, mappings.sheets(source));
+        }
+        TableNameMapper loaded =
+                new TableNameMapper(
+                        mappings.mappings(),
+                        sheets,
+                        text(mappings.summary().get("workbook")),
+                        text(mappings.summary().get("fingerprint")),
+                        "database",
+                        row.mappingInitializedAt() == null
+                                ? null
+                                : row.mappingInitializedAt().toInstant().toString());
         return new CatalogBundle(loaded, release.dictionary(), release.metadata());
     }
 
     private long catalogVersion(Connection connection) throws SQLException {
         Long version = mapper.catalogVersion(table("data_state"));
-        if (version == null) throw new LineageStorageException("Catalog version is missing");
+        if (version == null) {
+            throw new LineageStorageException("Catalog version is missing");
+        }
         return version;
     }
 
     private void advanceCatalogVersion(Connection connection, long expected) throws SQLException {
-        if (mapper.advanceCatalog(table("data_state"), expected) != 1)
-            throw new IllegalStateException("Catalog changed in the database; restart this instance and preview again");
+        if (mapper.advanceCatalog(table("data_state"), expected) != 1) {
+            throw new IllegalStateException(
+                    "Catalog changed in the database; restart this instance and preview again");
+        }
     }
 
-    private void insertCatalogRelease(Connection connection, long version, CatalogBundle bundle, String note)
+    private void insertCatalogRelease(
+            Connection connection, long version, CatalogBundle bundle, String note)
             throws SQLException, JsonProcessingException {
         Timestamp now = Timestamp.from(Instant.now());
-        mapper.insertCatalog(table("catalog_releases"), new LineageCatalogReleaseEntity(version, nullable(note),
-                now, json.writeValueAsString(result("name_entries", bundle.dictionary().entries().size(),
-                "mapping_entries", bundle.mapper().mappings().size(), "fingerprint", bundle.fingerprint())),
-                json.writeValueAsString(bundle.content()), version == 0 ? null : now));
+        mapper.insertCatalog(
+                table("catalog_releases"),
+                new LineageCatalogReleaseEntity(
+                        version,
+                        nullable(note),
+                        now,
+                        json.writeValueAsString(
+                                result(
+                                        "name_entries",
+                                        bundle.dictionary().entries().size(),
+                                        "mapping_entries",
+                                        bundle.mapper().mappings().size(),
+                                        "fingerprint",
+                                        bundle.fingerprint())),
+                        json.writeValueAsString(bundle.content()),
+                        version == 0 ? null : now));
     }
 
     private void clearTable(Connection connection, String name) throws SQLException {
@@ -807,12 +1214,14 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     @Override
     public void replaceAll(List<LineageStoredDocumentDO> documents, LineageGraph graph) {
-        replaceAll(documents, graph, ignored -> { });
+        replaceAll(documents, graph, ignored -> {});
     }
 
     @Override
-    public void replaceAll(List<LineageStoredDocumentDO> documents, LineageGraph graph,
-                           Consumer<ImportProgress> progress) {
+    public void replaceAll(
+            List<LineageStoredDocumentDO> documents,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress) {
         WriteLease lease = acquireWrite(UUID.randomUUID().toString(), 120000);
         try {
             replaceAll(documents, graph, progress, lease, revision());
@@ -830,111 +1239,196 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     @Override
-    public DatabaseRevision replaceAll(List<LineageStoredDocumentDO> documents, LineageGraph graph,
-                                       Consumer<ImportProgress> progress, WriteLease lease, DatabaseRevision expected) {
-        return transact(writeTransactions, () -> {
-        long started = System.nanoTime();
-        logWriteMemory("start", started, documents.size());
-        progress.accept(new ImportProgress("writing", 0, 0, "", "正在准备写入数据"));
-        try (Connection connection = connection()) {
+    public DatabaseRevision replaceAll(
+            List<LineageStoredDocumentDO> documents,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected) {
+        return transact(
+                writeTransactions,
+                () -> {
+                    long started = System.nanoTime();
+                    logWriteMemory("start", started, documents.size());
+                    progress.accept(new ImportProgress("writing", 0, 0, "", "正在准备写入数据"));
+                    try (Connection connection = connection()) {
 
-            lockWriter(connection, lease, expected);
-            deleteProjection(connection);
-            progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入文档"));
-            insertDocuments(connection, documents);
-            logWriteMemory("documents", started, documents.size());
-            progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入表和字段"));
-            insertEntities(connection, graph.streamEntityRecordsForStorage().iterator());
-            logWriteMemory("entities", started, documents.size());
-            progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入加工定义"));
-            insertDerivations(connection, graph.streamDerivationRecordsForStorage().iterator());
-            logWriteMemory("derivations", started, documents.size());
-            progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入血缘关系"));
-            insertRelations(connection, graph.streamRelationRecordsForStorage().iterator());
-            logWriteMemory("relations", started, documents.size());
-            progress.accept(new ImportProgress("writing", 0, 0, "", "正在保存数据提示和导入记录"));
-            insertIssues(connection, graph.issues());
-            DatabaseRevision published = advanceRevision(connection, expected, lease, true, expected.catalogVersion());
-            progress.accept(new ImportProgress("committing", 0, 0, "", "正在提交数据，请等待完成"));
-            logWriteMemory("commit-ready", started, documents.size());
+                        lockWriter(connection, lease, expected);
+                        deleteProjection(connection);
+                        progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入文档"));
+                        insertDocuments(connection, documents);
+                        logWriteMemory("documents", started, documents.size());
+                        progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入表和字段"));
+                        insertEntities(
+                                connection, graph.streamEntityRecordsForStorage().iterator());
+                        logWriteMemory("entities", started, documents.size());
+                        progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入加工定义"));
+                        insertDerivations(
+                                connection, graph.streamDerivationRecordsForStorage().iterator());
+                        logWriteMemory("derivations", started, documents.size());
+                        progress.accept(new ImportProgress("writing", 0, 0, "", "正在写入血缘关系"));
+                        insertRelations(
+                                connection, graph.streamRelationRecordsForStorage().iterator());
+                        logWriteMemory("relations", started, documents.size());
+                        progress.accept(new ImportProgress("writing", 0, 0, "", "正在保存数据提示和导入记录"));
+                        insertIssues(connection, graph.issues());
+                        DatabaseRevision published =
+                                advanceRevision(
+                                        connection,
+                                        expected,
+                                        lease,
+                                        true,
+                                        expected.catalogVersion());
+                        progress.accept(new ImportProgress("committing", 0, 0, "", "正在提交数据，请等待完成"));
+                        logWriteMemory("commit-ready", started, documents.size());
 
-            return published;
-        } catch (Exception exception) {
-            if (exception instanceof IllegalStateException conflict) throw conflict;
-            throw failure("Cannot commit lineage import", exception);
-        }
-        });
+                        return published;
+                    } catch (Exception exception) {
+                        if (exception instanceof IllegalStateException conflict) {
+                            throw conflict;
+                        }
+                        throw failure("Cannot commit lineage import", exception);
+                    }
+                });
     }
 
     private static void logWriteMemory(String stage, long started, int documents) {
         Runtime runtime = Runtime.getRuntime();
-        LOG.info("Lineage write stage={} documents={} elapsed_ms={} heap_used_mib={} batch_rows={} batch_parameter_mib={}",
-                stage, documents, (System.nanoTime() - started) / 1_000_000L,
+        LOG.info(
+                "Lineage write stage={} documents={} elapsed_ms={} heap_used_mib={} batch_rows={} batch_parameter_mib={}",
+                stage,
+                documents,
+                (System.nanoTime() - started) / 1_000_000L,
                 (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024,
-                BoundedJdbcBatch.MAX_ROWS, BoundedJdbcBatch.MAX_BYTES / 1024 / 1024);
+                BoundedJdbcBatch.MAX_ROWS,
+                BoundedJdbcBatch.MAX_BYTES / 1024 / 1024);
     }
 
     @Override
-    public DatabaseRevision applyChanges(List<LineageStoredDocumentDO> changedDocuments, List<String> removedDocuments,
-                                         LineageGraph graph, Consumer<ImportProgress> progress,
-                                         WriteLease lease, DatabaseRevision expected) {
-        return applyChanges(changedDocuments, removedDocuments, graph, progress, lease, expected, null);
+    public DatabaseRevision applyChanges(
+            List<LineageStoredDocumentDO> changedDocuments,
+            List<String> removedDocuments,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected) {
+        return applyChanges(
+                changedDocuments, removedDocuments, graph, progress, lease, expected, null);
     }
 
     @Override
-    public DatabaseRevision applyChanges(List<LineageStoredDocumentDO> changedDocuments, List<String> removedDocuments,
-            LineageGraph graph, Consumer<ImportProgress> progress, WriteLease lease, DatabaseRevision expected,
+    public DatabaseRevision applyChanges(
+            List<LineageStoredDocumentDO> changedDocuments,
+            List<String> removedDocuments,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected,
             MappedLineageGraph queryProjection) {
-        return applyChanges(changedDocuments,removedDocuments,graph,progress,lease,expected,queryProjection,()->{});
-    }
-
-    @Override public DatabaseRevision applyChanges(List<LineageStoredDocumentDO> changedDocuments,List<String> removedDocuments,
-            LineageGraph graph,Consumer<ImportProgress> progress,WriteLease lease,DatabaseRevision expected,
-            MappedLineageGraph queryProjection,Runnable checkpoint) {
-        return transact(writeTransactions, () -> {
-        checkpoint.run();
-        long started = System.nanoTime();
-        progress.accept(new ImportProgress("writing", 0, 0, "", "正在比较新增、修改及受影响的数据"));
-        try (Connection connection = connection()) {
-
-            lockWriter(connection, lease, expected);
-            IncrementalProjectionWriter writer = new IncrementalProjectionWriter(connection, importMapper, json,
-                    this::table, backend.equals("gaussdb"), progress);
-            long rows = writer.write(changedDocuments, removedDocuments, graph);
-            DatabaseRevision published = advanceRevision(connection, expected, lease, true, expected.catalogVersion());
-            if (queryProjection != null) {
-                progress.accept(new ImportProgress("writing", 0, 0, "", "正在更新查询数据（待整批提交）"));
-                new LineageQueryProjectionWriter(connection, importMapper, json, this::table, backend.equals("gaussdb")).write(queryProjection, published,checkpoint);
-            }
-            checkpoint.run();
-
-            progress.accept(new ImportProgress("committing", 0, 0, "", "变更已写入，正在整批提交"));
-
-            LOG.info("Lineage incremental write changed_documents={} removed_documents={} executed_rows={} elapsed_ms={}",
-                    changedDocuments.size(), removedDocuments.size(), rows, (System.nanoTime() - started) / 1_000_000L);
-            return published;
-        } catch (Exception exception) {
-            if(exception instanceof LineagePublicationLimitException limit) throw limit;
-            if (exception instanceof IllegalStateException conflict) throw conflict;
-            throw failure("Cannot commit incremental lineage import", exception);
-        }
-        });
+        return applyChanges(
+                new LineageDocumentChangesDO(changedDocuments, removedDocuments),
+                graph,
+                progress,
+                lease,
+                expected,
+                queryProjection,
+                () -> {});
     }
 
     @Override
-    public DatabaseRevision publishQueryProjection(MappedLineageGraph queryProjection,
-            WriteLease lease, DatabaseRevision expected) {
+    public DatabaseRevision applyChanges(
+            LineageDocumentChangesDO changes,
+            LineageGraph graph,
+            Consumer<ImportProgress> progress,
+            WriteLease lease,
+            DatabaseRevision expected,
+            MappedLineageGraph queryProjection,
+            Runnable checkpoint) {
+        return transact(
+                writeTransactions,
+                () -> {
+                    checkpoint.run();
+                    long started = System.nanoTime();
+                    progress.accept(new ImportProgress("writing", 0, 0, "", "正在比较新增、修改及受影响的数据"));
+                    try (Connection connection = connection()) {
+
+                        lockWriter(connection, lease, expected);
+                        IncrementalProjectionWriter writer =
+                                new IncrementalProjectionWriter(
+                                        connection,
+                                        importMapper,
+                                        json,
+                                        this::table,
+                                        backend.equals("gaussdb"),
+                                        progress);
+                        long rows =
+                                writer.write(
+                                        changes.changedDocuments(),
+                                        changes.removedDocuments(),
+                                        graph);
+                        DatabaseRevision published =
+                                advanceRevision(
+                                        connection,
+                                        expected,
+                                        lease,
+                                        true,
+                                        expected.catalogVersion());
+                        if (queryProjection != null) {
+                            progress.accept(
+                                    new ImportProgress("writing", 0, 0, "", "正在更新查询数据（待整批提交）"));
+                            new LineageQueryProjectionWriter(
+                                            connection,
+                                            importMapper,
+                                            json,
+                                            this::table,
+                                            backend.equals("gaussdb"))
+                                    .write(queryProjection, published, checkpoint);
+                        }
+                        checkpoint.run();
+
+                        progress.accept(new ImportProgress("committing", 0, 0, "", "变更已写入，正在整批提交"));
+
+                        LOG.info(
+                                "Lineage incremental write changed_documents={} removed_documents={} executed_rows={} elapsed_ms={}",
+                                changes.changedDocuments().size(),
+                                changes.removedDocuments().size(),
+                                rows,
+                                (System.nanoTime() - started) / 1_000_000L);
+                        return published;
+                    } catch (Exception exception) {
+                        if (exception instanceof LineagePublicationLimitException limit) {
+                            throw limit;
+                        }
+                        if (exception instanceof IllegalStateException conflict) {
+                            throw conflict;
+                        }
+                        throw failure("Cannot commit incremental lineage import", exception);
+                    }
+                });
+    }
+
+    @Override
+    public DatabaseRevision publishQueryProjection(
+            MappedLineageGraph queryProjection, WriteLease lease, DatabaseRevision expected) {
         java.util.Objects.requireNonNull(queryProjection, "查询投影不能为空");
-        return transact(writeTransactions, () -> {
-            try (Connection connection = connection()) {
-                lockWriter(connection, lease, expected);
-                new LineageQueryProjectionWriter(connection, importMapper, json, this::table, backend.equals("gaussdb")).write(queryProjection, expected);
-                insertPublication(connection, lease, expected);
-                return expected;
-            } catch (SQLException | JsonProcessingException exception) {
-                throw failure("Cannot publish query projection", exception);
-            }
-        });
+        return transact(
+                writeTransactions,
+                () -> {
+                    try (Connection connection = connection()) {
+                        lockWriter(connection, lease, expected);
+                        new LineageQueryProjectionWriter(
+                                        connection,
+                                        importMapper,
+                                        json,
+                                        this::table,
+                                        backend.equals("gaussdb"))
+                                .write(queryProjection, expected);
+                        insertPublication(connection, lease, expected);
+                        return expected;
+                    } catch (SQLException | JsonProcessingException exception) {
+                        throw failure("Cannot publish query projection", exception);
+                    }
+                });
     }
 
     @Override
@@ -948,38 +1442,64 @@ public final class LineageRepositoryImpl implements LineageRepository {
         }
     }
 
-
-
-    private void initializeMappings(Connection connection, TableNameMapper fallback) throws SQLException, JsonProcessingException {
-        try (BoundedJdbcBatch row = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + table("fsis_table_mappings")
-                + "(source_table,target_table,source_sheets) VALUES (?,?,?)"))) {
+    private void initializeMappings(Connection connection, TableNameMapper fallback)
+            throws SQLException, JsonProcessingException {
+        try (BoundedJdbcBatch row =
+                new BoundedJdbcBatch(
+                        connection.prepareStatement(
+                                "INSERT INTO "
+                                        + table("fsis_table_mappings")
+                                        + "(source_table,target_table,source_sheets) VALUES (?,?,?)"))) {
             for (Map.Entry<String, String> item : fallback.mappings().entrySet()) {
-                row.add(item.getKey(), item.getValue(), json.writeValueAsString(fallback.sheets(item.getKey())));
+                row.add(
+                        item.getKey(),
+                        item.getValue(),
+                        json.writeValueAsString(fallback.sheets(item.getKey())));
             }
             row.flush();
         }
     }
 
     private void deleteProjection(Connection connection) throws SQLException {
-        for (String name : List.of("relations", "derivations", "issues", "entities", "documents", "payloads")) {
+        for (String name :
+                List.of(
+                        "relations",
+                        "derivations",
+                        "issues",
+                        "entities",
+                        "documents",
+                        "payloads")) {
             importMapper.clearProjection(table(name));
         }
     }
 
-    private void insertDocuments(Connection connection, List<LineageStoredDocumentDO> documents) throws SQLException, JsonProcessingException {
+    private void insertDocuments(Connection connection, List<LineageStoredDocumentDO> documents)
+            throws SQLException, JsonProcessingException {
         String payloadSql = "INSERT INTO " + table("payloads") + "(key,data) VALUES (?,?)";
-        String documentSql = "INSERT INTO " + table("documents")
-                + "(id,line,filename,hash,original_key,normalized_key,issues,updated_at,application,import_schema,identity_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
-        try (BoundedJdbcBatch payload = new BoundedJdbcBatch(connection.prepareStatement(payloadSql));
-             BoundedJdbcBatch document = new BoundedJdbcBatch(connection.prepareStatement(documentSql), payload)) {
+        String documentSql =
+                "INSERT INTO "
+                        + table("documents")
+                        + "(id,line,filename,hash,original_key,normalized_key,issues,updated_at,application,import_schema,identity_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+        try (BoundedJdbcBatch payload =
+                        new BoundedJdbcBatch(connection.prepareStatement(payloadSql));
+                BoundedJdbcBatch document =
+                        new BoundedJdbcBatch(connection.prepareStatement(documentSql), payload)) {
             for (LineageStoredDocumentDO item : documents) {
                 String originalKey = "original:" + item.id() + ":" + item.hash();
                 String normalizedKey = "normalized:" + item.id() + ":" + item.hash();
                 payload.add(originalKey, item.originalJsonBytes());
                 payload.add(normalizedKey, json.writeValueAsBytes(item.normalized()));
-                document.add(item.id(), item.line(), item.filename(), item.hash(), originalKey,
-                        normalizedKey, json.writeValueAsString(item.issues()), Timestamp.from(item.updatedAt()),
-                        item.normalized().metadata().get("application"), item.normalized().metadata().get("import_schema"),
+                document.add(
+                        item.id(),
+                        item.line(),
+                        item.filename(),
+                        item.hash(),
+                        originalKey,
+                        normalizedKey,
+                        json.writeValueAsString(item.issues()),
+                        Timestamp.from(item.updatedAt()),
+                        item.normalized().metadata().get("application"),
+                        item.normalized().metadata().get("import_schema"),
                         item.normalized().metadata().getOrDefault("identity_version", 1));
             }
             // 先执行被引用正文的批次，再写文档行；最后不足一批的内容也必须先执行。
@@ -987,51 +1507,90 @@ public final class LineageRepositoryImpl implements LineageRepository {
         }
     }
 
-    private void insertEntities(Connection connection, Iterator<Map<String, Object>> entities) throws SQLException, JsonProcessingException {
-        try (BoundedJdbcBatch row = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + table("entities")
-                + "(id,type,parent_id,detail) VALUES (?,?,?,?)"))) {
+    private void insertEntities(Connection connection, Iterator<Map<String, Object>> entities)
+            throws SQLException, JsonProcessingException {
+        try (BoundedJdbcBatch row =
+                new BoundedJdbcBatch(
+                        connection.prepareStatement(
+                                "INSERT INTO "
+                                        + table("entities")
+                                        + "(id,type,parent_id,detail) VALUES (?,?,?,?)"))) {
             while (entities.hasNext()) {
                 Map<String, Object> item = entities.next();
-                row.add(text(item.get("id")), text(item.get("type")), nullable(item.get("parent_id")),
+                row.add(
+                        text(item.get("id")),
+                        text(item.get("type")),
+                        nullable(item.get("parent_id")),
                         json.writeValueAsString(item));
             }
             row.flush();
         }
     }
 
-    private void insertDerivations(Connection connection, Iterator<Map<String, Object>> values) throws SQLException, JsonProcessingException {
-        try (BoundedJdbcBatch row = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + table("derivations")
-                + "(id,document_id,ordinal,target,detail) VALUES (?,?,?,?,?)"))) {
+    private void insertDerivations(Connection connection, Iterator<Map<String, Object>> values)
+            throws SQLException, JsonProcessingException {
+        try (BoundedJdbcBatch row =
+                new BoundedJdbcBatch(
+                        connection.prepareStatement(
+                                "INSERT INTO "
+                                        + table("derivations")
+                                        + "(id,document_id,ordinal,target,detail) VALUES (?,?,?,?,?)"))) {
             while (values.hasNext()) {
                 Map<String, Object> item = values.next();
-                row.add(text(item.get("id")), text(item.get("document")), number(item.get("index")),
-                        text(item.get("target")), json.writeValueAsString(item));
+                row.add(
+                        text(item.get("id")),
+                        text(item.get("document")),
+                        number(item.get("index")),
+                        text(item.get("target")),
+                        json.writeValueAsString(item));
             }
             row.flush();
         }
     }
 
-    private void insertRelations(Connection connection, Iterator<Map<String, Object>> values) throws SQLException, JsonProcessingException {
-        try (BoundedJdbcBatch row = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + table("relations")
-                + "(id,document_id,derivation_id,source,target,source_ordinal,path,business_tag,detail) VALUES (?,?,?,?,?,?,?,?,?)"))) {
+    private void insertRelations(Connection connection, Iterator<Map<String, Object>> values)
+            throws SQLException, JsonProcessingException {
+        try (BoundedJdbcBatch row =
+                new BoundedJdbcBatch(
+                        connection.prepareStatement(
+                                "INSERT INTO "
+                                        + table("relations")
+                                        + "(id,document_id,derivation_id,source,target,source_ordinal,path,business_tag,detail) VALUES (?,?,?,?,?,?,?,?,?)"))) {
             while (values.hasNext()) {
                 Map<String, Object> item = values.next();
-                row.add(text(item.get("id")), text(item.get("document")), text(item.get("derivation_id")),
-                        text(item.get("source")), text(item.get("target")), number(item.get("source_index")),
-                        nullable(item.get("path")), nullable(businessTag(item)), json.writeValueAsString(item));
+                row.add(
+                        text(item.get("id")),
+                        text(item.get("document")),
+                        text(item.get("derivation_id")),
+                        text(item.get("source")),
+                        text(item.get("target")),
+                        number(item.get("source_index")),
+                        nullable(item.get("path")),
+                        nullable(businessTag(item)),
+                        json.writeValueAsString(item));
             }
             row.flush();
         }
     }
 
-    private void insertIssues(Connection connection, List<LineageIssue> values) throws SQLException, JsonProcessingException {
-        try (BoundedJdbcBatch row = new BoundedJdbcBatch(connection.prepareStatement("INSERT INTO " + table("issues")
-                + "(id,code,severity,document_id,location,message,data) VALUES (?,?,?,?,?,?,?)"))) {
+    private void insertIssues(Connection connection, List<LineageIssue> values)
+            throws SQLException, JsonProcessingException {
+        try (BoundedJdbcBatch row =
+                new BoundedJdbcBatch(
+                        connection.prepareStatement(
+                                "INSERT INTO "
+                                        + table("issues")
+                                        + "(id,code,severity,document_id,location,message,data) VALUES (?,?,?,?,?,?,?)"))) {
             int index = 0;
             for (LineageIssue item : values) {
-                row.add(digestId(item.code(), item.document(), item.location(), index++), item.code(),
-                        item.severity().name().toLowerCase(Locale.ROOT), nullable(item.document()),
-                        nullable(item.location()), item.message(), json.writeValueAsString(item.data()));
+                row.add(
+                        digestId(item.code(), item.document(), item.location(), index++),
+                        item.code(),
+                        item.severity().name().toLowerCase(Locale.ROOT),
+                        nullable(item.document()),
+                        nullable(item.location()),
+                        item.message(),
+                        json.writeValueAsString(item.data()));
             }
             row.flush();
         }
@@ -1039,7 +1598,9 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     private byte[] payload(Connection connection, String key) throws SQLException {
         var row = mapper.payload(table("payloads"), key);
-        if (row == null) throw new LineageStorageException("Missing payload: " + key);
+        if (row == null) {
+            throw new LineageStorageException("Missing payload: " + key);
+        }
         return row.data();
     }
 
@@ -1051,8 +1612,10 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     private <T> T transact(TransactionTemplate template, Supplier<T> action) {
-        try { return template.execute(status -> action.get()); }
-        catch (org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException failure) {
+        try {
+            return template.execute(status -> action.get());
+        } catch (org.springframework.dao.DataAccessException
+                | org.springframework.transaction.TransactionException failure) {
             throw new LineageStorageException("Lineage database transaction failed", failure);
         }
     }
@@ -1063,18 +1626,28 @@ public final class LineageRepositoryImpl implements LineageRepository {
 
     private Connection connection(boolean coordination) throws SQLException {
         // 取连接等待由宿主连接池统一管理；SQL 和网络超时在拿到连接后分别设置。
-        Connection connection = coordination ? dataSource.getConnection() : transactionalSource.getConnection();
+        Connection connection =
+                coordination ? dataSource.getConnection() : transactionalSource.getConnection();
         try {
-            if (backend.equals("sqlite")) try (Statement statement = connection.createStatement()) { statement.execute("PRAGMA foreign_keys=ON"); }
+            if (backend.equals("sqlite")) {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("PRAGMA foreign_keys=ON");
+                }
+            }
             return connection;
         } catch (SQLException | RuntimeException failure) {
-            try { connection.close(); } catch (SQLException close) { failure.addSuppressed(close); }
+            try {
+                connection.close();
+            } catch (SQLException close) {
+                failure.addSuppressed(close);
+            }
             throw failure;
         }
     }
 
     private CoordinationJdbcScope coordination() throws SQLException {
-        return new CoordinationJdbcScope(connection(true), backend.equals("gaussdb"), coordinationNetworkMillis);
+        return new CoordinationJdbcScope(
+                connection(true), backend.equals("gaussdb"), coordinationNetworkMillis);
     }
 
     private Statement shortQuery(Connection connection) throws SQLException {
@@ -1088,17 +1661,20 @@ public final class LineageRepositoryImpl implements LineageRepository {
     private <T extends Statement> T bounded(T statement) throws SQLException {
         try {
             int previous = statement.getQueryTimeout();
-            statement.setQueryTimeout(previous > 0 ? Math.min(previous, coordinationQuerySeconds) : coordinationQuerySeconds);
+            statement.setQueryTimeout(
+                    previous > 0
+                            ? Math.min(previous, coordinationQuerySeconds)
+                            : coordinationQuerySeconds);
             return statement;
         } catch (SQLException | RuntimeException failure) {
-            try { statement.close(); } catch (SQLException close) { failure.addSuppressed(close); }
+            try {
+                statement.close();
+            } catch (SQLException close) {
+                failure.addSuppressed(close);
+            }
             throw failure;
         }
     }
-
-
-
-
 
     private void rollback(Connection connection, Throwable original) {
         try {
@@ -1109,10 +1685,30 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     private String table(String name) {
-        if (!List.of("schema_version", "documents", "payloads", "entities", "derivations",
-                "relations", "issues", "fsis_table_mappings", "catalog_releases", "data_state",
-                "write_coordination", "operation_publications", "shared_records", "shared_record_locks", "upload_contents",
-                "query_nodes", "query_edges", "query_aliases", "query_state", "query_records", "query_contents", "query_record_order").contains(name)) {
+        if (!List.of(
+                        "schema_version",
+                        "documents",
+                        "payloads",
+                        "entities",
+                        "derivations",
+                        "relations",
+                        "issues",
+                        "fsis_table_mappings",
+                        "catalog_releases",
+                        "data_state",
+                        "write_coordination",
+                        "operation_publications",
+                        "shared_records",
+                        "shared_record_locks",
+                        "upload_contents",
+                        "query_nodes",
+                        "query_edges",
+                        "query_aliases",
+                        "query_state",
+                        "query_records",
+                        "query_contents",
+                        "query_record_order")
+                .contains(name)) {
             throw new IllegalArgumentException("Unknown lineage table");
         }
         return prefix + quote(tablePrefix + name);
@@ -1145,8 +1741,11 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     private static String digestId(Object... values) {
-        return LineageDigestUtils.sha256(java.util.Arrays.stream(values)
-                .map(LineageRepositoryImpl::text).reduce((left, right) -> left + "\0" + right).orElse(""));
+        return LineageDigestUtils.sha256(
+                java.util.Arrays.stream(values)
+                        .map(LineageRepositoryImpl::text)
+                        .reduce((left, right) -> left + "\0" + right)
+                        .orElse(""));
     }
 
     private static int number(Object value) {
@@ -1162,7 +1761,9 @@ public final class LineageRepositoryImpl implements LineageRepository {
     }
 
     private LineageStorageException failure(String message, Exception exception) {
-        return exception instanceof LineageStorageException storage ? storage : new LineageStorageException(message, exception);
+        return exception instanceof LineageStorageException storage
+                ? storage
+                : new LineageStorageException(message, exception);
     }
 
     private static Map<String, Object> result(Object... values) {

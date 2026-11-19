@@ -29,11 +29,15 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--mapping-patch', type=Path, required=True, help='Reviewed catalog patch containing lake mappings only')
     parser.add_argument('--verification', type=Path, required=True, help='Current local validation summary')
+    parser.add_argument('--frontend-source', type=Path, default=FRONTEND_SOURCE,
+                        help='Frontend source directory to retain in this delivery')
     parser.add_argument('--skip-word-guides', action='store_true', help='Ship Markdown guides while Word review is deferred')
     parser.add_argument('--include-preview-assets', action='store_true', help='Optionally include standalone preview assets; intranet integration uses source code')
     args = parser.parse_args()
     assert args.verification.is_file() and args.mapping_patch.is_file(), 'Provide current verification and mapping files'
     out, reference = args.out.resolve(), args.reference_root.resolve()
+    frontend_source = args.frontend_source.resolve()
+    assert frontend_source.is_dir(), 'Missing frontend source directory'
     assert not out.is_relative_to(reference), 'The reference project is read-only'
     out.mkdir(parents=True, exist_ok=True)
     assert not any(out.iterdir()), 'Choose an empty delivery directory to avoid mixing releases'
@@ -71,7 +75,7 @@ def main():
             if source.exists():
                 shutil.copy2(source, out / '06_测试与核对' / name)
         (out / '06_测试与核对/后端逐文件清单.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
-        reuse = ['# 复用内网文件清单', '', '以下同路径文件已与参考工程逐字节核对一致，交付目录不再提供副本。', '', '| 内网相对路径 | 处理 |', '|---|---|']
+        reuse = ['# 复用内网文件清单', '', '以下同路径文件已与参考工程核对为相同实现；公共分页类型允许仅有说明注释或空白差异，交付目录不再提供副本。逐文件摘要及处理理由见后端逐文件清单。', '', '| 内网相对路径 | 处理 |', '|---|---|']
         for row in manifest['文件']:
             if row['处理'] == '复用内网，不覆盖': reuse.append('| `' + row['文件'] + '` | 保留内网原文件 |')
         (out / '06_测试与核对/复用内网文件清单.md').write_text('\n'.join(reuse) + '\n', encoding='utf-8')
@@ -125,10 +129,10 @@ def main():
 
     frontend = out / '04_前端/源码/血缘前端三组件源码迁移包'; frontend.mkdir(parents=True)
     for name in ('src', 'examples'):
-        assert (FRONTEND_SOURCE / name).is_dir(), 'Missing maintained component source'
-        copy_tree(FRONTEND_SOURCE / name, frontend / name)
+        assert (frontend_source / name).is_dir(), 'Missing component source'
+        copy_tree(frontend_source / name, frontend / name)
     for name in ('README.md', 'dependencies.json'):
-        shutil.copy2(FRONTEND_SOURCE / name, frontend / name)
+        shutil.copy2(frontend_source / name, frontend / name)
     if args.include_preview_assets:
         copy_tree(ROOT / 'frontend/dist', out / '04_前端/本地预览产物/lineage')
     shutil.copy2(ROOT / 'docs/内网集成页面与接口文档.md', out / '04_前端/内网集成页面与接口文档.md')
@@ -141,8 +145,8 @@ def main():
         shutil.copy2(revised_word, out / '04_前端/内网集成页面与接口文档_修订版.docx')
     (out / '版本说明.json').write_text(json.dumps(dict(
         schemaVersion=14, queryFormatVersion=5, lineageTables=22,
-        frontendSource=FRONTEND_SOURCE.relative_to(ROOT).as_posix(),
-        note='目录名称中的V13是保留的历史名称，实际版本以本文件、源码及SQL为准；前端来自当前三组件维护目录。'
+        frontendSource=str(frontend_source),
+        note='目录名称中的V13是保留的历史名称，实际版本以本文件、源码及SQL为准；前端来自 frontendSource 指定目录。'
     ), ensure_ascii=False, indent=2), encoding='utf-8')
 
     initialization = out / '05_初始化与业务配置'
@@ -160,10 +164,48 @@ def main():
     (out / '00_迁移指南.md').write_text(guide, encoding='utf-8')
     backend_guide = (ROOT / 'docs/后端目录迁移说明.md').read_text(encoding='utf-8')
     backend_guide = backend_guide.replace('](内网手工迁移指南.md)', '](../00_迁移指南.md)')
+    backend_guide = backend_guide.replace('](血缘功能开发规范.md)', '](../06_测试与核对/血缘功能开发规范.md)')
     (out / '01_后端源码/后端目录迁移说明.md').write_text(backend_guide, encoding='utf-8')
     shutil.copy2(ROOT / 'docs/内网迁移对齐复核.md', out / '06_测试与核对/对齐复核.md')
     shutil.copy2(ROOT / 'docs/无文件服务环境导入改造实施记录.md', out / '06_测试与核对/无文件服务环境实施记录.md')
     shutil.copy2(args.verification, out / '06_测试与核对/本地验证结果.json')
+
+    quality_dir = out / '06_测试与核对'
+    standards = (ROOT / 'docs/血缘功能开发规范.md').read_text(encoding='utf-8')
+    standards = standards.replace('../tools/CheckBackendQuality.java', '本地规则检查/CheckBackendQuality.java')
+    standards = standards.replace('[本地开发与验证](本地开发与验证.md)', '仓库的本地开发与验证文档')
+    (quality_dir / '血缘功能开发规范.md').write_text(standards, encoding='utf-8')
+    remediation_report = (ROOT / 'docs/后端流水线门禁整改实施结果.md').read_text(encoding='utf-8')
+    remediation_report = remediation_report.replace('../tools/CheckBackendQuality.java', '本地规则检查/CheckBackendQuality.java')
+    remediation_report = remediation_report.replace('../var/pipeline-remediation-20261118/', '整改证据/')
+    for name in ('verify-final.log', 'contract-check.log'):
+        remediation_report = remediation_report.replace('整改证据/' + name, '整改证据/' + name + '.txt')
+    (quality_dir / '后端流水线门禁整改实施结果.md').write_text(remediation_report, encoding='utf-8')
+    quality_tool = quality_dir / '本地规则检查'
+    quality_tool.mkdir(parents=True)
+    shutil.copy2(ROOT / 'tools/CheckBackendQuality.java', quality_tool / 'CheckBackendQuality.java')
+    evidence_dir = quality_dir / '整改证据'
+    evidence_dir.mkdir()
+    evidence_files = [
+        'final-validation.json', 'verify-final.log', 'contract-check.log',
+        'probe-compile-summary.json', 'unit-gate-all11-recheck.json',
+        'unit-gate-pages23-recheck.log', 'domain-only-verify.log',
+        'package-verify.log',
+    ]
+    for name in evidence_files:
+        source = ROOT / 'var/pipeline-remediation-20261118' / name
+        if source.is_file():
+            target_name = name + '.txt' if name.endswith('.log') else name
+            shutil.copy2(source, evidence_dir / target_name)
+    for name in ('quality-before', 'quality-after'):
+        source_dir_name = 'package-quality' if name == 'quality-after' else name
+        source_dir = ROOT / 'var/pipeline-remediation-20261118' / source_dir_name
+        target_dir = evidence_dir / name
+        for filename in ('findings.tsv', 'inventory.txt', 'parse-diagnostics.txt'):
+            source = source_dir / filename
+            if source.is_file():
+                target_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target_dir / filename)
 
     destinations = []
     for path in sorted(out.rglob('*')):

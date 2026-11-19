@@ -18,26 +18,33 @@ public class LineageFileRepositoryImplTest {
     @Mock private LineageFileMapper mapper;
     private LineageFileRepositoryImpl repository;
 
-    @Before public void setUp() {
+    @Before
+    public void setUp() {
         when(sessions.getMapper(LineageFileMapper.class)).thenReturn(mapper);
         repository = new LineageFileRepositoryImpl(sessions, "contents", "owners");
     }
 
-    @Test public void testSaveAndRead_PreserveOwnerKeyAndRawBytes() throws Exception {
+    @Test
+    public void testSaveAndReadPreserveOwnerKeyAndRawBytes() throws Exception {
         byte[] bytes = {0, 1, -1};
         when(mapper.insert("contents", "owners", "upload", "session", "file", bytes)).thenReturn(1);
-        when(mapper.select("contents", "file")).thenReturn(new LineageFileContentEntity("file", bytes));
+        when(mapper.select("contents", "file"))
+                .thenReturn(new LineageFileContentEntity("file", bytes));
         repository.save("upload", "session", "file", bytes);
         Assert.assertArrayEquals(bytes, repository.read("file"));
         verify(mapper).insert("contents", "owners", "upload", "session", "file", bytes);
     }
 
-    @Test public void testExpiredOwnerAndMissingFile_RequireUploadAgain() {
-        Assert.assertThrows(IllegalStateException.class, () -> repository.save("upload", "expired", "file", new byte[0]));
+    @Test
+    public void testExpiredOwnerAndMissingFileRequireUploadAgain() {
+        Assert.assertThrows(
+                IllegalStateException.class,
+                () -> repository.save("upload", "expired", "file", new byte[0]));
         Assert.assertThrows(FileNotFoundException.class, () -> repository.read("missing"));
     }
 
-    @Test public void testCleanup_DeletesOnlyRequestedFileOrOwner() {
+    @Test
+    public void testCleanupDeletesOnlyRequestedFileOrOwner() {
         repository.delete("file");
         repository.deleteOwner("job", "job-1");
         verify(mapper).delete("contents", "file");

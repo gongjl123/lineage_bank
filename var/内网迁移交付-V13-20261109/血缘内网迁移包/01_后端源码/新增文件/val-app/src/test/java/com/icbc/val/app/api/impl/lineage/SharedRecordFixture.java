@@ -1,5 +1,7 @@
 package com.icbc.val.app.api.impl.lineage;
 
+import com.icbc.val.domain.model.lineage.LineageSharedRecordLimitsDO;
+
 import com.icbc.val.domain.model.lineage.LineageSharedRecordDO;
 import com.icbc.val.domain.model.lineage.repository.LineageRepository;
 import java.util.*;
@@ -14,24 +16,43 @@ final class SharedRecordFixture {
     private final AtomicLong sequence = new AtomicLong();
 
     SharedRecordFixture(LineageRepository repository) {
-        lenient().when(repository.sharedRecord(anyString(), anyString()))
+        lenient()
+                .when(repository.sharedRecord(anyString(), anyString()))
                 .thenAnswer(call -> records.get(call.getArgument(0) + "/" + call.getArgument(1)));
-        lenient().when(repository.createSharedRecord(anyString(), anyString(), anyMap(), anyBoolean(), anyLong(), anyLong(), anyInt(), anyLong()))
-                .thenAnswer(call -> put(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
-        lenient().when(repository.updateSharedRecord(any(), anyMap(), anyBoolean(), anyLong(), anyLong()))
-                .thenAnswer(call -> {
-                    LineageSharedRecordDO previous = call.getArgument(0);
-                    return put(previous.kind(), previous.id(), call.getArgument(1));
-                });
-        lenient().when(repository.deleteSharedRecord(any())).thenAnswer(call -> {
-            LineageSharedRecordDO record = call.getArgument(0);
-            return records.remove(record.kind() + "/" + record.id()) != null;
-        });
+        lenient()
+                .when(
+                        repository.createSharedRecord(
+                                anyString(),
+                                anyString(),
+                                anyMap(),
+                                anyBoolean(),
+                                anyLong(),
+                                any(LineageSharedRecordLimitsDO.class)))
+                .thenAnswer(
+                        call -> put(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
+        lenient()
+                .when(
+                        repository.updateSharedRecord(
+                                any(), anyMap(), anyBoolean(), anyLong(), anyLong()))
+                .thenAnswer(
+                        call -> {
+                            LineageSharedRecordDO previous = call.getArgument(0);
+                            return put(previous.kind(), previous.id(), call.getArgument(1));
+                        });
+        lenient()
+                .when(repository.deleteSharedRecord(any()))
+                .thenAnswer(
+                        call -> {
+                            LineageSharedRecordDO record = call.getArgument(0);
+                            return records.remove(record.kind() + "/" + record.id()) != null;
+                        });
     }
 
     LineageSharedRecordDO put(String kind, String id, Map<String, Object> data) {
         long now = System.currentTimeMillis();
-        LineageSharedRecordDO record = new LineageSharedRecordDO(kind, id, sequence.incrementAndGet(), data, now, now + 3600000, now);
+        LineageSharedRecordDO record =
+                new LineageSharedRecordDO(
+                        kind, id, sequence.incrementAndGet(), data, now, now + 3600000, now);
         records.put(kind + "/" + id, record);
         return record;
     }

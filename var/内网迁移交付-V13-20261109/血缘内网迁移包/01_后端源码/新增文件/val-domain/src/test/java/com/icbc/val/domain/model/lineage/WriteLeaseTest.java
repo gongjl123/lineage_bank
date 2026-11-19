@@ -16,10 +16,10 @@ import org.junit.Test;
 public class WriteLeaseTest {
 
     @Test
-    public void testLease_WithOwnerFenceAndDuration() throws Exception {
+    public void testLeaseWithOwnerFenceAndDuration() throws Exception {
         var lease = new WriteLease("writer", 4, 120000);
         Assert.assertEquals("writer", lease.owner());
-                Assert.assertEquals(4, lease.fencingToken());
-                Assert.assertEquals(120000, lease.durationMillis());
+        Assert.assertEquals(4, lease.fencingToken());
+        Assert.assertEquals(120000, lease.durationMillis());
     }
 }

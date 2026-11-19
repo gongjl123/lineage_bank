@@ -16,10 +16,10 @@ import org.junit.Test;
 public class BusinessLineTest {
 
     @Test
-    public void testFrom_WithDefaultAndExplicitLine() throws Exception {
+    public void testFromWithDefaultAndExplicitLine() throws Exception {
         Assert.assertEquals(BusinessLine.EAST, BusinessLine.from(null));
-                Assert.assertEquals(BusinessLine.EAST, BusinessLine.from(" "));
-                Assert.assertEquals(BusinessLine.YBT, BusinessLine.from("ybt"));
-                Assert.assertEquals("standard", BusinessLine.STANDARD.code());
+        Assert.assertEquals(BusinessLine.EAST, BusinessLine.from(" "));
+        Assert.assertEquals(BusinessLine.YBT, BusinessLine.from("ybt"));
+        Assert.assertEquals("standard", BusinessLine.STANDARD.code());
     }
 }

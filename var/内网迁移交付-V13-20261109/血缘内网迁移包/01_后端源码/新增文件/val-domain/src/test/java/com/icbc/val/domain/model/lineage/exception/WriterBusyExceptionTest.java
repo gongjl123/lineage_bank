@@ -16,7 +16,7 @@ import org.junit.Test;
 public class WriterBusyExceptionTest {
 
     @Test
-    public void testMessage_WithWriterContention() throws Exception {
+    public void testMessageWithWriterContention() throws Exception {
         Assert.assertNotNull(new WriterBusyException().getMessage());
     }
 }

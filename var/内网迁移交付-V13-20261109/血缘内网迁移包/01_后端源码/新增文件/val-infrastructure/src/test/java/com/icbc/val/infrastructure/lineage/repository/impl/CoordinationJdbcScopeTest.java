@@ -12,7 +12,8 @@ import static org.mockito.ArgumentMatchers.*;
 @org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
 public class CoordinationJdbcScopeTest {
 
-    @Test public void testNetwork_TimeoutIsLocalToBorrowAndRestoredBeforeReturn() throws Exception {
+    @Test
+    public void testNetworkTimeoutIsLocalToBorrowAndRestoredBeforeReturn() throws Exception {
         Connection connection = mock(Connection.class);
         try (CoordinationJdbcScope scope = new CoordinationJdbcScope(connection, true, 10000)) {
             Assert.assertSame(connection, scope.connection());
@@ -26,7 +27,9 @@ public class CoordinationJdbcScopeTest {
         verify(connection, never()).abort(any());
     }
 
-    @Test public void testStricter_HostTimeoutIsPreservedAndUnsupportedNetworkIsNotTouched() throws Exception {
+    @Test
+    public void testStricterHostTimeoutIsPreservedAndUnsupportedNetworkIsNotTouched()
+            throws Exception {
         Connection host = mock(Connection.class);
         when(host.getNetworkTimeout()).thenReturn(2000);
         try (CoordinationJdbcScope scope = new CoordinationJdbcScope(host, true, 10000)) {
@@ -41,15 +44,21 @@ public class CoordinationJdbcScopeTest {
         verify(offline).close();
     }
 
-    @Test public void testUnsupported_TimeoutFailsClosedAndReleasesTheBorrow() throws Exception {
+    @Test
+    public void testUnsupportedTimeoutFailsClosedAndReleasesTheBorrow() throws Exception {
         Connection connection = mock(Connection.class);
-        doThrow(new SQLFeatureNotSupportedException("unsupported")).when(connection).setNetworkTimeout(any(), eq(10000));
-        Assert.assertThrows(SQLFeatureNotSupportedException.class, () -> new CoordinationJdbcScope(connection, true, 10000));
+        doThrow(new SQLFeatureNotSupportedException("unsupported"))
+                .when(connection)
+                .setNetworkTimeout(any(), eq(10000));
+        Assert.assertThrows(
+                SQLFeatureNotSupportedException.class,
+                () -> new CoordinationJdbcScope(connection, true, 10000));
         verify(connection).abort(any());
         verify(connection).close();
     }
 
-    @Test public void testRestore_FailureDiscardsConnectionAndPreservesCleanupFailures() throws Exception {
+    @Test
+    public void testRestoreFailureDiscardsConnectionAndPreservesCleanupFailures() throws Exception {
         Connection connection = mock(Connection.class);
         CoordinationJdbcScope scope = new CoordinationJdbcScope(connection, true, 10000);
         SQLException restore = new SQLException("restore failed");
@@ -61,7 +70,9 @@ public class CoordinationJdbcScopeTest {
         verify(connection).close();
     }
 
-    @Test public void testDruid_RestoreFailureClosesPhysicalConnectionBeforeReturningBorrow() throws Exception {
+    @Test
+    public void testDruidRestoreFailureClosesPhysicalConnectionBeforeReturningBorrow()
+            throws Exception {
         DruidPooledConnection pooled = mock(DruidPooledConnection.class);
         Connection physical = mock(Connection.class);
         when(pooled.getConnection()).thenReturn(physical);
@@ -72,5 +83,4 @@ public class CoordinationJdbcScopeTest {
         order.verify(physical).close();
         order.verify(pooled).close();
     }
-
 }

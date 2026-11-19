@@ -13,10 +13,14 @@ import java.util.*;
 final class SharedFiles {
     private final LineageFileRepository contents;
 
-    SharedFiles(LineageRepository repository) { this.contents = repository.fileContents(); }
+    SharedFiles(LineageRepository repository) {
+        this.contents = repository.fileContents();
+    }
 
     List<Map<String, Object>> stage(List<ImportFile> files, String taskId, long maxBatchBytes) {
-        if (files.size() > 5000) throw new IllegalArgumentException("每批最多 5000 份文件。");
+        if (files.size() > 5000) {
+            throw new IllegalArgumentException("每批最多 5000 份文件。");
+        }
         List<Map<String, Object>> manifest = new ArrayList<>();
         long bytes = 0;
         for (int index = 0; index < files.size(); index++) {
@@ -27,10 +31,14 @@ final class SharedFiles {
             if (key == null) {
                 try {
                     String text = file.readContent();
-                    if (text == null) throw new IllegalArgumentException("请提供文件内容。");
+                    if (text == null) {
+                        throw new IllegalArgumentException("请提供文件内容。");
+                    }
                     byte[] content = text.getBytes(StandardCharsets.UTF_8);
                     size = content.length;
-                    if (bytes + size > maxBatchBytes) throw new IllegalArgumentException("文件超过导入大小限制。");
+                    if (bytes + size > maxBatchBytes) {
+                        throw new IllegalArgumentException("文件超过导入大小限制。");
+                    }
                     key = "jobs/" + taskId + "/" + index;
                     contents.save("jobs", taskId, key, content);
                     hash = LineageDigestUtils.sha256(text);
@@ -41,21 +49,28 @@ final class SharedFiles {
                 size = Objects.requireNonNull(file.expectedBytes(), "Missing staged file size");
             }
             bytes += size;
-            if (size > 64L * 1024 * 1024 || bytes > maxBatchBytes) throw new IllegalArgumentException("文件超过导入大小限制。");
+            if (size > 64L * 1024 * 1024 || bytes > maxBatchBytes) {
+                throw new IllegalArgumentException("文件超过导入大小限制。");
+            }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("line", file.scopeKey());
             if (file.scope() != null) {
-                item.put("application", file.scope().application()); item.put("schema", file.scope().schema());
+                item.put("application", file.scope().application());
+                item.put("schema", file.scope().schema());
                 item.put("catalog_version", file.scope().catalogVersion());
             }
             item.put("filename", file.filename());
             if (file.decision() != null) {
                 Map<String, Object> decision = new LinkedHashMap<>();
-                decision.put("action", file.decision().action()); decision.put("target_id", file.decision().targetId());
-                decision.put("expected_hash", file.decision().expectedHash()); decision.put("incoming_hash", file.decision().incomingHash());
+                decision.put("action", file.decision().action());
+                decision.put("target_id", file.decision().targetId());
+                decision.put("expected_hash", file.decision().expectedHash());
+                decision.put("incoming_hash", file.decision().incomingHash());
                 item.put("decision", decision);
             }
-            item.put("storage_key", key); item.put("byte_size", size); item.put("sha256", hash);
+            item.put("storage_key", key);
+            item.put("byte_size", size);
+            item.put("sha256", hash);
             manifest.add(item);
         }
         return manifest;
@@ -66,18 +81,40 @@ final class SharedFiles {
         List<ImportFile> files = new ArrayList<>();
         for (Map<String, Object> row : manifest) {
             String key = (String) row.get("storage_key");
-            if (key == null) throw new IllegalStateException("旧版本暂存任务需要重新上传。");
+            if (key == null) {
+                throw new IllegalStateException("旧版本暂存任务需要重新上传。");
+            }
             Map<String, String> decision = (Map<String, String>) row.get("decision");
-            files.add(new ImportFile(row.get("application") == null ? BusinessLine.from(String.valueOf(row.get("line"))) : null,
-                    String.valueOf(row.get("filename")), null, null, row.get("application") == null ? null
-                    : new ImportScope(String.valueOf(row.get("application")), String.valueOf(row.get("schema")),
-                            ((Number) row.get("catalog_version")).longValue()),
-                    decision == null ? null : new ImportDecision(decision.get("action"), decision.get("target_id"),
-                            decision.get("expected_hash"), decision.get("incoming_hash")),
-                    (String) row.get("sha256"), ((Number) row.get("byte_size")).longValue(), key, contents));
+            files.add(
+                    new ImportFile(
+                            row.get("application") == null
+                                    ? BusinessLine.from(String.valueOf(row.get("line")))
+                                    : null,
+                            String.valueOf(row.get("filename")),
+                            null,
+                            null,
+                            row.get("application") == null
+                                    ? null
+                                    : new ImportScope(
+                                            String.valueOf(row.get("application")),
+                                            String.valueOf(row.get("schema")),
+                                            ((Number) row.get("catalog_version")).longValue()),
+                            decision == null
+                                    ? null
+                                    : new ImportDecision(
+                                            decision.get("action"),
+                                            decision.get("target_id"),
+                                            decision.get("expected_hash"),
+                                            decision.get("incoming_hash")),
+                            (String) row.get("sha256"),
+                            ((Number) row.get("byte_size")).longValue(),
+                            key,
+                            contents));
         }
         return List.copyOf(files);
     }
 
-    void deleteTask(String id) { contents.deleteOwner("jobs", id); }
+    void deleteTask(String id) {
+        contents.deleteOwner("jobs", id);
+    }
 }

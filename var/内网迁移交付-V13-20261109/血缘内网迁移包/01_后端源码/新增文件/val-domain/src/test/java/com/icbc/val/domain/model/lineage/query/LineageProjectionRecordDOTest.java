@@ -13,19 +13,20 @@ import org.junit.Test;
 public class LineageProjectionRecordDOTest {
 
     @Test
-    public void testDetail_WithMutableInputAndNullValue() throws Exception {
+    public void testDetailWithMutableInputAndNullValue() throws Exception {
         var source = new LinkedHashMap<String, Object>();
-                source.put("optional", null);
-                var record = new LineageProjectionRecordDO("x", source);
-                source.put("added", "value");
-                Assert.assertFalse(record.detail().containsKey("added"));
-                Assert.assertThrows(UnsupportedOperationException.class, () -> record.detail().put("x", 1));
-    }
-    @Test
-    public void testJson_WithStoredDetail() throws Exception {
-        var json = new ObjectMapper();
-        var row = new LineageProjectionRecordDO("row", java.util.Map.of("id", "row"));
-                Assert.assertEquals(row, json.readValue(json.writeValueAsBytes(row), LineageProjectionRecordDO.class));
+        source.put("optional", null);
+        var record = new LineageProjectionRecordDO("x", source);
+        source.put("added", "value");
+        Assert.assertFalse(record.detail().containsKey("added"));
+        Assert.assertThrows(UnsupportedOperationException.class, () -> record.detail().put("x", 1));
     }
 
+    @Test
+    public void testJsonWithStoredDetail() throws Exception {
+        var json = new ObjectMapper();
+        var row = new LineageProjectionRecordDO("row", java.util.Map.of("id", "row"));
+        Assert.assertEquals(
+                row, json.readValue(json.writeValueAsBytes(row), LineageProjectionRecordDO.class));
+    }
 }

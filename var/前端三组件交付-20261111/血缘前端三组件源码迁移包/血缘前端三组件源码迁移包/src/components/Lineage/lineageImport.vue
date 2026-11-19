@@ -3,7 +3,7 @@ import '@/assets/styles/lineage-components.scss';
 import { ref, provide, onMounted, onBeforeUnmount } from 'vue';
 import { createImportState, importKey } from '@/utils/lineage/import-state.js';
 import { LineageImportController } from '@/utils/lineage/controllers/import.js';
-import ImportDialog from '@/components/lineage/ImportDialog.vue';
+import ImportDialog from '@/components/Lineage/importDialog.vue';
 const props = defineProps({
   standalone: Boolean,
   initialData: {

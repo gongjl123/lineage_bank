@@ -13,9 +13,11 @@ import org.junit.Test;
 public class LineageMetadataPreviewDTOTest {
 
     @Test
-    public void testJson_WithReviewedDirectory() throws Exception {
+    public void testJsonWithReviewedDirectory() throws Exception {
         var json = new ObjectMapper();
-                var directory = json.readTree("""
+        var directory =
+                json.readTree(
+                        """
                         {"enabled":true,"version":7,"fingerprint":"hash","applications":{"APP":["S","Q"]},
                          "issues":[{"code":"AMBIGUOUS_TABLE","id":"9007199254740993","detail":"APP/S.T"}],
                          "tableCount":2,"columnCount":3,"unboundMappingCount":4,"legacyDocumentCount":5}
@@ -23,7 +25,9 @@ public class LineageMetadataPreviewDTOTest {
         var dto = json.treeToValue(directory, LineageMetadataDTO.class);
         var preview = new LineageMetadataPreviewDTO("review", true, dto, dto, Map.of());
         var wire = json.readTree(json.writeValueAsBytes(preview));
-        Assert.assertEquals("review", wire.path("previewToken").asText()); Assert.assertTrue(wire.path("changed").asBoolean());
-        Assert.assertEquals(directory, wire.path("current")); Assert.assertEquals(directory, wire.path("proposed"));
+        Assert.assertEquals("review", wire.path("previewToken").asText());
+        Assert.assertTrue(wire.path("changed").asBoolean());
+        Assert.assertEquals(directory, wire.path("current"));
+        Assert.assertEquals(directory, wire.path("proposed"));
     }
 }

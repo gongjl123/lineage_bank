@@ -19,7 +19,10 @@ async function main() {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       assert.ok(!entry.isSymbolicLink(), 'Do not follow links while pruning verification sources');
       const file = path.join(directory, entry.name);
-      if (entry.isDirectory()) await pruneGenerated(file, allowed, base);
+      if (entry.isDirectory()) {
+        await pruneGenerated(file, allowed, base);
+        if (!(await fs.readdir(file)).length) await fs.rmdir(file);
+      }
       else if (!allowed.has(path.relative(base, file).split(path.sep).join('/'))) await fs.unlink(file);
     }
   }
@@ -35,11 +38,11 @@ async function main() {
   }
   const sourceHashes = await fingerprints();
   assert.deepEqual((await fs.readdir(path.join(source, 'src'))).filter(directory => directory !== 'styles').sort(), ['api', 'assets', 'components', 'utils']);
-  assert.deepEqual(await fs.readdir(path.join(source, 'src/components')), ['lineage']);
+  assert.deepEqual(await fs.readdir(path.join(source, 'src/components')), ['Lineage']);
   assert.deepEqual((await fs.readdir(path.join(source, 'examples'))).sort(), ['LineageDetailPage.vue', 'LineageImportPage.vue', 'LineageSummaryPage.vue']);
-  assert.ok(sourceHashes['src/utils/request.js'] && sourceHashes['src/utils/errorCode.js']);
+  assert.ok(!sourceHashes['src/utils/request.js'] && !sourceHashes['src/utils/errorCode.js'], 'Host utilities must stay outside the delivery');
   assert.ok(sourceHashes['src/assets/styles/lineage-components.scss']);
-  assert.ok(sourceHashes['src/api/knowledgeManagement/lineageView/lineage.js']);
+  assert.ok(sourceHashes['src/api/lineageView/lineage.js'] && sourceHashes['src/api/knowledgeManagement/lineageView/lineage.js']);
   assert.ok(!Object.keys(sourceHashes).some(file => file.startsWith('src/styles/') || file === 'src/api/lineage.js'));
   assert.ok(!Object.keys(sourceHashes).some(file => file.endsWith('/auth.js') || file.endsWith('.css')));
   for (const file of Object.keys(sourceHashes).filter(file => /\.(js|vue)$/.test(file))) {
@@ -51,17 +54,20 @@ async function main() {
       if (!dependency) continue;
       assert.ok(!dependency.startsWith('.'), file + ' must use @/ for local imports and exports');
       if (dependency.startsWith('@/')) {
-        await fs.access(path.join(source, 'src', dependency.slice(2) + (path.extname(dependency) ? '' : '.js')));
+        if (dependency === '@/utils/request') continue;
+        const target = 'src/' + dependency.slice(2) + (path.extname(dependency) ? '' : '.js');
+        assert.ok(Object.hasOwn(sourceHashes, target), file + ': missing or incorrectly cased import ' + dependency);
       }
     }
   }
-  await fs.mkdir(output, { recursive: true });
+  const runtimePaths = new Set(Object.keys(sourceHashes).filter(file => file.startsWith('src/')).map(file => file.slice(4)));
+  await fs.mkdir(path.join(output, 'src'), { recursive: true });
+  await pruneGenerated(path.join(output, 'src'), runtimePaths);
   await fs.cp(path.join(source, 'src'), path.join(output, 'src'), { recursive: true });
-  await pruneGenerated(path.join(output, 'src'), new Set(Object.keys(sourceHashes).filter(file => file.startsWith('src/')).map(file => file.slice(4))));
   let host = await fs.readFile(path.join(root, 'frontend/tests/fixtures/ComponentHost.vue'), 'utf8');
-  host = host.replace("import { LineageImport, LineageTableViewer, LineageSummary } from '../../src/components/index.js';", `import LineageImport from './src/components/lineage/LineageImport.vue';
-import LineageTableViewer from './src/components/lineage/LineageTableViewer.vue';
-import LineageSummary from './src/components/lineage/LineageSummary.vue';`)
+  host = host.replace("import { LineageImport, LineageTableViewer, LineageSummary } from '../../src/components/index.js';", `import LineageImport from './src/components/Lineage/lineageImport.vue';
+import LineageTableViewer from './src/components/Lineage/lineageTableViewer.vue';
+import LineageSummary from './src/components/Lineage/lineageSummary.vue';`)
     .replace('<div>\n', '<div>\n    <button id="host-native">Host button</button>\n')
     .replace("opened = ref('');", "opened = ref(''), summaryName = ref('FIRST');")
     .replace('<output id="host-opened">{{ opened }}</output>', '<input id="host-summary-table" v-model="summaryName" aria-label="Summary table" />')
@@ -72,7 +78,7 @@ import LineageSummary from './src/components/lineage/LineageSummary.vue';`)
     await fs.writeFile(path.join(output, entry + '.js'), `import {createApp} from 'vue'; import App from './${component}.vue'; createApp(App).mount('#app');`);
     await fs.writeFile(path.join(output, entry + '.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:19px;background:rgb(242, 238, 233)} #host-native{background:rgb(10, 20, 30);color:white;border-radius:17px}</style></head><body><div id="app"></div><script type="module" src="./${entry}.js"></script></body></html>`);
   }
-  await fs.writeFile(path.join(output, 'Import.vue'), `<script setup>import LineageImport from './src/components/lineage/LineageImport.vue';</script><template><LineageImport standalone /></template>`);
+  await fs.writeFile(path.join(output, 'Import.vue'), `<script setup>import LineageImport from './src/components/Lineage/lineageImport.vue';</script><template><LineageImport standalone /></template>`);
   await fs.writeFile(path.join(output, 'import.js'), `import {createApp} from 'vue'; import App from './Import.vue'; createApp(App).mount('#app');`);
   await fs.writeFile(path.join(output, 'json-import.html'), '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app"></div><script type="module" src="./import.js"></script></body></html>');
   // Exercise the host contract: Vue Router exposes a reactive $route; this fixture
@@ -116,7 +122,7 @@ app.mount('#app');`);
   const { build, preview } = await import(pathToFileURL(path.join(root, 'frontend/node_modules/vite/dist/node/index.js')).href);
   const { default: vue } = await import(pathToFileURL(path.join(root, 'frontend/node_modules/@vitejs/plugin-vue/dist/index.mjs')).href);
   const config = { root: output, configFile: false, plugins: [vue()], base: './', logLevel: 'warn',
-    resolve: { alias: { '@': path.join(output, 'src'), vue: path.join(root, 'frontend/node_modules/vue/dist/vue.runtime.esm-bundler.js'), axios: path.join(root, 'frontend/node_modules/axios/index.js') } },
+    resolve: { alias: { '@/utils/request': path.join(root, 'frontend/tests/fixtures/host-utils/request.js'), '@': path.join(output, 'src'), vue: path.join(root, 'frontend/node_modules/vue/dist/vue.runtime.esm-bundler.js'), axios: path.join(root, 'frontend/node_modules/axios/index.js') } },
     build: { outDir: path.join(output, 'dist'), emptyOutDir: true,
       rollupOptions: { input: { host: path.join(output, 'index.html'), import: path.join(output, 'json-import.html'), navigation: path.join(output, 'navigation.html') } } },
     preview: { host: '127.0.0.1', port: 0, open: false } };
@@ -124,13 +130,19 @@ app.mount('#app');`);
   // Simulate a host's existing request entry: its own prefix, interceptors and body-only return.
   await fs.writeFile(path.join(output, 'HostRequest.js'), `import axios from 'axios';
 const host = axios.create({ baseURL: '/unified-entry' });
-host.interceptors.response.use(response => response.data);
+host.interceptors.response.use(({ data }) => {
+  if (data.code === '0') return data;
+  if (data.code === '555') return Promise.reject('会话已过期，请重新登录。');
+  if (data.code === '500' || data.code === '601') return Promise.reject(new Error(data.msg));
+  return Promise.reject('error');
+});
 export default config => host({ ...config, headers: { ...config.headers, 'X-Host-Transport': 'unified' } });
 `);
-  const independent = [ ['lineage-summary', 'LineageSummaryPage', 'LineageSummary'], ['lineage-import', 'LineageImportPage', 'LineageImport'], ['lineage-detail', 'LineageDetailPage', 'LineageTableViewer'] ];
+  const independent = [ ['lineage-summary', 'LineageSummaryPage', 'lineageSummary'], ['lineage-import', 'LineageImportPage', 'lineageImport'], ['lineage-detail', 'LineageDetailPage', 'lineageTableViewer'] ];
   for (const [feature, example, component] of independent) {
     const isolated = path.join(output, 'isolated', feature);
-    await fs.mkdir(isolated, { recursive: true });
+    await fs.mkdir(path.join(isolated, 'src'), { recursive: true });
+    await pruneGenerated(path.join(isolated, 'src'), runtimePaths);
     const copied = new Set();
     async function copyRuntime(file) {
       if (copied.has(file)) return;
@@ -144,14 +156,15 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
       const script = vue ? [vue.script?.content, vue.scriptSetup?.content].filter(Boolean).join('\n') : file.endsWith('.js') ? content : '';
       for (const node of parseJs(script, { sourceType: 'module' }).program.body) {
         const dependency = node.source?.value;
+        if (dependency === '@/utils/request') continue;
         if (dependency?.startsWith('.')) await copyRuntime(path.posix.normalize(path.posix.join(path.posix.dirname(file), dependency)));
         else if (dependency?.startsWith('@/')) await copyRuntime(dependency.slice(2) + (path.extname(dependency) ? '' : '.js'));
       }
     }
-    await copyRuntime('components/lineage/' + component + '.vue');
+    await copyRuntime('components/Lineage/' + component + '.vue');
     await pruneGenerated(path.join(isolated, 'src'), copied);
     for (const [, , other] of independent) {
-      assert.equal(copied.has('components/lineage/' + other + '.vue'), component === other, 'Feature must not import another feature');
+      assert.equal(copied.has('components/Lineage/' + other + '.vue'), component === other, 'Feature must not import another feature');
     }
     const page = await fs.readFile(path.join(source, 'examples', example + '.vue'), 'utf8');
     await fs.writeFile(path.join(isolated, 'Page.vue'), page);
@@ -159,13 +172,13 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     await fs.writeFile(path.join(isolated, 'main.js'), `import {createApp} from 'vue'; import App from './Page.vue'; createApp(App, ${JSON.stringify(hostProps)}).mount('#app');`);
     await fs.writeFile(path.join(isolated, 'index.html'), '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app"></div><script type="module" src="./main.js"></script></body></html>');
     await build({ ...config, root: isolated,
-      resolve: { alias: { '@/utils/request': path.join(output, 'HostRequest.js'), ...config.resolve.alias, '@': path.join(isolated, 'src') } },
+      resolve: { alias: { ...config.resolve.alias, '@/utils/request': path.join(output, 'HostRequest.js'), '@': path.join(isolated, 'src') } },
       build: { outDir: path.join(isolated, 'dist'), emptyOutDir: true } });
     await fs.cp(path.join(isolated, 'dist'), path.join(output, 'dist', feature), { recursive: true });
   }
   const server = await preview(config), origin = 'http://127.0.0.1:' + server.httpServer.address().port;
   const browser = await chromium.launch({ headless: true, executablePath: browserPath });
-  const calls = [], errors = [], checks = ['目录符合约定：三个页面位于 examples，组件位于 src/components/lineage，样式位于 assets/styles，API 位于 api/knowledgeManagement/lineageView；本地引用统一使用 @/ 且实际文件存在', '三个独立页面分别生产构建，仅依赖自身组件和通用工具，不引用其他功能组件'];
+  const calls = [], errors = [], checks = ['目录符合约定：三个页面位于 examples，组件位于 src/components/Lineage，样式位于 assets/styles，API 位于 api/lineageView；本地引用统一使用 @/ 且实际文件存在', '三个独立页面分别生产构建，仅依赖自身组件和通用工具，不引用其他功能组件'];
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     await page.context().addCookies([{ name: 'Admin-Token', value: 'MUST_NOT_BE_READ_BY_COMPONENTS', url: origin }]);
@@ -190,7 +203,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
       else if (endpoint === 'catalogs/applications') {
         if (applicationsGate) await applicationsGate;
         if (applicationFailure) {
-          await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 'APPLICATIONS_UNAVAILABLE', msg: '模拟应用列表加载失败', result: null }) });
+          await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: '555', msg: '模拟应用列表加载失败', result: null }) });
           return;
         }
         result = availableApplications;
@@ -356,6 +369,8 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     await page.waitForFunction(() => document.querySelector('#host-summary .asset-pager span')?.textContent === '2 / 2');
     await page.locator('#host-summary .asset-candidate').click();
     await page.locator('#host-summary #asset-summary-counts').filter({ hasText: '直接上游' }).waitFor();
+    assert.equal(await page.getByRole('region', { name: '血缘摘要' }).count(), 1);
+    assert.equal(await page.locator('#host-summary h2').count(), 0);
     const summaryCalls = calls.slice(summaryCallStart).filter(call => call.endpoint.startsWith('asset-lineage/'));
     assert.equal(summaryCalls.length, 4, JSON.stringify(summaryCalls));
     assert.ok(summaryCalls.every(call => call.endpoint === 'asset-lineage/summary'));
@@ -425,7 +440,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
         const beforeFailure = calls.length;
         await page.locator('#file-input').setInputFiles({ name: 'rejected.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
         await page.locator('#import-files').click();
-        await page.locator('#import-result').filter({ hasText: '模拟上传业务失败' }).waitFor();
+        await page.locator('#import-result').filter({ hasText: '请求失败，请查看系统提示后重试。' }).waitFor();
         assert.equal(calls.slice(beforeFailure).some(call => call.endpoint.endsWith('/submit')), false, 'A body-only upload business error must stop import before commit');
         failUpload = false;
       }
@@ -435,7 +450,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     applicationFailure = true;
     const beforeInitializationFailure = calls.length;
     await page.goto(importUrl, { waitUntil: 'networkidle' });
-    await page.getByRole('status').filter({ hasText: '模拟应用列表加载失败' }).waitFor();
+    await page.getByRole('status').filter({ hasText: '会话已过期，请重新登录。' }).waitFor();
     assert.equal(await page.locator('#import-line').count(), 0);
     assert.ok(calls.slice(beforeInitializationFailure).every(call => call.method === 'GET'));
     applicationFailure = false;

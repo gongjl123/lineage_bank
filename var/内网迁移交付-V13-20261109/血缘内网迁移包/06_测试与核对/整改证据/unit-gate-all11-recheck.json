@@ -1,0 +1,418 @@
+﻿{
+    "modules":  [
+                    {
+                        "module":  "val-api",
+                        "totals":  {
+                                       "skipped":  0,
+                                       "errors":  0,
+                                       "tests":  98,
+                                       "failures":  0
+                                   }
+                    },
+                    {
+                        "module":  "val-common",
+                        "totals":  {
+                                       "skipped":  0,
+                                       "errors":  0,
+                                       "tests":  51,
+                                       "failures":  0
+                                   }
+                    },
+                    {
+                        "module":  "val-domain",
+                        "totals":  {
+                                       "skipped":  0,
+                                       "errors":  0,
+                                       "tests":  127,
+                                       "failures":  0
+                                   }
+                    }
+                ],
+    "files":  [
+                  {
+                      "file":  "AssetLineageResultDTO.java",
+                      "module":  "val-api",
+                      "package":  "com/icbc/val/api/lineage/dto",
+                      "counters":  {
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  15,
+                                                           "percent":  100
+                                                       },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  3,
+                                                          "percent":  100
+                                                      },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  3,
+                                                      "percent":  100
+                                                  },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  2,
+                                                    "percent":  100
+                                                }
+                                   }
+                  },
+                  {
+                      "file":  "LineageReadBusinessGraph.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/graph",
+                      "counters":  {
+                                       "BRANCH":  {
+                                                      "missed":  0,
+                                                      "covered":  14,
+                                                      "percent":  100
+                                                  },
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  241,
+                                                           "percent":  100
+                                                       },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  3,
+                                                      "percent":  100
+                                                  },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  10,
+                                                          "percent":  100
+                                                      },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  54,
+                                                    "percent":  100
+                                                },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 }
+                                   }
+                  },
+                  {
+                      "file":  "ValueLineageDecider.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/graph",
+                      "counters":  {
+                                       "BRANCH":  {
+                                                      "missed":  0,
+                                                      "covered":  4,
+                                                      "percent":  100
+                                                  },
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  58,
+                                                           "percent":  100
+                                                       },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  7,
+                                                      "percent":  100
+                                                  },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  9,
+                                                          "percent":  100
+                                                      },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  12,
+                                                    "percent":  100
+                                                },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 }
+                                   }
+                  },
+                  {
+                      "file":  "LineageGraph.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/graph",
+                      "counters":  {
+                                       "BRANCH":  {
+                                                      "missed":  24,
+                                                      "covered":  473,
+                                                      "percent":  95.17
+                                                  },
+                                       "INSTRUCTION":  {
+                                                           "missed":  62,
+                                                           "covered":  6367,
+                                                           "percent":  99.04
+                                                       },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  169,
+                                                      "percent":  100
+                                                  },
+                                       "COMPLEXITY":  {
+                                                          "missed":  23,
+                                                          "covered":  396,
+                                                          "percent":  94.51
+                                                      },
+                                       "LINE":  {
+                                                    "missed":  14,
+                                                    "covered":  1084,
+                                                    "percent":  98.72
+                                                },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  7,
+                                                     "percent":  100
+                                                 }
+                                   }
+                  },
+                  {
+                      "file":  "ValueLineageDecision.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/graph",
+                      "counters":  {
+                                       "BRANCH":  {
+                                                      "missed":  0,
+                                                      "covered":  2,
+                                                      "percent":  100
+                                                  },
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  75,
+                                                           "percent":  100
+                                                       },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  9,
+                                                      "percent":  100
+                                                  },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  10,
+                                                          "percent":  100
+                                                      },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  10,
+                                                    "percent":  100
+                                                },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 }
+                                   }
+                  },
+                  {
+                      "file":  "NameDictionary.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/catalog",
+                      "counters":  {
+                                       "BRANCH":  {
+                                                      "missed":  14,
+                                                      "covered":  66,
+                                                      "percent":  82.5
+                                                  },
+                                       "INSTRUCTION":  {
+                                                           "missed":  14,
+                                                           "covered":  814,
+                                                           "percent":  98.31
+                                                       },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  19,
+                                                      "percent":  100
+                                                  },
+                                       "COMPLEXITY":  {
+                                                          "missed":  14,
+                                                          "covered":  45,
+                                                          "percent":  76.27
+                                                      },
+                                       "LINE":  {
+                                                    "missed":  3,
+                                                    "covered":  142,
+                                                    "percent":  97.93
+                                                },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  2,
+                                                     "percent":  100
+                                                 }
+                                   }
+                  },
+                  {
+                      "file":  "DqcColumn.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/catalog",
+                      "counters":  {
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  33,
+                                                           "percent":  100
+                                                       },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  6,
+                                                          "percent":  100
+                                                      },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  6,
+                                                      "percent":  100
+                                                  },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  1,
+                                                    "percent":  100
+                                                }
+                                   }
+                  },
+                  {
+                      "file":  "LineageNodeSearchDO.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/query",
+                      "counters":  {
+                                       "BRANCH":  {
+                                                      "missed":  9,
+                                                      "covered":  13,
+                                                      "percent":  59.09
+                                                  },
+                                       "INSTRUCTION":  {
+                                                           "missed":  4,
+                                                           "covered":  182,
+                                                           "percent":  97.85
+                                                       },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  16,
+                                                      "percent":  100
+                                                  },
+                                       "COMPLEXITY":  {
+                                                          "missed":  9,
+                                                          "covered":  18,
+                                                          "percent":  66.67
+                                                      },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  23,
+                                                    "percent":  100
+                                                },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 }
+                                   }
+                  },
+                  {
+                      "file":  "LineageNameMatchDO.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage/query",
+                      "counters":  {
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  27,
+                                                           "percent":  100
+                                                       },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  5,
+                                                          "percent":  100
+                                                      },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  5,
+                                                      "percent":  100
+                                                  },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  1,
+                                                    "percent":  100
+                                                }
+                                   }
+                  },
+                  {
+                      "file":  "LineageSource.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage",
+                      "counters":  {
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  43,
+                                                           "percent":  100
+                                                       },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  7,
+                                                          "percent":  100
+                                                      },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  7,
+                                                      "percent":  100
+                                                  },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  3,
+                                                    "percent":  100
+                                                }
+                                   }
+                  },
+                  {
+                      "file":  "LineageDocumentIds.java",
+                      "module":  "val-domain",
+                      "package":  "com/icbc/val/domain/model/lineage",
+                      "counters":  {
+                                       "INSTRUCTION":  {
+                                                           "missed":  0,
+                                                           "covered":  12,
+                                                           "percent":  100
+                                                       },
+                                       "COMPLEXITY":  {
+                                                          "missed":  0,
+                                                          "covered":  2,
+                                                          "percent":  100
+                                                      },
+                                       "METHOD":  {
+                                                      "missed":  0,
+                                                      "covered":  2,
+                                                      "percent":  100
+                                                  },
+                                       "CLASS":  {
+                                                     "missed":  0,
+                                                     "covered":  1,
+                                                     "percent":  100
+                                                 },
+                                       "LINE":  {
+                                                    "missed":  0,
+                                                    "covered":  4,
+                                                    "percent":  100
+                                                }
+                                   }
+                  }
+              ],
+    "log":  "var/pipeline-remediation-20261118/unit-gate-pages23-recheck.log",
+    "platformSuccessRateVerified":  false,
+    "scope":  "All eleven files shown in the three screenshots; local Surefire and JaCoCo results only"
+}

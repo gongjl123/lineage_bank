@@ -13,11 +13,18 @@ import org.junit.Test;
 public class AssetLineageResultDTOTest {
 
     @Test
-    public void testJson_WithPresentAndAbsentSummary() throws Exception {
+    public void testJsonWithPresentAndAbsentSummary() throws Exception {
         var json = new ObjectMapper().findAndRegisterModules();
-        var value = new AssetLineageResultDTO<>(AssetDtoFixture.resolution(), AssetDtoFixture.summary());
-        var decoded = json.readValue(json.writeValueAsBytes(value), new TypeReference<AssetLineageResultDTO<AssetLineageSummaryDTO>>() { });
+        var value =
+                new AssetLineageResultDTO<>(
+                        AssetDtoFixture.resolution(), AssetDtoFixture.summary());
+        var decoded =
+                json.readValue(
+                        json.writeValueAsBytes(value),
+                        new TypeReference<AssetLineageResultDTO<AssetLineageSummaryDTO>>() {});
         Assert.assertEquals(json.valueToTree(value), json.valueToTree(decoded));
-        Assert.assertFalse(json.valueToTree(new AssetLineageResultDTO<>(AssetDtoFixture.resolution(), null)).has("data"));
+        Assert.assertFalse(
+                json.valueToTree(new AssetLineageResultDTO<>(AssetDtoFixture.resolution(), null))
+                        .has("data"));
     }
 }

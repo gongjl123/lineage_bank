@@ -29,21 +29,33 @@ public final class LineageStoredDocumentDO implements java.io.Serializable {
     private final Instant updatedAt;
 
     @JsonCreator
-    public LineageStoredDocumentDO(@JsonProperty("id") String id, @JsonProperty("line") String line,
-                          @JsonProperty("filename") String filename, @JsonProperty("hash") String hash,
-                          @JsonProperty("original") JsonNode original,
-                          @JsonProperty("normalized") LineageDocumentDO normalized,
-                          @JsonProperty("issues") List<LineageIssue> issues,
-                          @JsonProperty("updatedAt") Instant updatedAt) {
-        this(id, line, filename, hash, Original.fromNode(original), normalized, issues, updatedAt);
+    public LineageStoredDocumentDO(
+            @JsonProperty("id") String id,
+            @JsonProperty("line") String line,
+            @JsonProperty("filename") String filename,
+            @JsonProperty("hash") String hash,
+            @JsonProperty("original") JsonNode original,
+            @JsonProperty("normalized") LineageDocumentDO normalized,
+            @JsonProperty("issues") List<LineageIssue> issues,
+            @JsonProperty("updatedAt") Instant updatedAt) {
+        this(
+                new LineageDocumentIdentityDO(id, line, filename, hash),
+                Original.fromNode(original),
+                normalized,
+                issues,
+                updatedAt);
     }
 
-    private LineageStoredDocumentDO(String id, String line, String filename, String hash, Original original,
-                           LineageDocumentDO normalized, List<LineageIssue> issues, Instant updatedAt) {
-        this.id = id;
-        this.line = line;
-        this.filename = filename;
-        this.hash = hash;
+    private LineageStoredDocumentDO(
+            LineageDocumentIdentityDO identity,
+            Original original,
+            LineageDocumentDO normalized,
+            List<LineageIssue> issues,
+            Instant updatedAt) {
+        this.id = identity.id();
+        this.line = identity.line();
+        this.filename = identity.filename();
+        this.hash = identity.hash();
         this.original = original;
         this.normalized = normalized;
         this.issues = List.copyOf(issues);
@@ -51,24 +63,60 @@ public final class LineageStoredDocumentDO implements java.io.Serializable {
     }
 
     /** 通过流式解析校验存储的 JSON，重新加载时不额外保留一份解析树。 */
-    public static LineageStoredDocumentDO fromOriginalJson(String id, String line, String filename, String hash,
-                                                  byte[] json, LineageDocumentDO normalized,
-                                                  List<LineageIssue> issues, Instant updatedAt) {
-        return new LineageStoredDocumentDO(id, line, filename, hash, Original.fromBytes(json), normalized, issues, updatedAt);
+    public static LineageStoredDocumentDO fromOriginalJson(
+            LineageDocumentIdentityDO identity,
+            byte[] json,
+            LineageDocumentDO normalized,
+            List<LineageIssue> issues,
+            Instant updatedAt) {
+        return new LineageStoredDocumentDO(
+                identity,
+                Original.fromBytes(json),
+                normalized,
+                issues,
+                updatedAt);
     }
 
-    @JsonProperty public String id() { return id; }
-    @JsonProperty public String line() { return line; }
-    @JsonProperty public String filename() { return filename; }
-    @JsonProperty public String hash() { return hash; }
-    @JsonProperty public LineageDocumentDO normalized() { return normalized; }
-    @JsonProperty public List<LineageIssue> issues() { return issues; }
-    @JsonProperty public Instant updatedAt() { return updatedAt; }
+    @JsonProperty
+    public String id() {
+        return id;
+    }
+
+    @JsonProperty
+    public String line() {
+        return line;
+    }
+
+    @JsonProperty
+    public String filename() {
+        return filename;
+    }
+
+    @JsonProperty
+    public String hash() {
+        return hash;
+    }
+
+    @JsonProperty
+    public LineageDocumentDO normalized() {
+        return normalized;
+    }
+
+    @JsonProperty
+    public List<LineageIssue> issues() {
+        return issues;
+    }
+
+    @JsonProperty
+    public Instant updatedAt() {
+        return updatedAt;
+    }
 
     /** 每次调用都返回独立解析树，调用方修改该树不会影响已固定的快照。 */
     @JsonProperty
     public JsonNode original() {
-        try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(original.compressed))) {
+        try (GZIPInputStream input =
+                new GZIPInputStream(new ByteArrayInputStream(original.compressed))) {
             return JSON.readTree(input);
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot read retained original JSON", exception);
@@ -77,28 +125,47 @@ public final class LineageStoredDocumentDO implements java.io.Serializable {
 
     /** 按现有数据库载荷格式返回一份新解压的字节数组。 */
     public byte[] originalJsonBytes() {
-        try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(original.compressed))) {
+        try (GZIPInputStream input =
+                new GZIPInputStream(new ByteArrayInputStream(original.compressed))) {
             return input.readAllBytes();
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot read retained original JSON", exception);
         }
     }
 
-    public boolean hasOriginalSchemaVersion() { return original.hasSchemaVersion; }
+    public boolean hasOriginalSchemaVersion() {
+        return original.hasSchemaVersion;
+    }
 
     /** 更正业务归属时与旧快照共享不可变原文，避免复制相同正文。 */
-    public LineageStoredDocumentDO relocated(String newId, String newLine, LineageDocumentDO moved,
-                                     List<LineageIssue> movedIssues, Instant updated) {
-        return new LineageStoredDocumentDO(newId, newLine, filename, hash, original, moved, movedIssues, updated);
+    public LineageStoredDocumentDO relocated(
+            String newId,
+            String newLine,
+            LineageDocumentDO moved,
+            List<LineageIssue> movedIssues,
+            Instant updated) {
+        return new LineageStoredDocumentDO(
+                new LineageDocumentIdentityDO(newId, newLine, filename, hash),
+                original,
+                moved,
+                movedIssues,
+                updated);
     }
 
     @Override
     public boolean equals(Object other) {
-        if (this == other) return true;
-        if (!(other instanceof LineageStoredDocumentDO item)) return false;
-        return Objects.equals(id, item.id) && Objects.equals(line, item.line)
-                && Objects.equals(filename, item.filename) && Objects.equals(hash, item.hash)
-                && Objects.equals(normalized, item.normalized) && issues.equals(item.issues)
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof LineageStoredDocumentDO item)) {
+            return false;
+        }
+        return Objects.equals(id, item.id)
+                && Objects.equals(line, item.line)
+                && Objects.equals(filename, item.filename)
+                && Objects.equals(hash, item.hash)
+                && Objects.equals(normalized, item.normalized)
+                && issues.equals(item.issues)
                 && Objects.equals(updatedAt, item.updatedAt)
                 && (original == item.original || original().equals(item.original()));
     }
@@ -110,9 +177,23 @@ public final class LineageStoredDocumentDO implements java.io.Serializable {
 
     @Override
     public String toString() {
-        return "LineageStoredDocumentDO[id=" + id + ", line=" + line + ", filename=" + filename + ", hash=" + hash
-                + ", original=" + original() + ", normalized=" + normalized + ", issues=" + issues
-                + ", updatedAt=" + updatedAt + "]";
+        return "LineageStoredDocumentDO[id="
+                + id
+                + ", line="
+                + line
+                + ", filename="
+                + filename
+                + ", hash="
+                + hash
+                + ", original="
+                + original()
+                + ", normalized="
+                + normalized
+                + ", issues="
+                + issues
+                + ", updatedAt="
+                + updatedAt
+                + "]";
     }
 
     private static final class Original implements java.io.Serializable {
@@ -146,18 +227,28 @@ public final class LineageStoredDocumentDO implements java.io.Serializable {
             boolean hasSchemaVersion = false;
             try (JsonParser parser = JSON.createParser(bytes)) {
                 JsonToken first = parser.nextToken();
-                if (first == null) throw new IllegalArgumentException("Original JSON is empty");
+                if (first == null) {
+                    throw new IllegalArgumentException("Original JSON is empty");
+                }
                 if (first == JsonToken.START_OBJECT) {
                     while (parser.nextToken() != JsonToken.END_OBJECT) {
-                        if (!parser.hasToken(JsonToken.FIELD_NAME)) throw new IllegalArgumentException("Invalid original JSON object");
-                        if ("schema_version".equals(parser.currentName())) hasSchemaVersion = true;
-                        if (parser.nextToken() == null) throw new IllegalArgumentException("Incomplete original JSON");
+                        if (!parser.hasToken(JsonToken.FIELD_NAME)) {
+                            throw new IllegalArgumentException("Invalid original JSON object");
+                        }
+                        if ("schema_version".equals(parser.currentName())) {
+                            hasSchemaVersion = true;
+                        }
+                        if (parser.nextToken() == null) {
+                            throw new IllegalArgumentException("Incomplete original JSON");
+                        }
                         parser.skipChildren();
                     }
                 } else {
                     parser.skipChildren();
                 }
-                if (parser.nextToken() != null) throw new IllegalArgumentException("Original JSON contains trailing values");
+                if (parser.nextToken() != null) {
+                    throw new IllegalArgumentException("Original JSON contains trailing values");
+                }
                 return new Original(bytes, hasSchemaVersion);
             } catch (IOException exception) {
                 throw new IllegalArgumentException("Cannot parse original JSON", exception);

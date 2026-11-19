@@ -13,16 +13,21 @@ import com.icbc.val.common.PlainResult;
 @RunWith(MockitoJUnitRunner.class)
 public class LineageBizExceptionTest {
 
-    @Test public void testBusiness_CodesUseTheExistingHostExceptionAndErrorCodeContract() {
+    @Test
+    public void testBusinessCodesUseTheExistingHostExceptionAndErrorCodeContract() {
         for (LineageErrorCode code : LineageErrorCode.values()) {
             LineageBizException error = new LineageBizException(code);
             Assert.assertTrue(error instanceof com.icbc.val.common.exception.BizException);
             Assert.assertEquals(code.getCode(), PlainResult.buildFailResult(code).getCode());
-            Assert.assertEquals(code.getDesc() + " detail", PlainResult.buildFailResult(code, " detail").getMsg());
+            Assert.assertEquals(
+                    code.getDesc() + " detail",
+                    PlainResult.buildFailResult(code, " detail").getMsg());
             Assert.assertEquals("LINEAGE_" + code.name(), error.getCode());
-            Assert.assertEquals(code.getDesc(), error.getDesc()); Assert.assertEquals(code.getStatus(), error.getStatus());
+            Assert.assertEquals(code.getDesc(), error.getDesc());
+            Assert.assertEquals(code.getStatus(), error.getStatus());
             Assert.assertTrue(error.getStatus() >= 400 && error.getStatus() <= 599);
-            Assert.assertEquals("explanation", new LineageBizException(code, "explanation").getDesc());
+            Assert.assertEquals(
+                    "explanation", new LineageBizException(code, "explanation").getDesc());
             Assert.assertEquals(code.getDesc(), new LineageBizException(code, " ").getDesc());
             Assert.assertEquals(code.getDesc(), new LineageBizException(code, null).getDesc());
         }

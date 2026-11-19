@@ -1,0 +1,459 @@
+{
+  "status": "passed",
+  "date": "2026-11-18T17:01:20+08:00",
+  "package": "血缘内网迁移包",
+  "source_files_hash_matched": 272,
+  "test_files_hash_matched": 219,
+  "test_resource_files_hash_matched": 4,
+  "new_java_files_verified": [
+    "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageEvidencePageQueryDO.java",
+    "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineagePageRequestDO.java",
+    "val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageRuntimeSettings.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageDocumentChangesDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageDocumentIdentityDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageSharedRecordLimitsDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNodeFilterDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageQueryRecordScopeDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageQueryRecordSearchDO.java",
+    "val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageTraversalDO.java",
+    "val-domain/src/test/java/com/icbc/val/domain/model/lineage/LineageDocumentChangesDOTest.java",
+    "val-domain/src/test/java/com/icbc/val/domain/model/lineage/LineageSharedRecordLimitsDOTest.java",
+    "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/LineageReadLimitsDO.java",
+    "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/repository/LineageStorageSettings.java"
+  ],
+  "excluded_production_files": [
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/error/CommonErrorCode.java",
+      "源码摘要": "415d86019d248c98c5003cbd481420d252234cc23b6b1985fa77e850e2dca864",
+      "内网原文件摘要": "415d86019d248c98c5003cbd481420d252234cc23b6b1985fa77e850e2dca864",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/error/IErrorCode.java",
+      "源码摘要": "52b33849e4df75a8a77279fa950286c1387e0836ec9327591f9896460e7a5915",
+      "内网原文件摘要": "52b33849e4df75a8a77279fa950286c1387e0836ec9327591f9896460e7a5915",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/exception/BizException.java",
+      "源码摘要": "845da424fd54a1c8893b80189a751ef35814b064004d51e52efcd81ce2c582ed",
+      "内网原文件摘要": "845da424fd54a1c8893b80189a751ef35814b064004d51e52efcd81ce2c582ed",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/PlainPage.java",
+      "源码摘要": "362d648499f7d18a2422a125ad2a582ed8ffdb38226bf31af7b34a25eea4a1e8",
+      "内网原文件摘要": "bdf54f7c570e4cb8491de6238450f5ca247b1804105ecd6a6e5a83b41a5d109d",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/PlainResult.java",
+      "源码摘要": "9da37c646d8aa2600f3fe8b5cfd427200ba97e7cd30e50cf81dcb908b864ecb0",
+      "内网原文件摘要": "9da37c646d8aa2600f3fe8b5cfd427200ba97e7cd30e50cf81dcb908b864ecb0",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/success/CommonSuccCode.java",
+      "源码摘要": "0e11c54da71e09f005013ba93ad6dddd23460912fa2915a2a84c0b4a5bb6a255",
+      "内网原文件摘要": "0e11c54da71e09f005013ba93ad6dddd23460912fa2915a2a84c0b4a5bb6a255",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-common/src/main/java/com/icbc/val/common/success/ISuccessCode.java",
+      "源码摘要": "f94d8a987f452e8f661349a465e7e8db1d38ff65227c79708400a8a447591fd1",
+      "内网原文件摘要": "f94d8a987f452e8f661349a465e7e8db1d38ff65227c79708400a8a447591fd1",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/model/audit/AuditEventType.java",
+      "源码摘要": "6933e354097ecc9542d0df707e97e59bc6d6b64510f359b838936583ce923c70",
+      "内网原文件摘要": "6933e354097ecc9542d0df707e97e59bc6d6b64510f359b838936583ce923c70",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-domain/src/main/java/com/icbc/val/domain/PageQueryParam.java",
+      "源码摘要": "d8ffbf2cfed7d7f6dc04495579f9cc39b93b45816cd9167da5719c48273961f8",
+      "内网原文件摘要": "22346b8d41a9f4cedadefe7f15205c802b3a5d6f7ef18dd49755eeb24ea539b2",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/local/LineageLocalMyBatis.java",
+      "源码摘要": "69f023ea5a850d0790fd4ddde8d43747311b50616d9d7cdc9bf5740fdbabdeb1",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-infrastructure/src/main/java/com/icbc/val/infrastructure/lineage/local/LineageLocalStorage.java",
+      "源码摘要": "23abbe6ae1ef431316dd6b854c57c02c0eefc15e6497e67b990551dfd9f3de18",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-start/src/main/java/com/icbc/val/start/local/LineageCatalogSeedLoader.java",
+      "源码摘要": "a3efe182afa3536aacaf976fe6d4fe7d3a7482464cebc116bd37b7c4a1c4f04a",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-start/src/main/java/com/icbc/val/start/local/LineageLocalApplication.java",
+      "源码摘要": "d2938ca01754c5fe41684a74eb5da49442b1f7aebcc7ec95a4063f316a716297",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-start/src/main/java/com/icbc/val/start/local/LineageLocalDataSourceConfig.java",
+      "源码摘要": "6628d77f94c7bc06e230b65c9f816d2a8310ca068bd49fa2ee496a603f98a6c7",
+      "处理": "仅本地验证，不迁入",
+      "原因": "本地启动、建表或文件种子工具，内网复用现有启动类、数据源及已初始化数据库"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/annotation/OperationAudit.java",
+      "源码摘要": "b9d782b29694939809c6f67e3d50c4bed121c7d077cdecd27c0b8719b577ce37",
+      "内网原文件摘要": "b9d782b29694939809c6f67e3d50c4bed121c7d077cdecd27c0b8719b577ce37",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/targetAudit/AuditTarget.java",
+      "源码摘要": "673af79ff45292b4f7f9d478d64d92b9fe17b4bd50f26f63a7d2c26ab00081c1",
+      "内网原文件摘要": "673af79ff45292b4f7f9d478d64d92b9fe17b4bd50f26f63a7d2c26ab00081c1",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/targetAudit/AuditTargetResolver.java",
+      "源码摘要": "1ecdd13424a9cfa8a1850d04f850f9431509151b7a2daf74ac935afb86d15770",
+      "内网原文件摘要": "1ecdd13424a9cfa8a1850d04f850f9431509151b7a2daf74ac935afb86d15770",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    },
+    {
+      "文件": "val-web/src/main/java/com/icbc/val/web/audit/targetAudit/NoOpAuditTargetResolver.java",
+      "源码摘要": "1fff58270a743c3da6d03ee44e5c3d9b61f6efe40268f7e4fdbc8416f15edc8a",
+      "内网原文件摘要": "1fff58270a743c3da6d03ee44e5c3d9b61f6efe40268f7e4fdbc8416f15edc8a",
+      "处理": "复用内网，不覆盖",
+      "原因": "实现与内网一致；公共分页类型的注释差异不迁入"
+    }
+  ],
+  "excluded_test_files": [
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/AssetLineageQueryServiceImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "558f0ce1061d5fadd1f974a3efec1346d547834b6e68c81156f55c575f2cf314"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/CatalogMaintenanceIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "3f98fb02ac7d88f7a0f706d64e0751599ae967c197d802d34eecaeac448e2b77"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/ClusterSnapshotsIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "c176c8b720d14516e4ddae295155f5abf17ed3a47aa90e053ee268252708202b"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/CommitRecoveryIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "feef2becee69a14afb45014a1eae416e7836b09c6ed0ca299c769fd019d31eae"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/DqcIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "5f8bf86d96c58fc4eea3efb23fc94902ccc330f885e5b00d7a83c094b6420257"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/DurableClusterIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "b74330b5896ae54587984180bce35f344d30d1f3f603cada3431dfbd64d0da22"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/ImportConflictIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "d4c0b33cb93d895727884cf31f55db0ef5dd58bbb96ccea9a69fca308084ff1e"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/ImportServiceFixture.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "共享测试夹具",
+      "源码摘要": "2797a1bfa41925fba397e31505f6dd12390c112058f6ab490a6bc667e31c1a37"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LegacyDocumentIdentityIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "e0bce3388566e5fb6cc4e3a89799a03c4411b69d70279d6130cf4e0f8328a4f7"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageBusinessReadIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "3068088fd38232a016e36cce59bc07653ca58a01a0b3b5511b75662e4e219986"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageDocumentReadIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "b15f2f75bccf84e1b3fafafa9093604aaf10079bd7171a9699aa2471ef1dc6a1"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageImportJobServiceImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "36b06a4d82b5b61d896e9140f3c5b5fa894f560ac7590252db4f2272fe91ab0b"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageOnDemandModeIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "d4aac1ab124eb8320984011210d2419261d0cd61068bc8cf7885a33eba31d89c"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineagePreparationReadIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "632dfc9d90a511544b3c71b7d28095bac376b38b9b2fa06e1ae678d2f6c2c93e"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineagePublicationIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "148da01cd3105ffda2fcece0eb26d9b794aa70403ec1020ff04f69e486ea44bb"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageQueryServiceImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "5c69b1f1a575d365f5d0cba9abcf3a758099850d47f46832b67a7a821304b4fc"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageServiceImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "644e5d19d5fe6e33b9f431d14e484f01c9087c0fc445af6e1cdd8f1b94f8bca3"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/LineageUploadServiceImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "d12c48a9729ce6cd85c006ef9fe255f578a691388dc3d58c9407bcb84c9c9c27"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/PublicationAlreadyCommittedTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "ClassNameTest",
+      "源码摘要": "be8f86f2bf549ba62082d16f75cdcc2245a3f6be9aa6d78559b9ab6e81a87fc9"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/QueryProjectionFixture.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "共享测试夹具",
+      "源码摘要": "cfcb12f65ca69e7f1a36e283d20adb228b19235a0fdbbfe1a086c16021e9c90c"
+    },
+    {
+      "文件": "val-app/src/test/java/com/icbc/val/app/api/impl/lineage/ReadinessFreshnessIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "00df834b0907017d99da792b7fe39e9d239dc6ca180303d517d436761ca90ff1"
+    },
+    {
+      "文件": "val-common/src/test/java/com/icbc/val/common/PlainPageTest.java",
+      "运行方式": "复用内网现有测试",
+      "命名": "ClassNameTest",
+      "源码摘要": "2bbc05b2f94fa648f819389547d16f5e2c99bc49b314f86effc07fbd637f912b"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/config/LineageStorageConfigIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "73b8efc210aa33994b521881e9f4ee629a6cf75b9cb9cae4e4039fd203aa0775"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/CatalogPersistenceIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "9c7e3ec6a160b8bcb26158ea51a4996c3505762776c18b0740b53f0c40e5290d"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/ClusterPersistenceIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "2f9be30687bf92985719007e26d2282494931c8c3e31bd68664afb75640fc9de"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/CoordinationJdbcScopeIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "7811e6199238d6d200931363c9eef0b705e347ca723dc83a0ed5f764d21637ca"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/DocumentRefreshIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "693300f4f4ac775234eac9ded5a278478b35ee0e1d03ac0dd67036ebfabb2ace"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/DqcMetadataRepositoryImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "5963758ad257f54a73a84992089bd12195dbbf9158f7ab36c8cb7324b529920e"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/IncrementalProjectionWriterIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "291262c15d97437acd375b5fb0873c5e006f22b545a68c3467407fde27213b0e"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageBusinessReadRepositoryIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "7f5b2986a6aac8a5a2c4fb0e853520b05a653057a8953d8ff092c82f30ea0707"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageFileRepositoryImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "286c1c1579a60898da85e1c1cade088cc9d1bd70cf1f7f76d32fa77d5f352094"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineagePublicationInputIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "a6d821a46f0b7350158617dbf44e10540ba33e2b49d41e92a6e7f4ce9159186c"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageQueryProjectionWriterIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "e68116cfb5c55cb3ba603ae9bccb629bd87f81bad8c285d3348894581fe6c802"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageQueryRecordWriterIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "2900470b1441caa27fc783dc399acadddf336860d2514b9f7472172532e8e5fc"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageReadRepositoryImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "77d6ad8c66c9f6367ff7cf55925014b08e5e0387cb4df1a6ad0405a2d2f074e0"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageRepositoryImplIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "341d831813214ebe0ca5526bcead4f76f28a75cf654a35b8df2a0f0bff6bdd5a"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/LineageSchemaCleanupIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "4d387614d4b97ee6b74bfcc40912e0958200cffc5ffb33d2192c8dd8abe665c7"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/QueryProjectionFixture.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "共享测试夹具",
+      "源码摘要": "2e4c8d1fc2893e65b0dcae4e1da2bf39fcd928a9a9ccfe6fe9246b46563cc579"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/lineage/repository/impl/SharedSchemaIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "8cb447f553ac6d6f6b901ec3a09bc372ede5394e87946bd1947eebbfb05f6abb"
+    },
+    {
+      "文件": "val-infrastructure/src/test/java/com/icbc/val/infrastructure/mapper/LineageImportMapperTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "ClassNameTest",
+      "源码摘要": "16b2be4ebaaa13edfc9d9bae68e0c70a707f4fe6f781b4557730a9f41036064b"
+    },
+    {
+      "文件": "val-start/src/test/java/com/icbc/val/start/config/LineageSourceIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "826bfd755dd823cf916658364f69cd3411bfc1c00b8b76c55108e5f6de9e3be4"
+    },
+    {
+      "文件": "val-start/src/test/java/com/icbc/val/start/local/GaussTestDatabase.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "共享测试夹具",
+      "源码摘要": "7f718ef5f97cae35cdb12b151c8389916ce22179b6676eebc8433d7b7586e5a0"
+    },
+    {
+      "文件": "val-start/src/test/java/com/icbc/val/start/local/LineageCatalogSeedLoaderTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "ClassNameTest",
+      "源码摘要": "fec4b3c9259ced4c76168961f37ca762974995d49a98b60943d610ea610a64c1"
+    },
+    {
+      "文件": "val-start/src/test/java/com/icbc/val/start/local/LineageLocalApplicationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "ClassNameTest",
+      "源码摘要": "db1d71abca96ba03257e83f71add3dc31d028d54d1d7bca800fc5dab3637d3df"
+    },
+    {
+      "文件": "val-start/src/test/java/com/icbc/val/start/local/LineageLocalDataSourceConfigTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "ClassNameTest",
+      "源码摘要": "84cd9e254a36df7776ecd873686341ca97db9991d86f985f63ccc7ae42aeadb7"
+    },
+    {
+      "文件": "val-web/src/test/java/com/icbc/val/web/controller/lineage/AssetLineageControllerIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "dda872e60a44ae88ef125867dd8ff7ff47456a1106fa77201a1b209bdc0c4468"
+    },
+    {
+      "文件": "val-web/src/test/java/com/icbc/val/web/controller/lineage/LineageCatalogControllerIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "50456a62b55a8fb02123f2819f60fbeed36a54602a9f71f7be6a5c1e3ddc96ef"
+    },
+    {
+      "文件": "val-web/src/test/java/com/icbc/val/web/controller/lineage/LineageControllerFixture.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "共享测试夹具",
+      "源码摘要": "8ea663c294d4bab202ca6bfba41ccff4e7c80baab80da30e5c6dc3e35d421d83"
+    },
+    {
+      "文件": "val-web/src/test/java/com/icbc/val/web/controller/lineage/LineageControllerIntegrationTest.java",
+      "运行方式": "本地独立回归，依赖 SQLite 或本地初始化",
+      "命名": "IntegrationTest",
+      "源码摘要": "95c0e6f81f6eba7ba195c83470869fc129045d1b71096dca5ebdc9b488ac5550"
+    }
+  ],
+  "java_file_set_matches_manifests": true,
+  "full_backend_verify": {
+    "result": "BUILD SUCCESS",
+    "tests": 710,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "finished_at": "2026-11-18T16:20:36+08:00"
+  },
+  "local_quality": {
+    "parse_diagnostics": 0,
+    "remaining_exemption_candidates": 13,
+    "formal_intranet_rescan": "pending"
+  },
+  "hash_manifest": "文件SHA256.json; includes every package file except the manifest itself",
+  "zip_contents_verified": true
+}

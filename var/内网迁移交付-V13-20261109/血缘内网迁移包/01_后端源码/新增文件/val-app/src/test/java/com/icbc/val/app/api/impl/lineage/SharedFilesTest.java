@@ -18,14 +18,22 @@ public class SharedFilesTest {
     @Mock private LineageRepository repository;
     @Mock private LineageFileRepository contents;
 
-    @Test public void testStage_RestoreRetainsScopeDecisionAndContentReference() throws Exception {
+    @Test
+    public void testStageRestoreRetainsScopeDecisionAndContentReference() throws Exception {
         when(repository.fileContents()).thenReturn(contents);
         SharedFiles files = new SharedFiles(repository);
         ImportScope scope = new ImportScope("FSIS", "YBT", 3);
         ImportDecision decision = new ImportDecision("add", null, null, null);
-        ImportFile input = new ImportFile(null, "分片/a.json", "{}", null, scope, decision, null, null, null, null);
+        ImportFile input =
+                new ImportFile(
+                        null, "分片/a.json", "{}", null, scope, decision, null, null, null, null);
         var manifest = files.stage(List.of(input), "task", 1024);
-        verify(contents).save(eq("jobs"), eq("task"), eq("jobs/task/0"), aryEq("{}".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        verify(contents)
+                .save(
+                        eq("jobs"),
+                        eq("task"),
+                        eq("jobs/task/0"),
+                        aryEq("{}".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         var restored = files.restore(manifest).get(0);
         Assert.assertEquals(scope, restored.scope());
         Assert.assertEquals(decision, restored.decision());
@@ -38,13 +46,20 @@ public class SharedFilesTest {
         verify(contents).deleteOwner("jobs", "task");
     }
 
-    @Test public void testLegacyManifest_AndSizeLimits() {
+    @Test
+    public void testLegacyManifestAndSizeLimits() {
         when(repository.fileContents()).thenReturn(contents);
         SharedFiles files = new SharedFiles(repository);
         ImportFile input = new ImportFile(BusinessLine.EAST, "a.json", "{}");
-        Assert.assertEquals(BusinessLine.EAST, files.restore(files.stage(List.of(input), "legacy", 2)).get(0).line());
-        Assert.assertThrows(IllegalArgumentException.class, () -> files.stage(List.of(input), "too-large", 1));
-        Assert.assertThrows(IllegalArgumentException.class, () -> files.stage(Collections.nCopies(5001, input), "too-many", 1024));
-        Assert.assertThrows(IllegalStateException.class, () -> files.restore(List.of(Map.of("line", "EAST"))));
+        Assert.assertEquals(
+                BusinessLine.EAST,
+                files.restore(files.stage(List.of(input), "legacy", 2)).get(0).line());
+        Assert.assertThrows(
+                IllegalArgumentException.class, () -> files.stage(List.of(input), "too-large", 1));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> files.stage(Collections.nCopies(5001, input), "too-many", 1024));
+        Assert.assertThrows(
+                IllegalStateException.class, () -> files.restore(List.of(Map.of("line", "EAST"))));
     }
 }

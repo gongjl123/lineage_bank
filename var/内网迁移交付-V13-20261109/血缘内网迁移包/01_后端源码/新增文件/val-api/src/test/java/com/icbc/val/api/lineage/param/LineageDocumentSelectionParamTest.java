@@ -10,8 +10,9 @@ import org.junit.Test;
 public class LineageDocumentSelectionParamTest {
 
     @Test
-    public void testJson_WithReviewedValues() throws Exception {
+    public void testJsonWithReviewedValues() throws Exception {
         var selection = new LineageDocumentSelectionParam("east:a", "hash");
-        Assert.assertEquals("east:a", selection.datasetId()); Assert.assertEquals("hash", selection.hash());
+        Assert.assertEquals("east:a", selection.datasetId());
+        Assert.assertEquals("hash", selection.hash());
     }
 }

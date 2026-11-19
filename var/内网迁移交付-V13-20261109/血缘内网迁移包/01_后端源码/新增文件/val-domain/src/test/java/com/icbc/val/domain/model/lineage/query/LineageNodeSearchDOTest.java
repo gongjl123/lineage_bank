@@ -13,13 +13,35 @@ import org.junit.Test;
 public class LineageNodeSearchDOTest {
 
     @Test
-    public void testConditions_WithLiteralSearchAndPaging() throws Exception {
+    public void testConditionsWithLiteralSearchAndPaging() throws Exception {
         var json = new ObjectMapper();
-        var search = new LineageNodeSearchDO("a_%!", "table", "S", "S", "defined", "parent", "east", "APP", "T", "id",
-                        List.of(new LineageNameMatchDO("APP", "S", "T", "ID")), 2, 20);
-                Assert.assertEquals(search, json.readValue(json.writeValueAsBytes(search), LineageNodeSearchDO.class));
-                Assert.assertEquals("%A!_!%!!%", search.pattern());
-                Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNodeSearchDO("", "wrong", "", "", "all", "", "", "", "", "", List.of(), 0, 10));
-                Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNodeSearchDO("", "all", "", "", "all", "", "", "", "", "", List.of(), 0, 201));
+        var search =
+                new LineageNodeSearchDO(
+                        "a_%!",
+                        "table",
+                        "S",
+                        "S",
+                        "defined",
+                        "parent",
+                        "east",
+                        "APP",
+                        "T",
+                        "id",
+                        List.of(new LineageNameMatchDO("APP", "S", "T", "ID")),
+                        2,
+                        20);
+        Assert.assertEquals(
+                search, json.readValue(json.writeValueAsBytes(search), LineageNodeSearchDO.class));
+        Assert.assertEquals("%A!_!%!!%", search.pattern());
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new LineageNodeSearchDO(
+                                "", "wrong", "", "", "all", "", "", "", "", "", List.of(), 0, 10));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new LineageNodeSearchDO(
+                                "", "all", "", "", "all", "", "", "", "", "", List.of(), 0, 201));
     }
 }

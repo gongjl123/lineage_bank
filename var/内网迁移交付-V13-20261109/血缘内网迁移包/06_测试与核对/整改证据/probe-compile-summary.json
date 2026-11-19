@@ -1,0 +1,19 @@
+{
+  "exit_code": 0,
+  "source_count": 12,
+  "sources": [
+    "tools/BusinessReadProbe.java",
+    "tools/FullSnapshotImportRehearsal.java",
+    "tools/GaussDbFixtureFingerprint.java",
+    "tools/GaussDbSearchRehearsal.java",
+    "tools/GaussDbStabilityRehearsal.java",
+    "tools/MappedReadProbe.java",
+    "tools/MemoryRefreshRehearsal.java",
+    "tools/MemoryWriteRehearsal.java",
+    "tools/OnDemandModeProbe.java",
+    "tools/OnDemandReadProbe.java",
+    "tools/PrepareQueryProjection.java",
+    "tools/SearchRehearsal.java"
+  ],
+  "executed_probes": false
+}

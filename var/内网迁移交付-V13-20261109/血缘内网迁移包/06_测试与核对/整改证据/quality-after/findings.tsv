@@ -1,0 +1,14 @@
+rule	file	line	detail
+S107_annotation_exemption	val-app/src/main/java/com/icbc/val/app/api/impl/lineage/LineageServiceImpl.java	215	<init> has 8 parameters; annotations=[Autowired]; soleConstructor=false
+S107_annotation_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/LineageStoredDocumentDO.java	31	<init> has 8 parameters; annotations=[JsonCreator]; soleConstructor=false
+S107_annotation_exemption	val-web/src/main/java/com/icbc/val/web/controller/lineage/AssetLineageController.java	63	graph has 11 parameters; annotations=[OperationAudit, GetMapping]; soleConstructor=false
+S107_annotation_exemption	val-web/src/main/java/com/icbc/val/web/controller/lineage/AssetLineageController.java	107	businessLineage has 13 parameters; annotations=[OperationAudit, GetMapping]; soleConstructor=false
+S107_annotation_exemption	val-web/src/main/java/com/icbc/val/web/controller/lineage/LineageController.java	140	businessUpstream has 8 parameters; annotations=[OperationAudit, GetMapping]; soleConstructor=false
+S107_annotation_exemption	val-web/src/main/java/com/icbc/val/web/controller/lineage/LineageController.java	169	businessLineage has 9 parameters; annotations=[OperationAudit, GetMapping]; soleConstructor=false
+S107_annotation_exemption	val-web/src/main/java/com/icbc/val/web/controller/lineage/LineageController.java	256	graph has 8 parameters; annotations=[OperationAudit, GetMapping]; soleConstructor=false
+S107_record_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/ImportFile.java	22	<init> has 8 parameters; annotations=[]; soleConstructor=false
+S107_record_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNeighborQueryDO.java	37	<init> has 8 parameters; annotations=[]; soleConstructor=false
+S107_record_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageNodeSearchDO.java	22	<init> has 13 parameters; annotations=[]; soleConstructor=true
+S107_record_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageQueryRecordDO.java	11	<init> has 12 parameters; annotations=[]; soleConstructor=true
+S107_record_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageRecordPageDO.java	33	<init> has 8 parameters; annotations=[]; soleConstructor=false
+S107_record_exemption	val-domain/src/main/java/com/icbc/val/domain/model/lineage/query/LineageRecordQueryDO.java	35	<init> has 10 parameters; annotations=[]; soleConstructor=true

@@ -1,8 +1,8 @@
 <script setup>
 import '@/assets/styles/lineage-components.scss';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
-import AssetResolution from '@/components/lineage/AssetResolution.vue';
-import { getLineageSummary } from '@/api/knowledgeManagement/lineageView/lineage.js';
+import AssetResolution from '@/components/Lineage/assetResolution.vue';
+import { getLineageSummary } from '@/api/lineageView/lineage.js';
 import LineageResponse from '@/utils/lineage/services/response.js';
 import { createLineageConsistency } from '@/utils/lineage/services/consistency.js';
 const client = createLineageConsistency();
@@ -129,13 +129,7 @@ defineExpose({
 </script>
 
 <template>
-  <section id="asset-summary" class="lineage-feature asset-panel" aria-labelledby="asset-summary-title">
-    <div class="asset-summary-heading">
-      <div>
-        <h2 id="asset-summary-title">血缘摘要</h2>
-        <p class="asset-summary-note">展示当前表的直接上下游关系。</p>
-      </div>
-    </div>
+  <section id="asset-summary" class="lineage-feature asset-panel" aria-label="血缘摘要">
     <p id="asset-message" role="status" aria-live="polite" :class="{ error: failed }">{{ message }}</p>
     <div id="asset-candidates" :hidden="!resolution || resolution.status === 'unique'">
       <AssetResolution

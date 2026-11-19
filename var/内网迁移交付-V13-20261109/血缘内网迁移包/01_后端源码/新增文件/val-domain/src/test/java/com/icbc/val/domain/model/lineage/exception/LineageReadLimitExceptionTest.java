@@ -12,7 +12,8 @@ import org.junit.Test;
 public class LineageReadLimitExceptionTest {
 
     @Test
-    public void testMessage_WithExceededBudget() throws Exception {
-        Assert.assertEquals("budget exceeded", new LineageReadLimitException("budget exceeded").getMessage());
+    public void testMessageWithExceededBudget() throws Exception {
+        Assert.assertEquals(
+                "budget exceeded", new LineageReadLimitException("budget exceeded").getMessage());
     }
 }

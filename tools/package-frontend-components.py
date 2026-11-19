@@ -52,7 +52,7 @@ def main():
         "name": "血缘前端三组件源码迁移包",
         "createdAt": datetime.now(timezone.utc).isoformat(),
         "publicComponents": ["LineageImport", "LineageTableViewer", "LineageSummary"],
-        "independentEntries": {"import": "src/components/lineage/LineageImport.vue", "summary": "src/components/lineage/LineageSummary.vue", "detail": "src/components/lineage/LineageTableViewer.vue"},
+        "independentEntries": {"import": "src/components/Lineage/lineageImport.vue", "summary": "src/components/Lineage/lineageSummary.vue", "detail": "src/components/Lineage/lineageTableViewer.vue"},
         "examplePages": ["examples/LineageImportPage.vue", "examples/LineageSummaryPage.vue", "examples/LineageDetailPage.vue"],
         "crossPageInteraction": False,
         "runtimeFiles": sum(name.startswith("src/") for name in payload),

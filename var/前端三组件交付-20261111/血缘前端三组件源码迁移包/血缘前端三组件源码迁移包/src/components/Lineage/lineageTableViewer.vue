@@ -2,7 +2,7 @@
 import { ref, provide, watch, onMounted, onBeforeUnmount, getCurrentInstance } from 'vue';
 import { createViewerState, viewerKey } from '@/utils/lineage/viewer-state.js';
 import { createLineageViewer } from '@/utils/lineage/controllers/table-viewer.js';
-import GraphPanel from '@/components/lineage/GraphPanel.vue';
+import GraphPanel from '@/components/Lineage/graphPanel.vue';
 import '@/assets/styles/lineage-components.scss';
 const props = defineProps({
   tableName: {

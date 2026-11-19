@@ -9,7 +9,9 @@ import org.junit.Test;
 public class LineageEvidenceQueryParamTest {
 
     @Test
-    public void testBinding_WithCamelCaseAndOptionalText() throws Exception {
-        PageParamFixture.assertBinding(LineageEvidenceQueryParam.class, "{\"begNum\":3,\"fetchNum\":7,\"id\":\" value \",\"source\":\" value \",\"target\":\" value \",\"q\":\" value \",\"businessTag\":\" value \",\"businessRoot\":\" value \",\"view\":\" value \",\"scopeMode\":\" value \"}");
+    public void testBindingWithCamelCaseAndOptionalText() throws Exception {
+        PageParamFixture.assertBinding(
+                LineageEvidenceQueryParam.class,
+                "{\"begNum\":3,\"fetchNum\":7,\"id\":\" value \",\"source\":\" value \",\"target\":\" value \",\"q\":\" value \",\"businessTag\":\" value \",\"businessRoot\":\" value \",\"view\":\" value \",\"scopeMode\":\" value \"}");
     }
 }

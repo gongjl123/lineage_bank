@@ -13,21 +13,38 @@ import org.junit.Test;
 public class LineageNeighborQueryDOTest {
 
     @Test
-    public void testConditions_WithValidLevelDirectionAndWindow() throws Exception {
-        Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNeighborQueryDO(List.of(), "table", "both", false, 0, 10));
-                Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNeighborQueryDO(List.of("x"), null, "both", false, 0, 10));
-                Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNeighborQueryDO(List.of("x"), "table", "wrong", false, 0, 10));
-                Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNeighborQueryDO(List.of("x"), "column", "upstream", true, -1, 10));
-    }
-    @Test
-    public void testJson_WithDirectionAndSelfOptions() throws Exception {
-        var json = new ObjectMapper();
-        var neighbors = new LineageNeighborQueryDO(List.of("table:A"), "table", "upstream", true, 5, 12);
-                Assert.assertEquals(neighbors, json.readValue(json.writeValueAsBytes(neighbors), LineageNeighborQueryDO.class));
-                var self = new LineageNeighborQueryDO(List.of("column:A::ID"), "column", "both", true, true, 0, 20);
-                Assert.assertTrue(self.includeSelf());
-                Assert.assertFalse(self.valueOnly());
-                Assert.assertThrows(IllegalArgumentException.class, () -> new LineageNeighborQueryDO(List.of("table:A"), "table", "both", true, true, 0, 20, true));
+    public void testConditionsWithValidLevelDirectionAndWindow() throws Exception {
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new LineageNeighborQueryDO(List.of(), "table", "both", false, 0, 10));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new LineageNeighborQueryDO(List.of("x"), null, "both", false, 0, 10));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new LineageNeighborQueryDO(List.of("x"), "table", "wrong", false, 0, 10));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> new LineageNeighborQueryDO(List.of("x"), "column", "upstream", true, -1, 10));
     }
 
+    @Test
+    public void testJsonWithDirectionAndSelfOptions() throws Exception {
+        var json = new ObjectMapper();
+        var neighbors =
+                new LineageNeighborQueryDO(List.of("table:A"), "table", "upstream", true, 5, 12);
+        Assert.assertEquals(
+                neighbors,
+                json.readValue(json.writeValueAsBytes(neighbors), LineageNeighborQueryDO.class));
+        var self =
+                new LineageNeighborQueryDO(
+                        List.of("column:A::ID"), "column", "both", true, true, 0, 20);
+        Assert.assertTrue(self.includeSelf());
+        Assert.assertFalse(self.valueOnly());
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new LineageNeighborQueryDO(
+                                List.of("table:A"), "table", "both", true, true, 0, 20, true));
+    }
 }

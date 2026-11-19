@@ -14,7 +14,7 @@ public class NoOpAuditTargetResolverTest {
     private final NoOpAuditTargetResolver resolver = new NoOpAuditTargetResolver();
 
     @Test
-    public void testResolve_WithNullTargetKey() {
+    public void testResolveWithNullTargetKey() {
         AuditTarget result = resolver.resolve(null);
 
         Assert.assertNotNull("结果不应为null", result);
@@ -23,7 +23,7 @@ public class NoOpAuditTargetResolverTest {
     }
 
     @Test
-    public void testResolve_WithNonNullTargetKey() {
+    public void testResolveWithNonNullTargetKey() {
         AuditTarget result = resolver.resolve("any-key");
 
         Assert.assertNotNull("结果不应为null", result);
@@ -32,7 +32,7 @@ public class NoOpAuditTargetResolverTest {
     }
 
     @Test
-    public void testResolve_WithObjectTargetKey() {
+    public void testResolveWithObjectTargetKey() {
         AuditTarget result = resolver.resolve(new Object());
 
         Assert.assertNotNull("结果不应为null", result);
@@ -41,7 +41,7 @@ public class NoOpAuditTargetResolverTest {
     }
 
     @Test
-    public void testResolve_ShouldReturnEmptyAuditTarget() {
+    public void testResolveShouldReturnEmptyAuditTarget() {
         AuditTarget result = resolver.resolve("anything");
 
         AuditTarget empty = AuditTarget.empty();

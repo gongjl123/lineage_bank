@@ -921,7 +921,7 @@ export class LineageImportController {
       if (job.status === 'succeeded') {
         return this.showJobSuccess(job);
       }
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      await new Promise((resolve) => setTimeout(resolve, 7500));
     }
   }
   showError(error) {

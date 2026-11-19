@@ -12,7 +12,7 @@ import java.util.function.Function;
 @RunWith(MockitoJUnitRunner.class)
 public class SqlParseCacheTest {
     @Test
-    public void testEvicts_LeastRecentlyUsedEntriesAndBoundsSqlText() {
+    public void testEvictsLeastRecentlyUsedEntriesAndBoundsSqlText() {
         AtomicInteger parses = new AtomicInteger();
         Function<String, Integer> parse = sql -> parses.incrementAndGet();
         SqlParseCache<Integer> cache = new SqlParseCache<>(2, 100);
@@ -39,19 +39,25 @@ public class SqlParseCacheTest {
     }
 
     @Test
-    public void testParses_OutsideLockAndReusesThePublishedResultDuringConcurrentMisses() throws Exception {
+    public void testParsesOutsideLockAndReusesThePublishedResultDuringConcurrentMisses()
+            throws Exception {
         SqlParseCache<Object> cache = new SqlParseCache<>(2, 100);
         CountDownLatch parsing = new CountDownLatch(2);
         CountDownLatch release = new CountDownLatch(1);
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
-            Function<String, Object> parser = sql -> {
-                parsing.countDown();
-                try {
-                    if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("parser blocked");
-                } catch (InterruptedException e) { throw new AssertionError(e); }
-                return new Object();
-            };
+            Function<String, Object> parser =
+                    sql -> {
+                        parsing.countDown();
+                        try {
+                            if (!release.await(5, TimeUnit.SECONDS)) {
+                                throw new AssertionError("parser blocked");
+                            }
+                        } catch (InterruptedException e) {
+                            throw new AssertionError(e);
+                        }
+                        return new Object();
+                    };
             Future<Object> first = workers.submit(() -> cache.get("same", parser));
             Future<Object> second = workers.submit(() -> cache.get("same", parser));
             Assert.assertTrue(parsing.await(5, TimeUnit.SECONDS));

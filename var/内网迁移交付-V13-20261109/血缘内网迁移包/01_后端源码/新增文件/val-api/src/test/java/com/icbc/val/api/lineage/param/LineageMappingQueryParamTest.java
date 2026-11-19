@@ -9,7 +9,8 @@ import org.junit.Test;
 public class LineageMappingQueryParamTest {
 
     @Test
-    public void testBinding_WithCamelCaseAndOptionalText() throws Exception {
-        PageParamFixture.assertBinding(LineageMappingQueryParam.class, "{\"begNum\":3,\"fetchNum\":7,\"q\":\" value \"}");
+    public void testBindingWithCamelCaseAndOptionalText() throws Exception {
+        PageParamFixture.assertBinding(
+                LineageMappingQueryParam.class, "{\"begNum\":3,\"fetchNum\":7,\"q\":\" value \"}");
     }
 }

@@ -1,5 +1,7 @@
 package com.icbc.val.web.controller.lineage;
 
+import com.icbc.val.domain.model.lineage.query.LineageTraversalDO;
+
 import org.junit.Assert;
 import com.icbc.val.api.lineage.AssetLineageQueryService;
 import com.icbc.val.api.lineage.dto.AssetLineageResultDTO;
@@ -28,15 +30,25 @@ public class AssetLineageControllerTest {
     @InjectMocks private AssetLineageController controller;
     private MockMvc mvc;
 
-    @Before public void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new LineageExceptionHandler()).build();
+    @Before
+    public void setUp() {
+        mvc =
+                MockMvcBuilders.standaloneSetup(controller)
+                        .setControllerAdvice(new LineageExceptionHandler())
+                        .build();
     }
 
-    @Test public void testSummary_PreservesIdentityAndCandidatePage() throws Exception {
-        when(queries.summary(any(AssetLineagePageParam.class))).thenReturn(new AssetLineageResultDTO<>(null, null));
-        mvc.perform(post("/lineage-service/asset-lineage/summary").contentType("application/json")
-                .content("{\"tableEnName\":\"T\",\"belongApp\":\"FSIS\",\"dbSchema\":\"YBT\",\"nodeId\":\"table:T\",\"begNum\":2,\"fetchNum\":50}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value("0"));
+    @Test
+    public void testSummaryPreservesIdentityAndCandidatePage() throws Exception {
+        when(queries.summary(any(AssetLineagePageParam.class)))
+                .thenReturn(new AssetLineageResultDTO<>(null, null));
+        mvc.perform(
+                        post("/lineage-service/asset-lineage/summary")
+                                .contentType("application/json")
+                                .content(
+                                        "{\"tableEnName\":\"T\",\"belongApp\":\"FSIS\",\"dbSchema\":\"YBT\",\"nodeId\":\"table:T\",\"begNum\":2,\"fetchNum\":50}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"));
         var capture = ArgumentCaptor.forClass(AssetLineagePageParam.class);
         verify(queries).summary(capture.capture());
         Assert.assertEquals("T", capture.getValue().getTableEnName());
@@ -47,31 +59,67 @@ public class AssetLineageControllerTest {
         Assert.assertEquals(50, capture.getValue().getFetchNum());
     }
 
-    @Test public void testResolveAndTags_AcceptJsonAndUseOwnServiceMethods() throws Exception {
-        mvc.perform(post("/lineage-service/asset-lineage/resolve").contentType("application/json")
-                .content("{\"tableEnName\":\"T\"}")).andExpect(status().isOk());
-        mvc.perform(post("/lineage-service/asset-lineage/business-tags").contentType("application/json")
-                .content("{\"tableEnName\":\"T\",\"fieldName\":\"ID\"}")).andExpect(status().isOk());
+    @Test
+    public void testResolveAndTagsAcceptJsonAndUseOwnServiceMethods() throws Exception {
+        mvc.perform(
+                        post("/lineage-service/asset-lineage/resolve")
+                                .contentType("application/json")
+                                .content("{\"tableEnName\":\"T\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(
+                        post("/lineage-service/asset-lineage/business-tags")
+                                .contentType("application/json")
+                                .content("{\"tableEnName\":\"T\",\"fieldName\":\"ID\"}"))
+                .andExpect(status().isOk());
         verify(queries).resolve(any(AssetLineagePageParam.class));
         verify(queries).businessTags(any(AssetLineageTagQueryParam.class));
     }
 
-    @Test public void testGraphs_ApplyHttpDefaultsAndPreserveExplicitOptions() throws Exception {
-        mvc.perform(get("/lineage-service/asset-lineage/graph").param("tableEnName", "T")).andExpect(status().isOk());
-        verify(queries).graph(new AssetLineageTableParam("T", "", "", "", "mapped"), "", "both", 1, 120, false, 1000);
-        mvc.perform(get("/lineage-service/asset-lineage/business-lineage").param("tableEnName", "T")
-                .param("belongApp", "FSIS").param("dbSchema", "YBT").param("nodeId", "table:T")
-                .param("view", "raw").param("fieldName", "ID").param("tag", "loan").param("direction", "both")
-                .param("depth", "3").param("maxNodes", "70").param("maxEdges", "200")
-                .param("includeConstants", "true").param("scopeMode", "legacy")).andExpect(status().isOk());
-        verify(queries).businessLineage(new AssetLineageTableParam("T", "FSIS", "YBT", "table:T", "raw"),
-                "ID", "loan", "both", 3, 70, true, 200, "legacy");
+    @Test
+    public void testGraphsApplyHttpDefaultsAndPreserveExplicitOptions() throws Exception {
+        mvc.perform(get("/lineage-service/asset-lineage/graph").param("tableEnName", "T"))
+                .andExpect(status().isOk());
+        verify(queries)
+                .graph(
+                        new AssetLineageTableParam("T", "", "", "", "mapped"),
+                        "",
+                        "both",
+                        new LineageTraversalDO(1, 120, false, 1000));
+        mvc.perform(
+                        get("/lineage-service/asset-lineage/business-lineage")
+                                .param("tableEnName", "T")
+                                .param("belongApp", "FSIS")
+                                .param("dbSchema", "YBT")
+                                .param("nodeId", "table:T")
+                                .param("view", "raw")
+                                .param("fieldName", "ID")
+                                .param("tag", "loan")
+                                .param("direction", "both")
+                                .param("depth", "3")
+                                .param("maxNodes", "70")
+                                .param("maxEdges", "200")
+                                .param("includeConstants", "true")
+                                .param("scopeMode", "legacy"))
+                .andExpect(status().isOk());
+        verify(queries)
+                .businessLineage(
+                        new AssetLineageTableParam("T", "FSIS", "YBT", "table:T", "raw"),
+                        "ID",
+                        "loan",
+                        "both",
+                        new LineageTraversalDO(3, 70, true, 200),
+                        "legacy");
     }
 
-    @Test public void testInvalidIdentity_DoesNotCallServiceOrExposeOldPrefix() throws Exception {
-        mvc.perform(post("/lineage-service/asset-lineage/summary").contentType("application/json").content("{}"))
+    @Test
+    public void testInvalidIdentityDoesNotCallServiceOrExposeOldPrefix() throws Exception {
+        mvc.perform(
+                        post("/lineage-service/asset-lineage/summary")
+                                .contentType("application/json")
+                                .content("{}"))
                 .andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not("0")));
-        mvc.perform(get("/api/lineage/asset-lineage/graph").param("tableEnName", "T")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/lineage/asset-lineage/graph").param("tableEnName", "T"))
+                .andExpect(status().isNotFound());
         verifyZeroInteractions(queries);
     }
 }

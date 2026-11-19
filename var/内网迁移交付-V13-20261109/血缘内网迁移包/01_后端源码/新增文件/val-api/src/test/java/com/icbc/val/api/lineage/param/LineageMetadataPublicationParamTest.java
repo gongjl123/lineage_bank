@@ -12,8 +12,12 @@ import org.junit.Test;
 public class LineageMetadataPublicationParamTest {
 
     @Test
-    public void testJson_WithReviewedValues() throws Exception {
-        var publication = new ObjectMapper().readValue("{\"previewToken\":\"review\"}", LineageMetadataPublicationParam.class);
+    public void testJsonWithReviewedValues() throws Exception {
+        var publication =
+                new ObjectMapper()
+                        .readValue(
+                                "{\"previewToken\":\"review\"}",
+                                LineageMetadataPublicationParam.class);
         Assert.assertEquals("review", publication.previewToken());
     }
 }

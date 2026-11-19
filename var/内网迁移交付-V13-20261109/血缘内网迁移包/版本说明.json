@@ -2,6 +2,9 @@
   "schemaVersion": 14,
   "queryFormatVersion": 5,
   "lineageTables": 22,
-  "frontendSource": "var/前端三组件交付-20261111/血缘前端三组件源码迁移包/血缘前端三组件源码迁移包",
-  "note": "目录名称中的V13是保留的历史名称，实际版本以本文件、源码及SQL为准；前端来自当前三组件维护目录。"
+  "frontendSource": "F:\\大模型\\项目\\工商银行\\project\\lineage-bank\\var\\内网迁移交付-V13-20261109\\血缘内网迁移包\\04_前端\\源码\\血缘前端三组件源码迁移包",
+  "note": "目录名称中的V13是保留的历史名称，实际版本以本文件、源码及SQL为准；前端来自 frontendSource 指定目录。",
+  "backendVerificationFinishedAt": "2026-11-18T16:20:36+08:00",
+  "backendRemediation": "2026-11-18 六类流水线规则整改，含 12 个生产参数类型和 2 个新增测试类",
+  "intranetGate": "待正式复扫"
 }

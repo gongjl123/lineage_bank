@@ -12,7 +12,7 @@ import org.junit.Test;
 public class LineageReadVersionExceptionTest {
 
     @Test
-    public void testMessage_WithStalePublication() throws Exception {
+    public void testMessageWithStalePublication() throws Exception {
         Assert.assertTrue(new LineageReadVersionException().getMessage().contains("版本"));
     }
 }
