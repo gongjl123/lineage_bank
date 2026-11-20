@@ -46,6 +46,8 @@ python -X utf8 tools/package-frontend-components.py
 
 ## 后端开发与迁入
 
+后续血缘后端开发遵循 [血缘功能开发规范](docs/血缘功能开发规范.md)，包含本次流水线的六类源码规则、单测与覆盖率要求，以及新增类和测试同步迁移包的要求。仓库级执行约束见 [AGENTS.md](AGENTS.md)。
+
 使用 JDK 17 和 Maven，从根目录构建七模块：
 
 ```sh
