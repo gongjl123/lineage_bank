@@ -10,11 +10,31 @@ import {
   getImportSession,
   deleteImportSession,
   uploadImportFile,
+  uploadImportFileGroup,
   submitImportSession,
   getImportJob,
-} from '@/api/knowledgeManagement/lineageView/lineage.js';
+} from '@/api/lineageView/lineage.js';
 
-// 逐个发送原始 File，避免把整批文件同时读取成浏览器字符串。
+const maxGroupFiles = 50;
+const maxGroupBytes = 16 * 1024 * 1024;
+
+function pendingUploadGroups(files) {
+  const groups = [];
+  let group = null;
+  for (const item of files) {
+    if (item.uploaded) {
+      continue;
+    }
+    if (!group || group.items.length === maxGroupFiles || group.bytes + item.size > maxGroupBytes) {
+      group = { items: [], bytes: 0 };
+      groups.push(group);
+    }
+    group.items.push(item);
+    group.bytes += item.size;
+  }
+  return groups;
+}
+
 export class LineageImportController {
   constructor(root) {
     this.files = [];
@@ -701,27 +721,57 @@ export class LineageImportController {
     );
     this.remember(this.session.id);
   }
-  async uploadOne(file, index) {
+  groupProgress(group, loaded = 0, sent = false) {
+    if (group.items.length === 1) {
+      this.uploadProgress(group.items[0], loaded);
+      return;
+    }
+    const { uploaded, total, uploaded_bytes: confirmed, total_bytes: totalBytes } = this.session;
+    const bytes = confirmed + loaded;
+    const text = sent
+      ? '本组文件已发出，等待服务器确认。'
+      : '正在上传本组 ' + group.items.length + ' 份文件。';
+    this.transferSummary(uploaded, total, bytes, totalBytes);
+    this.progress('uploading', text, bytes, totalBytes);
+  }
+  async uploadGroup(group) {
     if (this.disposed) {
       throw new DOMException('Viewer unmounted', 'AbortError');
     }
+    const data = new FormData();
+    for (const item of group.items) {
+      const file = this.files[item.index];
+      if (!file) {
+        throw new Error('请重新选择原来的文件或目录，以继续剩余上传。');
+      }
+      // 已知为空的文件无需再次读取磁盘，避免文件句柄失效中断整组上传。
+      const part = file.size === 0 ? new Blob([], { type: file.type }) : file;
+      data.append(String(item.index), part, file.name);
+    }
     const controller = new AbortController();
     this.uploadController = controller;
+    const options = {
+      signal: controller.signal,
+      onUploadProgress: (event) => {
+        if (this.disposed || this.cancelled) {
+          return;
+        }
+        const fraction = event.total ? Math.min(1, event.loaded / event.total) : 0;
+        this.groupProgress(group, Math.floor(fraction * group.bytes), fraction === 1);
+      },
+    };
+    this.groupProgress(group);
     try {
-      LineageResponse.data(
-        await uploadImportFile(this.session.id, index, file, {
-          signal: controller.signal,
-          onUploadProgress: (event) => {
-            if (!this.disposed && !this.cancelled && this.session?.files?.[index]) {
-              this.uploadProgress(this.session.files[index], event.loaded);
-            }
-          },
-        }),
-      );
+      if (group.bytes > maxGroupBytes) {
+        const { index } = group.items[0];
+        LineageResponse.data(await uploadImportFile(this.session.id, index, this.files[index], options));
+      } else {
+        LineageResponse.data(await uploadImportFileGroup(this.session.id, data, options));
+      }
     } catch (error) {
-      if (error.name === 'AbortError') {
+      if (error?.name === 'AbortError') {
         error.message = '上传已取消。';
-      } else if (error.retryable) {
+      } else if (error?.retryable) {
         error.message = '上传连接中断。可点击确认导入，继续上传未完成的文件。';
       }
       throw error;
@@ -771,41 +821,42 @@ export class LineageImportController {
         this.setBusy(true, 'uploading');
         this.uploadProgress();
       }
-      for (const item of this.session.files) {
-        if (this.cancelled) {
+      for (const group of pendingUploadGroups(this.session.files)) {
+        if (this.cancelled || this.disposed) {
           return;
         }
-        if (item.uploaded) {
+        try {
+          await this.uploadGroup(group);
+        } catch (error) {
+          if (this.cancelled || this.disposed) {
+            return;
+          }
+          try {
+            this.session = await this.request((options) => getImportSession(this.session.id, options));
+          } catch {
+            throw error;
+          }
+          this.uploadProgress();
+          const missing = group.items.find((item) => !this.session.files[item.index].uploaded);
+          if (missing) {
+            if (error instanceof Error) {
+              error.filename = missing.filename;
+            }
+            throw error;
+          }
           continue;
         }
-        const file = this.files[item.index];
-        if (!file) {
-          throw new Error('请重新选择原来的文件或目录，以继续剩余上传。');
-        }
-        this.uploadProgress(item);
-        try {
-          await this.uploadOne(file, item.index);
-        } catch (e) {
-          // HTTP 确认响应丢失时，文件仍可能已在服务端保存，需要先查询会话再决定是否重传。
-          if (!this.cancelled) {
-            const status = await this.request((options) => getImportSession(this.session.id, options));
-            if (!status.files[item.index].uploaded) {
-              e.filename = item.filename;
-              throw e;
-            }
-          } else {
-            throw e;
-          }
-        }
-        if (this.cancelled) {
+        if (this.cancelled || this.disposed) {
           return;
         }
-        item.uploaded = true;
-        this.session.uploaded += 1;
-        this.session.uploaded_bytes += item.size;
+        for (const item of group.items) {
+          this.session.files[item.index].uploaded = true;
+          this.session.uploaded += 1;
+          this.session.uploaded_bytes += item.size;
+        }
         this.uploadProgress();
       }
-      if (this.cancelled) {
+      if (this.cancelled || this.disposed) {
         return;
       }
       if (!dryRun && this.conflicts.some((file) => !this.decisions.has(file.filename))) {
@@ -921,7 +972,7 @@ export class LineageImportController {
       if (job.status === 'succeeded') {
         return this.showJobSuccess(job);
       }
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      await new Promise((resolve) => setTimeout(resolve, 7500));
     }
   }
   showError(error) {

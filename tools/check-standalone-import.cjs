@@ -1,6 +1,7 @@
 // Exercise the production standalone page against isolated HTTP fixtures, without a business database.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('../frontend/node_modules/playwright');
@@ -39,12 +40,18 @@ const server = http.createServer(async (req, res) => {
           totalBytes: body.documents.reduce((sum, file) => sum + file.size, 0), jobId: null };
         result = session; res.statusCode = 201;
       } else if (route === 'import-sessions/session' && req.method === 'GET') result = session;
-      else if (route.startsWith('import-sessions/session/files/')) {
-        assert.equal(req.method, 'PUT'); assert.equal(req.headers['content-type'], 'application/octet-stream');
-        const index = Number(route.split('/').at(-1));
-        assert.equal(bytes.length, session.files[index].size);
-        session.files[index].uploaded = true; session.uploaded++; session.uploadedBytes += bytes.length;
-        result = { index, uploaded: true, sha256: 'fixture' };
+      else if (route === 'import-sessions/session/files/batch') {
+        assert.equal(req.method, 'POST');
+        const parts = await new Response(bytes, { headers: { 'content-type': req.headers['content-type'] } }).formData();
+        for (const [index, file] of parts) {
+          assert.equal(file.size, session.files[index].size);
+          assert.equal(file.name, path.posix.basename(session.files[index].filename));
+          assert.equal(session.files[index].uploaded, false);
+          session.files[index].uploaded = true;
+          session.uploaded++;
+          session.uploadedBytes += file.size;
+        }
+        result = [...parts].length;
       } else if (route === 'import-sessions/session/submit') {
         const existing = session.status === 'validated' && lastDryRun === true &&
           url.searchParams.get('dryRun') === 'true' && JSON.stringify(lastChoices) === JSON.stringify(body.decisions);
@@ -82,6 +89,7 @@ const server = http.createServer(async (req, res) => {
   await fs.mkdir(out, { recursive: true });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
+  const fixtures = await fs.mkdtemp(path.join(os.tmpdir(), 'lineage-import-fixtures-'));
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.LINEAGE_BROWSER_PATH ? { executablePath: process.env.LINEAGE_BROWSER_PATH } : {}) });
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
@@ -102,10 +110,14 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator('#import-refresh-metadata').textContent(), '刷新元数据');
     assert.equal(await page.getByText('已上传的批次请先完成或重新选择', { exact: false }).count(), 0);
     await page.locator('#import-line').selectOption('FSIS');
-    await page.locator('#file-input').setInputFiles([
-      { name: 'one.json', mimeType: 'application/json', buffer: Buffer.from('{"fixture":true}') },
-      { name: 'empty.json', mimeType: 'application/json', buffer: Buffer.alloc(0) },
-    ]);
+    const regularFile = path.join(fixtures, 'one.json');
+    const emptyFile = path.join(fixtures, 'empty.json');
+    await fs.writeFile(regularFile, '{"fixture":true}');
+    await fs.writeFile(emptyFile, '');
+    await page.locator('#file-input').setInputFiles([regularFile, emptyFile]);
+    await page.locator('#file-count').filter({ hasText: '空文件 1 份' }).waitFor();
+    // The selected zero-byte disk handle becomes unreadable before the group is sent.
+    await fs.unlink(emptyFile);
     // Another page or operator publishes while this page still shows the older version.
     catalogVersion++;
     const beforeCatalogRenewal = calls.length;
@@ -125,7 +137,8 @@ const server = http.createServer(async (req, res) => {
       'Renewing the batch version must not rebuild metadata');
     assert.match(await page.locator('#import-result').textContent(), /新增 1 份，更新 0 份/);
     assert.match(await page.locator('#import-result').textContent(), /跳过空文件 1 份/);
-    assert.equal(calls.filter(call => call.method === 'PUT').length, 2, 'Restored files must not upload twice');
+    const uploads = () => calls.filter(call => call.route.endsWith('/files/batch')).length;
+    assert.equal(uploads(), 1, 'Restored files must not upload twice');
     assert.deepEqual(calls.filter(call => call.route.endsWith('/submit')).map(call => call.dryRun),
       separateValidation ? ['true', 'true', 'false'] : ['true', 'false'], 'Confirm import must validate before committing');
     assert.equal(await page.evaluate(({ storage, key }) => window[storage].getItem(key), {
@@ -138,7 +151,7 @@ const server = http.createServer(async (req, res) => {
     conflictMode = true;
     for (const restore of [false, true]) {
       const previewBefore = previewExecutions;
-      const uploadBefore = calls.filter(call => call.method === 'PUT').length;
+      const uploadBefore = uploads();
       await page.locator('#import-line').selectOption('FSIS');
       await page.locator('#file-input').setInputFiles([
         { name: 'job-a.json', mimeType: 'application/json', buffer: Buffer.from('{"part":1}') },
@@ -165,7 +178,7 @@ const server = http.createServer(async (req, res) => {
       assert.deepEqual(calls.slice(beforeCommit).filter(call => call.route.endsWith('/submit')).map(call => call.dryRun), ['false'],
         'Resolved conflicts must go directly to formal import, including after recovery');
       assert.equal(previewExecutions - previewBefore, 1, 'Only one full preview may run for the batch');
-      assert.equal(calls.filter(call => call.method === 'PUT').length - uploadBefore, 3, 'Empty files and restored files must not upload twice');
+      assert.equal(uploads() - uploadBefore, 1, 'Empty files and restored files must not upload twice');
       assert.match(await page.locator('#import-result').textContent(), /新增 2 份，更新 0 份/);
       assert.match(await page.locator('#import-result').textContent(), /跳过空文件 1 份/);
     }
@@ -205,5 +218,9 @@ const server = http.createServer(async (req, res) => {
     await page.screenshot({ path: path.join(out, 'empty-applications.png'), fullPage: true });
     assert.deepEqual(errors, []);
     console.log('PASS: independent import page, fresh catalog before new batches, removed application protection, metadata refresh, raw/empty upload, preview, recovery, resolved conflicts commit without another full preview, incomplete decisions block commit, mobile layout.');
-  } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
+  } finally {
+    await browser?.close();
+    await new Promise(resolve => server.close(resolve));
+    await fs.rm(fixtures, { recursive: true, force: true });
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

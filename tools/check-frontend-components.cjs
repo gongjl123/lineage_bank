@@ -193,10 +193,12 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     let metadataEnabled = true, availableApplications = ['APP'], applicationFailure = false, applicationsGate;
     await page.route(url => url.origin === origin && /^\/(?:unified-entry\/)?lineage-service\//.test(url.pathname), async route => {
       const req = route.request(), url = new URL(req.url()), endpoint = url.pathname.replace(/^\/(?:unified-entry\/)?lineage-service\//, '');
-      const params = req.method() === 'POST' ? req.postDataJSON() : Object.fromEntries(url.searchParams);
+      const multipart = (req.headers()['content-type'] || '').startsWith('multipart/form-data; boundary=');
+      const indices = multipart ? [...req.postDataBuffer().toString('latin1').matchAll(/Content-Disposition: form-data; name="(\d+)"; filename=/gi)].map(match => Number(match[1])) : [];
+      const params = req.method() === 'POST' && !multipart ? req.postDataJSON() : Object.fromEntries(url.searchParams);
       assert.equal(req.headers()['admin-token'], undefined, 'Components must not handle authentication');
       calls.push({ endpoint, method: req.method(), params, query: Object.fromEntries(url.searchParams), epoch: req.headers()['x-lineage-epoch'],
-        path: url.pathname, hostTransport: req.headers()['x-host-transport'] });
+        path: url.pathname, hostTransport: req.headers()['x-host-transport'], indices });
       let result;
       if (endpoint === 'import-limits') result = { max_files: 5000, max_batch_bytes: 536870912, max_file_bytes: 67108864 };
       else if (endpoint === 'catalogs/metadata') result = { enabled: metadataEnabled, version: 1, applications: { APP: ['S'] }, table_count: 2, column_count: 4 };
@@ -214,6 +216,22 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
         files: params.documents.map((file, index) => ({ ...file, index, uploaded: false })), total: params.documents.length,
         uploaded: 0, uploaded_bytes: 0, total_bytes: params.documents.reduce((sum, file) => sum + file.size, 0) };
       else if (endpoint === 'import-sessions/independent') result = session;
+      else if (endpoint === 'import-sessions/independent/files/batch') {
+        assert.equal(req.method(), 'POST');
+        assert.ok(multipart && indices.length > 0 && indices.length <= 50);
+        for (const index of failUpload ? indices.slice(0, 1) : indices) {
+          const file = session.files[index];
+          assert.equal(file.uploaded, false);
+          file.uploaded = true;
+          session.uploaded++;
+          session.uploaded_bytes += file.size;
+        }
+        if (failUpload) {
+          await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 'UPLOAD_FAILED', msg: '模拟上传业务失败', result: null }) });
+          return;
+        }
+        result = indices.length;
+      }
       else if (endpoint.startsWith('import-sessions/independent/files/')) {
         const file = session.files[Number(endpoint.split('/').at(-1))];
         assert.equal(req.method(), 'PUT'); assert.equal(req.postDataBuffer()?.length || 0, file.size);
@@ -418,9 +436,14 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
         assert.equal(await page.locator('#asset-summary, #graph').count(), 0);
         assert.equal(await page.locator('#validate-files').count(), 0);
         await page.locator('#import-line').selectOption('APP');
-        await page.locator('#file-input').setInputFiles({ name: 'independent.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+        await page.locator('#file-input').setInputFiles(Array.from({ length: 209 }, (_, index) => ({
+          name: 'independent-' + String(index).padStart(3, '0') + '.json', mimeType: 'application/json', buffer: Buffer.from('{}')
+        })));
         await page.locator('#import-files').click();
         await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
+        const groups = calls.slice(start).filter(call => call.endpoint.includes('/files/'));
+        assert.deepEqual(groups.map(call => call.indices.length), [50, 50, 50, 50, 9]);
+        assert.deepEqual(groups.flatMap(call => call.indices), Array.from({ length: 209 }, (_, index) => index));
         assert.ok(calls.slice(start).every(call => /^(import-|catalogs\/)/.test(call.endpoint)));
       } else {
         assert.equal(await page.locator('form,input[placeholder="请输入英文表名"]').count(), 0);
@@ -438,11 +461,15 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
       if (feature === 'lineage-import') {
         failUpload = true;
         const beforeFailure = calls.length;
-        await page.locator('#file-input').setInputFiles({ name: 'rejected.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+        await page.locator('#file-input').setInputFiles(['first.json', 'second.json'].map(name => ({ name, mimeType: 'application/json', buffer: Buffer.from('{}') })));
         await page.locator('#import-files').click();
         await page.locator('#import-result').filter({ hasText: '请求失败，请查看系统提示后重试。' }).waitFor();
         assert.equal(calls.slice(beforeFailure).some(call => call.endpoint.endsWith('/submit')), false, 'A body-only upload business error must stop import before commit');
         failUpload = false;
+        const beforeRetry = calls.length;
+        await page.locator('#import-files').click();
+        await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
+        assert.deepEqual(calls.slice(beforeRetry).filter(call => call.endpoint.includes('/files/')).map(call => call.indices), [[1]]);
       }
     }
     await page.evaluate(() => sessionStorage.clear());

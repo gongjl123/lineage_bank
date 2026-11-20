@@ -171,6 +171,15 @@ export function uploadImportFile(sessionId, index, file, options = {}) {
     data: file.size === 0 ? null : file,
   });
 }
+export function uploadImportFileGroup(sessionId, data, options = {}) {
+  return request({
+    timeout: 600000,
+    ...options,
+    url: lineage + '/import-sessions/' + encodeURIComponent(sessionId) + '/files/batch',
+    method: 'post',
+    data,
+  });
+}
 export function submitImportSession(sessionId, data, dryRun, options = {}) {
   return request({
     ...options,

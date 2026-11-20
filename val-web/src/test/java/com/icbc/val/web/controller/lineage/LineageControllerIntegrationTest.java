@@ -26,6 +26,7 @@ import com.icbc.val.web.exception.LineageExceptionHandler;
 import org.junit.Test;
 
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -41,12 +42,61 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class LineageControllerIntegrationTest extends LineageControllerFixture {
+    @Test
+    public void testUploadGroupKeepsStagedFilesAfterPartialFailure() throws Exception {
+        byte[] content = "{}".getBytes(StandardCharsets.UTF_8);
+        String manifest = json.writeValueAsString(Map.of("documents", List.of(
+                Map.of("filename", "first.json", "size", content.length),
+                Map.of("filename", "second.json", "size", content.length),
+                Map.of("filename", "empty.json", "size", 0))));
+        MvcResult created = mvc.perform(post("/lineage-service/import-sessions")
+                        .contentType(MediaType.APPLICATION_JSON).content(manifest))
+                .andExpect(status().isCreated()).andReturn();
+        String session = json.readTree(created.getResponse().getContentAsString())
+                .path("result").path("id").asText();
+        String batch = "/lineage-service/import-sessions/{id}/files/batch";
+        String statusPath = "/lineage-service/import-sessions/{id}";
+        MockMultipartFile first = new MockMultipartFile("0", "first.json", "application/json", content);
+        mvc.perform(multipart(batch, session).file(first).file(first))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.code").value("LINEAGE_INVALID_DATA"));
+        mvc.perform(get(statusPath, session)).andExpect(jsonPath("$.result.uploaded").value(0));
+        mvc.perform(multipart(batch, session).file(first)
+                        .file(new MockMultipartFile("1", "second.json", "application/json", new byte[1])))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.code").value("LINEAGE_INVALID_DATA"));
+        mvc.perform(get(statusPath, session))
+                .andExpect(jsonPath("$.result.files[0].uploaded").value(true))
+                .andExpect(jsonPath("$.result.files[1].uploaded").value(false));
+        mvc.perform(multipart(batch, session)
+                        .file(new MockMultipartFile("1", "second.json", "application/json", content))
+                        .file(new MockMultipartFile("2", "empty.json", "application/json", new byte[0])))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result").value(2));
+        mvc.perform(get(statusPath, session)).andExpect(jsonPath("$.result.uploaded").value(3));
+    }
+
+    @Test
+    public void testUploadGroupRejectsCountAndByteLimitBeforeStaging() throws Exception {
+        String batch = "/lineage-service/import-sessions/{id}/files/batch";
+        mvc.perform(multipart(batch, "unused"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.code").value("LINEAGE_INVALID_DATA"));
+        var tooMany = multipart(batch, "unused");
+        for (int index = 0; index < 51; index++) {
+            tooMany.file(new MockMultipartFile(String.valueOf(index), "file.json", "application/json", new byte[0]));
+        }
+        mvc.perform(tooMany)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result.code").value("LINEAGE_INVALID_DATA"));
+        byte[] oversize = new byte[16 * 1024 * 1024 + 1];
+        mvc.perform(multipart(batch, "unused")
+                        .file(new MockMultipartFile("0", "file.json", "application/json", oversize)))
+                .andExpect(status().isPayloadTooLarge());
+    }
+
     @Test
     public void testUploadSessionCreationDoesNotWaitForTheImportServiceMonitor() throws Exception {
         var executor = java.util.concurrent.Executors.newSingleThreadExecutor();

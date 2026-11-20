@@ -37,6 +37,7 @@ import com.icbc.val.api.lineage.LineageService;
 import com.icbc.val.api.lineage.LineageQueryService;
 import com.icbc.val.common.PlainResult;
 import com.icbc.val.api.lineage.LineageUploadService;
+import com.icbc.val.api.lineage.LineageUploadException;
 import com.icbc.val.api.lineage.param.LineageDeleteDocumentsParam;
 import com.icbc.val.api.lineage.param.LineageReassignmentParam;
 import com.icbc.val.api.lineage.param.LineageReassignmentSubmission;
@@ -49,6 +50,8 @@ import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,10 +61,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 /** 血缘查询、文档管理和导入任务的 HTTP 入口；统一返回内网 PlainResult，业务处理委托给应用服务。 */
@@ -69,6 +74,8 @@ import java.util.List;
 @RequestMapping("/lineage-service")
 public class LineageController {
     private static final String SUCCESS_MESSAGE = "success";
+    private static final int MAX_UPLOAD_GROUP_FILES = 50;
+    private static final long MAX_UPLOAD_GROUP_BYTES = 16L * 1024 * 1024;
 
 
     private final LineageService store;
@@ -535,6 +542,46 @@ public class LineageController {
                 SUCCESS_MESSAGE,
                 uploads.upload(
                         id, index, request.getInputStream(), request.getContentLengthLong()));
+    }
+
+    @PostMapping(value = "/import-sessions/{id}/files/batch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_UPLOAD_FILE_GROUP",
+            functionName = "分组上传血缘文件",
+            eventType = AuditEventType.UPDATE,
+            targetType = "LINEAGE",
+            targetId = "#id",
+            targetName = "血缘数据")
+    public PlainResult<Integer> uploadFileGroup(
+            @PathVariable String id, @RequestParam MultiValueMap<String, MultipartFile> files)
+            throws IOException {
+        validateUploadGroup(files);
+        for (var entry : files.entrySet()) {
+            MultipartFile file = entry.getValue().get(0);
+            try (InputStream input = file.getInputStream()) {
+                uploads.upload(id, Integer.parseInt(entry.getKey()), input, file.getSize());
+            }
+        }
+        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, files.size());
+    }
+
+    private static void validateUploadGroup(MultiValueMap<String, MultipartFile> files) {
+        if (files.isEmpty() || files.size() > MAX_UPLOAD_GROUP_FILES) {
+            throw new LineageUploadException("每组须上传 1 至 50 份文件。");
+        }
+        long bytes = 0;
+        for (var entry : files.entrySet()) {
+            if (entry.getValue().size() != 1 || !entry.getKey().matches("0|[1-9][0-9]{0,8}")) {
+                throw new LineageUploadException("上传组包含无效或重复的文件序号。");
+            }
+            bytes += entry.getValue().get(0).getSize();
+            if (bytes > MAX_UPLOAD_GROUP_BYTES) {
+                throw new LineageUploadException(
+                        "每组上传的文件总大小不能超过 16 MiB。",
+                        LineageUploadException.Status.PAYLOAD_TOO_LARGE);
+            }
+        }
     }
 
     @PostMapping("/import-sessions/{id}/submit")
