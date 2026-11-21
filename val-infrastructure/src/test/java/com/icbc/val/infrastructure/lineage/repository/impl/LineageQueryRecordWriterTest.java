@@ -74,6 +74,23 @@ public class LineageQueryRecordWriterTest {
     }
 
     @Test
+    public void testIncrementalWriteInsertsOnlyMissingRecordWithOriginalDetail() throws Exception {
+        when(mapper.hasQueryRecords("records")).thenReturn(true);
+        var previous = previous(false);
+        var missing = previous.remove(0);
+        when(mapper.selectQueryRecords(eq("records"), anyList(), eq(false)))
+                .thenAnswer(call -> select(previous, call.getArgument(1)));
+        new LineageQueryRecordWriter(
+                        connection, mapper, json, "records", "contents", "orders", false)
+                .write(graph, () -> {});
+        verify(inserts).setString(1, missing.id());
+        verify(inserts).setString(12, missing.detail());
+        verify(inserts).addBatch();
+        verify(seen, times(previous.size() + 1)).addBatch();
+        verify(mapper, never()).deleteQueryRecords(anyString(), anyList());
+    }
+
+    @Test
     public void testChangedRecordsReplaceOnlyChangedIdUsingServerDigests() throws Exception {
         when(mapper.hasQueryRecords("records")).thenReturn(true);
         var previous = previous(true);

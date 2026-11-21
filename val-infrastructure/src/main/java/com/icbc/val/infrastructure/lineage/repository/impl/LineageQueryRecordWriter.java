@@ -41,6 +41,9 @@ final class LineageQueryRecordWriter {
     private long unchanged;
     private long reordered;
     private long lookupNanos;
+    private long generationNanos;
+    private long comparisonNanos;
+    private long batchNanos;
 
     LineageQueryRecordWriter(
             Connection connection,
@@ -94,8 +97,10 @@ final class LineageQueryRecordWriter {
                                                 + "(id,ordinal) VALUES (?,?)"));
                 var stream = projection.streamQueryRecords()) {
             writeBatches(stream.iterator(), checkpoint, inserts, contents, seen, existing);
+            long tailStarted = System.nanoTime();
             inserts.flush();
             seen.flush();
+            batchNanos += System.nanoTime() - tailStarted;
         }
         checkpoint.run();
         long cleanupStarted = System.nanoTime();
@@ -182,6 +187,7 @@ final class LineageQueryRecordWriter {
             BoundedJdbcBatch contents,
             BoundedJdbcBatch seen,
             boolean existing) throws SQLException, JsonProcessingException {
+        long started = System.nanoTime();
         List<Pending> pending = new ArrayList<>();
         long bytes = 0;
         while (rows.hasNext()) {
@@ -209,6 +215,8 @@ final class LineageQueryRecordWriter {
         if (!pending.isEmpty()) {
             flush(pending, inserts, contents, seen, existing);
         }
+        // 生成包括流遍历、序列化及检查点；按批扣除 flush，避免逐条读取时钟。
+        generationNanos = System.nanoTime() - started - batchNanos;
     }
 
     private void flush(
@@ -218,6 +226,7 @@ final class LineageQueryRecordWriter {
             BoundedJdbcBatch seen,
             boolean existing)
             throws SQLException {
+        long started = System.nanoTime();
         var shared = new LinkedHashMap<String, String>();
         for (Pending row : pending) {
             if (row.sharedDetail() != null) {
@@ -245,6 +254,7 @@ final class LineageQueryRecordWriter {
         } else {
             merge(values, inserts, seen);
         }
+        batchNanos += System.nanoTime() - started;
     }
 
     private void merge(List<Object[]> pending, BoundedJdbcBatch inserts, BoundedJdbcBatch seen)
@@ -278,12 +288,14 @@ final class LineageQueryRecordWriter {
         List<String> replaced = new ArrayList<>();
         for (Object[] row : pending) {
             seen.add(row[0], row[3]);
+        }
+        long comparisonStarted = System.nanoTime();
+        for (Object[] row : pending) {
             Object[] old = previous.get(row[0]);
-            Object[] next = signature(row);
             if (old == null) {
                 changed.add(row);
                 inserted++;
-            } else if (sameContent(old, next)) {
+            } else if (sameContent(old, signature(row))) {
                 unchanged++;
             } else {
                 replaced.add((String) row[0]);
@@ -291,6 +303,7 @@ final class LineageQueryRecordWriter {
                 updated++;
             }
         }
+        comparisonNanos += System.nanoTime() - comparisonStarted;
         // 派生记录没有被其他表通过外键引用；在当前事务中用有界 DELETE
         // 及已有的批量 INSERT 流程替换变化记录。
         if (!replaced.isEmpty()) {
@@ -359,7 +372,7 @@ final class LineageQueryRecordWriter {
 
     private void log(String mode, long started, long removed, long cleanupNanos) {
         LOG.info(
-                "Lineage query records mode={} inserted={} updated={} unchanged={} reordered={} removed={} lookup_ms={} cleanup_ms={} elapsed_ms={}",
+                "Lineage query records mode={} inserted={} updated={} unchanged={} reordered={} removed={} lookup_ms={} cleanup_ms={} elapsed_ms={} generation_ms={} comparison_ms={} batch_io_ms={}",
                 mode,
                 inserted,
                 updated,
@@ -368,6 +381,9 @@ final class LineageQueryRecordWriter {
                 removed,
                 lookupNanos / 1_000_000L,
                 cleanupNanos / 1_000_000L,
-                (System.nanoTime() - started) / 1_000_000L);
+                (System.nanoTime() - started) / 1_000_000L,
+                generationNanos / 1_000_000L,
+                comparisonNanos / 1_000_000L,
+                (batchNanos - lookupNanos - comparisonNanos) / 1_000_000L);
     }
 }
