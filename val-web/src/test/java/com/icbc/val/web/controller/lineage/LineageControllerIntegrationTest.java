@@ -81,12 +81,33 @@ public class LineageControllerIntegrationTest extends LineageControllerFixture {
     }
 
     @Test
+    public void testUploadGroupAcceptsOneHundredFiftyFiles() throws Exception {
+        var documents = json.createArrayNode();
+        for (int index = 0; index < 150; index++) {
+            documents.addObject().put("filename", index + ".json").put("size", 0);
+        }
+        var created = mvc.perform(post("/lineage-service/import-sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("documents", documents))))
+                .andExpect(status().isCreated()).andReturn();
+        String session = json.readTree(created.getResponse().getContentAsString())
+                .path("result").path("id").asText();
+        var group = multipart("/lineage-service/import-sessions/{id}/files/batch", session);
+        for (int index = 0; index < 150; index++) {
+            group.file(new MockMultipartFile(String.valueOf(index), index + ".json", "application/json", new byte[0]));
+        }
+        mvc.perform(group).andExpect(status().isOk()).andExpect(jsonPath("$.result").value(150));
+        mvc.perform(get("/lineage-service/import-sessions/{id}", session))
+                .andExpect(jsonPath("$.result.uploaded").value(150));
+    }
+
+    @Test
     public void testUploadGroupRejectsCountAndByteLimitBeforeStaging() throws Exception {
         String batch = "/lineage-service/import-sessions/{id}/files/batch";
         mvc.perform(multipart(batch, "unused"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result.code").value("LINEAGE_INVALID_DATA"));
         var tooMany = multipart(batch, "unused");
-        for (int index = 0; index < 51; index++) {
+        for (int index = 0; index < 151; index++) {
             tooMany.file(new MockMultipartFile(String.valueOf(index), "file.json", "application/json", new byte[0]));
         }
         mvc.perform(tooMany)

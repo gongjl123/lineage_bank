@@ -74,7 +74,7 @@ import java.util.List;
 @RequestMapping("/lineage-service")
 public class LineageController {
     private static final String SUCCESS_MESSAGE = "success";
-    private static final int MAX_UPLOAD_GROUP_FILES = 50;
+    private static final int MAX_UPLOAD_GROUP_FILES = 150;
     private static final long MAX_UPLOAD_GROUP_BYTES = 16L * 1024 * 1024;
 
 
@@ -568,7 +568,7 @@ public class LineageController {
 
     private static void validateUploadGroup(MultiValueMap<String, MultipartFile> files) {
         if (files.isEmpty() || files.size() > MAX_UPLOAD_GROUP_FILES) {
-            throw new LineageUploadException("每组须上传 1 至 50 份文件。");
+            throw new LineageUploadException("每组须上传 1 至 " + MAX_UPLOAD_GROUP_FILES + " 份文件。");
         }
         long bytes = 0;
         for (var entry : files.entrySet()) {

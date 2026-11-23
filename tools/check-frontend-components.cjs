@@ -218,7 +218,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
       else if (endpoint === 'import-sessions/independent') result = session;
       else if (endpoint === 'import-sessions/independent/files/batch') {
         assert.equal(req.method(), 'POST');
-        assert.ok(multipart && indices.length > 0 && indices.length <= 50);
+        assert.ok(multipart && indices.length > 0 && indices.length <= 150);
         for (const index of failUpload ? indices.slice(0, 1) : indices) {
           const file = session.files[index];
           assert.equal(file.uploaded, false);
@@ -459,17 +459,93 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
         'API functions must use the host request entry without overriding its baseURL');
       await page.screenshot({ path: path.join(output, feature + '.png'), fullPage: true });
       if (feature === 'lineage-import') {
+        const tinyFiles = count => Array.from({ length: count }, (_, index) => ({
+          name: String(index).padStart(4, '0') + '.json', mimeType: 'application/json', buffer: Buffer.from('{}')
+        }));
+        const uploadCalls = since => calls.slice(since).filter(call => call.endpoint.includes('/files/'));
+        const beforeUnreadable = calls.length;
+        await page.locator('#file-input').evaluate(input => {
+          const transfer = new DataTransfer();
+          const unreadable = new File([], 'unreadable.json');
+          unreadable.arrayBuffer = async () => { throw new DOMException('Not readable', 'NotFoundError'); };
+          transfer.items.add(unreadable);
+          input.files = transfer.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        await page.locator('#import-result').filter({ hasText: '无法读取文件“unreadable.json”' }).waitFor();
+        assert.equal(await page.locator('#import-files').isDisabled(), true);
+        assert.doesNotMatch(await page.locator('#file-count').textContent(), /自动跳过/);
+        assert.ok(calls.slice(beforeUnreadable).every(call => call.method === 'GET'));
+        const beforeSmall = calls.length;
+        await page.locator('#file-input').setInputFiles(tinyFiles(999));
+        await page.locator('#import-files').click();
+        await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
+        assert.deepEqual(uploadCalls(beforeSmall).map(call => call.indices.length), [...Array(19).fill(50), 49]);
         failUpload = true;
         const beforeFailure = calls.length;
-        await page.locator('#file-input').setInputFiles(['first.json', 'second.json'].map(name => ({ name, mimeType: 'application/json', buffer: Buffer.from('{}') })));
+        await page.locator('#file-input').setInputFiles(tinyFiles(1000));
         await page.locator('#import-files').click();
         await page.locator('#import-result').filter({ hasText: '请求失败，请查看系统提示后重试。' }).waitFor();
         assert.equal(calls.slice(beforeFailure).some(call => call.endpoint.endsWith('/submit')), false, 'A body-only upload business error must stop import before commit');
+        assert.deepEqual(uploadCalls(beforeFailure).map(call => call.indices.length), [50]);
         failUpload = false;
         const beforeRetry = calls.length;
         await page.locator('#import-files').click();
         await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
-        assert.deepEqual(calls.slice(beforeRetry).filter(call => call.endpoint.includes('/files/')).map(call => call.indices), [[1]]);
+        const retryGroups = uploadCalls(beforeRetry);
+        assert.deepEqual(retryGroups.map(call => call.indices.length), [50, ...Array(6).fill(150), 49]);
+        assert.deepEqual(retryGroups.flatMap(call => call.indices), Array.from({ length: 999 }, (_, index) => index + 1));
+        const beforeByteLimit = calls.length;
+        const mib = 1024 * 1024;
+        await page.locator('#file-input').setInputFiles([8 * mib, 8 * mib, 1, 16 * mib + 1, 0].map((size, index) => ({
+          name: index + '.json', mimeType: 'application/json', buffer: Buffer.alloc(size)
+        })));
+        await page.locator('#import-files').click();
+        await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
+        assert.deepEqual(uploadCalls(beforeByteLimit).map(call => [call.method, call.indices]),
+          [['POST', [0, 1]], ['POST', [2]], ['PUT', []], ['POST', [4]]]);
+        const original = await fs.mkdtemp(path.join(output, 'resume-directory-'));
+        try {
+          await fs.mkdir(path.join(original, 'nested'));
+          await fs.writeFile(path.join(original, '01.json'), '{}');
+          await fs.writeFile(path.join(original, 'nested', '02.json'), '{"ok":true}');
+          await fs.writeFile(path.join(original, 'nested', '03.json'), '');
+          failUpload = true;
+          await page.locator('#directory-input').setInputFiles(original);
+          await page.locator('#import-files').click();
+          await page.locator('#import-result').filter({ hasText: '请求失败' }).waitFor();
+          assert.equal(session.uploaded, 1);
+          failUpload = false;
+          const beforeRestore = calls.length;
+          await page.reload({ waitUntil: 'networkidle' });
+          const confirm = page.locator('#import-files');
+          assert.equal(await confirm.isDisabled(), true);
+          assert.match(await page.locator('#file-count').textContent(), /暂存批次共 3 份/);
+          assert.match(await page.locator('#import-progress-text').textContent(), /选择目录/);
+          await page.locator('#file-input').setInputFiles(tinyFiles(3));
+          assert.equal(await confirm.isDisabled(), true);
+          assert.match(await page.locator('#import-result').textContent(), /不一致/);
+          await page.locator('#directory-input').setInputFiles(original);
+          await page.locator('#import-result').filter({ hasText: '剩余 2 份' }).waitFor();
+          assert.equal(await confirm.isEnabled(), true);
+          assert.match(await page.locator('#import-upload-count').textContent(), /1 \/ 3/);
+          assert.match(await page.locator('#import-result').textContent(), /剩余 2 份/);
+          assert.ok(calls.slice(beforeRestore).every(call => call.method === 'GET'));
+          await confirm.click();
+          await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
+          assert.deepEqual(uploadCalls(beforeRestore).flatMap(call => call.indices), [1, 2]);
+          assert.ok(!calls.slice(beforeRestore).some(call => call.method === 'DELETE' || call.endpoint === 'import-sessions'));
+          session.status = 'uploading';
+          await page.evaluate(id => sessionStorage.setItem('lineage-independent-import-v1', id), session.id);
+          const beforeFullyUploaded = calls.length;
+          await page.reload({ waitUntil: 'networkidle' });
+          assert.equal(await confirm.isEnabled(), true);
+          await confirm.click();
+          await page.locator('#import-progress-text').filter({ hasText: '导入完成' }).waitFor();
+          assert.deepEqual(uploadCalls(beforeFullyUploaded), []);
+        } finally {
+          await fs.rm(original, { recursive: true });
+        }
       }
     }
     await page.evaluate(() => sessionStorage.clear());

@@ -15,17 +15,20 @@ import {
   getImportJob,
 } from '@/api/lineageView/lineage.js';
 
-const maxGroupFiles = 50;
+const largeSelectionThreshold = 1000;
 const maxGroupBytes = 16 * 1024 * 1024;
+const standardGroupFiles = 50;
 
 function pendingUploadGroups(files) {
+  const subsequentGroupFiles = files.length >= largeSelectionThreshold ? 150 : standardGroupFiles;
   const groups = [];
   let group = null;
   for (const item of files) {
     if (item.uploaded) {
       continue;
     }
-    if (!group || group.items.length === maxGroupFiles || group.bytes + item.size > maxGroupBytes) {
+    const limit = groups.length <= 1 ? standardGroupFiles : subsequentGroupFiles;
+    if (!group || group.items.length === limit || group.bytes + item.size > maxGroupBytes) {
       group = { items: [], bytes: 0 };
       groups.push(group);
     }
@@ -39,6 +42,7 @@ export class LineageImportController {
   constructor(root) {
     this.files = [];
     this.hasSelection = false;
+    this.fileReadError = '';
     this.ignored = 0;
     this.session = null;
     this.busy = false;
@@ -109,6 +113,7 @@ export class LineageImportController {
       .some((part) => part.toLowerCase() === '.ipynb_checkpoints');
   }
   async init(initialData) {
+    this.byId('import-files').disabled = true;
     this.byId('import-cancel').onclick = () => this.cancel();
     this.byId('import-reset').onclick = () => this.reset();
     this.byId('import-errors').onclick = () => this.downloadErrors();
@@ -150,6 +155,8 @@ export class LineageImportController {
             this.session = null;
             this.remember(null);
             this.selectionInfo();
+          } else if (this.pendingUpload()) {
+            this.showResumeProgress(this.selectionError());
           } else {
             this.progress(
               'ready',
@@ -179,6 +186,7 @@ export class LineageImportController {
       this.byId('import-limits').textContent = this.initError;
       this.showError(new Error(this.initError));
     } finally {
+      this.byId('import-files').disabled = this.busy || ((this.pendingUpload() || this.hasSelection) && !!this.selectionError());
       this.updateMetadataRefresh();
     }
   }
@@ -295,7 +303,7 @@ export class LineageImportController {
       this.setBusy(false, previousPhase);
     }
   }
-  choose(event) {
+  async choose(event) {
     if (this.busy) {
       return;
     }
@@ -311,10 +319,39 @@ export class LineageImportController {
     this.ignored = jsonFiles.length - this.files.length;
     this.failure = null;
     this.byId('import-errors').hidden = true;
+    const selected = this.files;
+    this.fileReadError = '';
+    const empty = selected.filter((file) => file.size === 0);
+    if (empty.length) {
+      this.fileReadError = '正在检查浏览器报告为 0 字节的文件。';
+      this.byId('import-files').disabled = true;
+      this.byId('import-result').textContent = this.fileReadError;
+      let failed = null;
+      for (const file of empty) {
+        try {
+          await file.arrayBuffer();
+        } catch {
+          failed = file;
+        }
+        if (this.disposed || this.files !== selected) {
+          return;
+        }
+        if (failed) {
+          break;
+        }
+      }
+      this.fileReadError = failed
+        ? '无法读取文件“' + this.filename(failed) + '”。请检查文件是否可访问，或从较短的目录路径重新选择。'
+        : '';
+    }
     this.selectionInfo();
     const error = this.selectionError();
-    this.byId('import-result').textContent = error || '文件已选择。确认导入时将逐份上传，上传完成后统一校验。';
     this.byId('import-files').disabled = !!error;
+    if (this.pendingUpload()) {
+      this.showResumeProgress(error);
+      return;
+    }
+    this.byId('import-result').textContent = error || '文件已选择。确认导入时将开始上传，上传完成后统一校验。';
     if (error) {
       this.byId('import-progress').hidden = true;
     } else {
@@ -325,25 +362,55 @@ export class LineageImportController {
   }
   selectionInfo() {
     const files = this.hasSelection ? this.files : this.session?.files || [];
+    const source = this.hasSelection ? '已选择 ' : '暂存批次共 ';
+    this.byId('import-reset').textContent = this.pendingUpload() ? '放弃本批并重新选择' : '重新选择';
     const total = files.reduce((n, f) => n + f.size, 0);
     const largest = files.reduce((n, f) => Math.max(n, f.size), 0);
     const empty = files.filter((file) => file.size === 0).length;
     this.byId('file-count').textContent = files.length
-      ? '已选择 ' +
+      ? source +
         files.length +
         ' 份 JSON · 合计 ' +
         this.size(total) +
         ' · 最大文件 ' +
         this.size(largest) +
-        (empty ? ' · 空文件 ' + empty + ' 份，将自动跳过' : '') +
+        (empty && !this.fileReadError && this.hasSelection ? ' · 空文件 ' + empty + ' 份，将自动跳过' : '') +
         (this.ignored ? ' · 已忽略备份 ' + this.ignored + ' 份' : '')
       : this.ignored
         ? '已忽略 .ipynb_checkpoints 中 ' + this.ignored + ' 份备份，没有可导入文件。'
         : '尚未选择文件';
   }
+  pendingUpload() {
+    return this.session?.status === 'uploading' && this.session.uploaded < this.session.total;
+  }
+  matchesSessionFiles() {
+    return this.files.length === this.session.files.length && this.files.every((file, index) => {
+      const previous = this.session.files[index];
+      return this.filename(file) === previous.filename && file.size === previous.size &&
+        (file.size === 0 || file.lastModified === previous.last_modified);
+    });
+  }
+  showResumeProgress(error) {
+    const { uploaded, total, uploaded_bytes: bytes, total_bytes: totalBytes } = this.session;
+    const text = error || '点击“确认导入”继续上传剩余 ' + (total - uploaded) + ' 份文件。';
+    this.transferSummary(uploaded, total, bytes, totalBytes);
+    this.progress('ready', text, bytes, totalBytes);
+    this.byId('import-result').textContent = text;
+  }
   selectionError() {
     if (!this.limits) {
       return this.initError || '暂时无法取得上传限制，请刷新后重试。';
+    }
+    if (this.fileReadError) {
+      return this.fileReadError;
+    }
+    if (this.pendingUpload()) {
+      if (!this.hasSelection) {
+        return '请点击“选择目录”或“选择文件”，重新选中原批次的文件以继续上传。';
+      }
+      if (this.session.uploaded > 0 && !this.matchesSessionFiles()) {
+        return '所选文件与暂存批次不一致，请选择原来的文件或目录。';
+      }
     }
     const files = this.hasSelection ? this.files : this.session?.files || [];
     if (!files.length) {
@@ -368,6 +435,7 @@ export class LineageImportController {
         this.byId(id).disabled = value || (id === 'import-line' && !!this.session);
       }
     }
+    this.byId('import-files').disabled = value || ((this.pendingUpload() || this.hasSelection) && !!this.selectionError());
     this.byId('import-cancel').hidden = !value || phase !== 'uploading';
     if (this.byId('import-conflict-options')) {
       this.byId('import-conflict-options').disabled = value;
@@ -666,17 +734,10 @@ export class LineageImportController {
       this.session &&
       sameScope &&
       !['succeeded', 'cancelled'].includes(this.session.status) &&
-      (!manifest.length ||
-        (manifest.length === this.session.files.length &&
-          manifest.every((f, i) => {
-            const previous = this.session.files[i];
-            // 即使浏览器返回了变化的修改时间，空文件内容仍相同，不应据此重建上传会话。
-            return (
-              f.filename === previous.filename &&
-              f.size === previous.size &&
-              (f.size === 0 || f.last_modified === previous.last_modified)
-            );
-          })));
+      (!manifest.length || this.matchesSessionFiles());
+    if (this.pendingUpload() && this.session.uploaded > 0 && !reusable) {
+      throw new Error('应用目录版本或文件已变化，无法续传。已上传进度仍保留。');
+    }
     if (reusable) {
       return;
     }
@@ -729,7 +790,7 @@ export class LineageImportController {
     const { uploaded, total, uploaded_bytes: confirmed, total_bytes: totalBytes } = this.session;
     const bytes = confirmed + loaded;
     const text = sent
-      ? '本组文件已发出，等待服务器确认。'
+      ? '本组 ' + group.items.length + ' 份文件已发出，等待服务器暂存完成。'
       : '正在上传本组 ' + group.items.length + ' 份文件。';
     this.transferSummary(uploaded, total, bytes, totalBytes);
     this.progress('uploading', text, bytes, totalBytes);
@@ -1017,6 +1078,7 @@ export class LineageImportController {
     this.remember(null);
     this.files = [];
     this.hasSelection = false;
+    this.fileReadError = '';
     this.ignored = 0;
     this.validatedSessionId = null;
     this.conflicts = [];
