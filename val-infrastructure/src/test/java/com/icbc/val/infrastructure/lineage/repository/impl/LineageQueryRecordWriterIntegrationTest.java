@@ -224,8 +224,10 @@ public class LineageQueryRecordWriterIntegrationTest extends QueryProjectionFixt
     @Test
     public void testSharedContentPreservesPagesBudgetsAndRemovesUnreferencedContent()
             throws Exception {
+        execute("INSERT INTO query_contents(id,detail) VALUES ('orphan','{}')");
         largeProjection();
         publish();
+        assertEquals(0, count("SELECT count(*) FROM query_contents WHERE id='orphan'"));
         assertTrue(count("SELECT count(*) FROM query_contents") > 0);
         assertTrue(
                 count("SELECT count(*) FROM query_records WHERE content_id IS NOT NULL")
@@ -280,6 +282,23 @@ public class LineageQueryRecordWriterIntegrationTest extends QueryProjectionFixt
         same(before, recordDetails());
         assertEquals(revision, repository.revision());
         assertEquals(0, count("SELECT count(*) FROM query_contents"));
+    }
+
+    @Test
+    public void testInitialWriteRestoresOldContentsAfterFailure() throws Exception {
+        execute("INSERT INTO query_contents(id,detail) VALUES ('old','{}')");
+        var before = recordDetails();
+        var order = storedOrder();
+        var revision = repository.revision();
+        largeProjection();
+        execute("CREATE TRIGGER fail_record BEFORE INSERT ON query_records WHEN NEW.kind='DEFINITION'"
+                + " BEGIN SELECT RAISE(ABORT,'failed after content write'); END");
+        assertThrows(RuntimeException.class, this::publish);
+        same(before, recordDetails());
+        same(order, storedOrder());
+        assertEquals(revision, repository.revision());
+        assertEquals(1, count("SELECT count(*) FROM query_contents"));
+        assertEquals(1, count("SELECT count(*) FROM query_contents WHERE id='old'"));
     }
 
     private void largeProjection() {

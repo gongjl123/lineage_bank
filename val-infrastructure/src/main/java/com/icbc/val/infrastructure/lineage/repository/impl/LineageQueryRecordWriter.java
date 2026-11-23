@@ -68,9 +68,14 @@ final class LineageQueryRecordWriter {
         boolean existing = mapper.hasQueryRecords(table);
         String insert =
                 INSERT_INTO_SQL + table + "(" + COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
-        long removed = existing ? 0 : mapper.clearProjection(table);
+        long removed = 0;
+        long cleanupNanos = 0;
         if (!existing) {
+            long cleanupStarted = System.nanoTime();
+            removed = mapper.clearProjection(table);
             mapper.clearProjection(orderTable);
+            mapper.clearProjection(contentsTable);
+            cleanupNanos = System.nanoTime() - cleanupStarted;
         }
         // 将 ID 集合保存在数据库，避免在堆内存中保留全部已发布 ID。
         // 临时表的创建和删除处于调用方同一事务中，失败时随事务回滚。
@@ -103,8 +108,8 @@ final class LineageQueryRecordWriter {
             batchNanos += System.nanoTime() - tailStarted;
         }
         checkpoint.run();
-        long cleanupStarted = System.nanoTime();
         if (existing) {
+            long cleanupStarted = System.nanoTime();
             try (var statement = connection.createStatement()) {
                 // ID 加载完成后一次性建立临时查找索引，避免逐行维护索引的开销。
                 statement.executeUpdate("CREATE UNIQUE INDEX " + SEEN + "_key ON " + SEEN + "(id)");
@@ -171,13 +176,10 @@ final class LineageQueryRecordWriter {
                                         + ".id)");
                 statement.executeUpdate("DROP TABLE " + SEEN);
             }
+            mapper.deleteUnusedContents(contentsTable, table);
+            cleanupNanos = System.nanoTime() - cleanupStarted;
         }
-        mapper.deleteUnusedContents(contentsTable, table);
-        log(
-                existing ? "incremental" : "initial",
-                started,
-                removed,
-                System.nanoTime() - cleanupStarted);
+        log(existing ? "incremental" : "initial", started, removed, cleanupNanos);
     }
 
     private void writeBatches(

@@ -65,6 +65,13 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <delete id="deleteUnusedContents">
-        DELETE FROM ${table} WHERE NOT EXISTS (SELECT 1 FROM ${records} r WHERE r.content_id=${table}.id)
+        DELETE FROM ${table} WHERE id IN (
+            WITH unused AS (
+                SELECT id FROM ${table}
+                EXCEPT
+                SELECT content_id FROM ${records} WHERE content_id IS NOT NULL
+            )
+            SELECT id FROM unused
+        )
     </delete>
 </mapper>

@@ -94,6 +94,28 @@ public class LineageImportMapperTest {
     }
 
     @Test
+    public void testDeleteOnlyUnreferencedContentsInPublicationTransaction() {
+        jdbc.execute("CREATE TABLE contents(id TEXT PRIMARY KEY)");
+        jdbc.update("INSERT INTO contents VALUES ('shared'),('old'),('unused')");
+        jdbc.update("INSERT INTO query_records(id,content_id) VALUES ('first','shared'),('second','shared'),('previous','old'),('inline',NULL)");
+        transaction.execute(status -> {
+            jdbc.update("UPDATE query_records SET content_id='shared' WHERE id='previous'");
+            assertEquals(2, mapper.deleteUnusedContents("contents", "query_records"));
+            assertEquals(List.of("shared"), jdbc.queryForList("SELECT id FROM contents", String.class));
+            assertEquals(0, mapper.deleteUnusedContents("contents", "query_records"));
+            jdbc.update("DELETE FROM query_records WHERE content_id IS NOT NULL");
+            assertEquals(1, mapper.deleteUnusedContents("contents", "query_records"));
+            status.setRollbackOnly();
+            return null;
+        });
+        assertEquals(List.of("old", "shared", "unused"),
+                jdbc.queryForList("SELECT id FROM contents ORDER BY id", String.class));
+        assertEquals(1, mapper.deleteUnusedContents("contents", "query_records"));
+        assertEquals(List.of("old", "shared"),
+                jdbc.queryForList("SELECT id FROM contents ORDER BY id", String.class));
+    }
+
+    @Test
     public void testSelectDocumentKeysWithMultipleFetchBatches() {
         transaction.execute(
                 status -> {

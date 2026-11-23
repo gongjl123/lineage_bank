@@ -49,7 +49,8 @@ public class LineageQueryRecordWriterTest {
         verify(mapper, atLeastOnce()).selectContentIds(eq("contents"), anyList());
         verify(contents, atLeastOnce()).addBatch();
         verify(inserts, atLeastOnce()).addBatch();
-        verify(mapper).deleteUnusedContents("contents", "records");
+        verify(mapper).clearProjection("contents");
+        verify(mapper, never()).deleteUnusedContents("contents", "records");
         verify(connection, never()).createStatement();
         verify(connection, never()).commit();
     }
@@ -71,6 +72,8 @@ public class LineageQueryRecordWriterTest {
         verify(mapper, never()).deleteQueryRecords(anyString(), anyList());
         verify(cleanup).executeUpdate(startsWith("DELETE FROM records WHERE NOT EXISTS"));
         verify(cleanup).executeUpdate("DROP TABLE lineage_publication_record_ids");
+        verify(mapper).deleteUnusedContents("contents", "records");
+        verify(mapper, never()).clearProjection("contents");
     }
 
     @Test
