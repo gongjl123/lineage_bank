@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "trial-1",
+  "script_name": "trial.sql",
+  "derivations": [
+    {
+      "target": "CUSTOMER.CUSTOMER::ID",
+      "sources": [],
+      "transform_logic": {}
+    }
+  ]
+}

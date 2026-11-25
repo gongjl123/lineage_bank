@@ -4,8 +4,6 @@ import {
   getMetadata,
   getApplications,
   getLineageLines,
-  previewMetadata,
-  publishMetadata,
   createImportSession,
   getImportSession,
   deleteImportSession,
@@ -51,6 +49,7 @@ export class LineageImportController {
     this.cancelled = false;
     this.failure = null;
     this.initError = '';
+    this.confirmedJob = '';
     this.storageKey = 'lineage-independent-import-v1';
     this.requestTimeoutMs = 20000;
     this.pollRetryLimit = 4;
@@ -146,7 +145,7 @@ export class LineageImportController {
             this.session.uploaded_bytes,
             this.session.total_bytes,
           );
-          if (this.session.status === 'processing') {
+          if (this.session.status === 'processing' || (this.session.status === 'failed' && this.session.job_id)) {
             this.setBusy(true, 'validating');
             void this.followJob(this.session.job_id)
               .catch((e) => this.showError(e))
@@ -187,7 +186,6 @@ export class LineageImportController {
       this.showError(new Error(this.initError));
     } finally {
       this.byId('import-files').disabled = this.busy || ((this.pendingUpload() || this.hasSelection) && !!this.selectionError());
-      this.updateMetadataRefresh();
     }
   }
   async loadMetadata(metadata, applications, lines) {
@@ -225,7 +223,6 @@ export class LineageImportController {
       help.textContent = help.hidden ? '' : this.scopeError();
     }
     select.disabled = this.busy || !!this.session;
-    this.updateMetadataRefresh();
   }
   scopeError() {
     if (this.byId('import-line').value) {
@@ -235,79 +232,15 @@ export class LineageImportController {
       return '请选择这些文件所属的条线。';
     }
     return this.applications?.length === 0
-      ? '暂无可用应用，请先完成元数据采集，再点击“刷新元数据”。'
+      ? '暂无可用应用，请先完成元数据采集后重新打开页面。'
       : '请先选择导入所属应用。';
   }
-  updateMetadataRefresh() {
-    const button = this.byId('import-refresh-metadata');
-    if (!button) {
-      return;
-    }
-    button.hidden = !this.metadata?.enabled;
-    button.disabled = this.busy || !!this.session || !this.metadata?.enabled;
-    button.title = this.session ? '当前上传批次使用的元数据已固定。' : '';
-    this.byId('import-metadata-help').hidden = !this.metadata?.enabled;
-  }
-  async refreshMetadata() {
-    if (this.busy || this.session || !this.metadata?.enabled) {
-      return;
-    }
-    const button = this.byId('import-refresh-metadata');
-    const message = this.byId('import-metadata-result');
-    const previousPhase = this.phase;
-    this.setBusy(true, 'metadata');
-    button.textContent = '检查中…';
-    message.hidden = false;
-    message.classList.remove('error');
-    message.textContent = '正在检查最新的表、字段中文名及所属应用…';
-    try {
-      // 目录发布为同步调用，耗时可能超过普通请求的 20 秒，需要单独放宽超时。
-      const preview = await this.request(previewMetadata, 0);
-      let changed = false;
-      if (preview.changed) {
-        button.textContent = '刷新中…';
-        message.textContent = '正在同步中文名并更新查询数据，请稍候…';
-        const result = await this.request(
-          (options) =>
-            publishMetadata(
-              {
-                previewToken: preview.preview_token,
-              },
-              options,
-            ),
-          0,
-        );
-        changed = result.changed;
-      }
-      try {
-        await this.loadMetadata(preview.changed ? undefined : preview.current);
-        const tables = this.metadata.table_count;
-        const columns = this.metadata.column_count;
-        if (tables === 0 && columns === 0) {
-          message.classList.add('error');
-          message.textContent = '未查询到表、字段元数据，请先完成元数据采集后重试。';
-        } else {
-          message.textContent = changed ? '元数据刷新完成。' : '元数据已是最新。';
-        }
-      } catch {
-        message.classList.add('error');
-        message.textContent = '刷新请求已完成，但未能读取最新元数据，请重试。';
-      }
-    } catch (error) {
-      message.classList.add('error');
-      message.textContent = error.retryable
-        ? '连接中断，刷新结果尚未确认，后台可能仍在处理。请稍后重新打开页面核对。'
-        : '刷新未完成：' + error.message;
-    } finally {
-      button.textContent = '刷新元数据';
-      this.setBusy(false, previousPhase);
-    }
-  }
   async choose(event) {
-    if (this.busy) {
+    if (this.busy || this.confirmedJob) {
       return;
     }
     this.hasSelection = true;
+    this.setHistoryLink(false);
     this.validatedSessionId = null;
     this.conflicts = [];
     this.decisions.clear();
@@ -430,9 +363,12 @@ export class LineageImportController {
   setBusy(value, phase = this.phase) {
     this.busy = value;
     this.phase = phase;
-    for (const id of ['import-files', 'import-line', 'file-input', 'directory-input', 'import-reset']) {
+    for (const id of [
+      'import-files', 'import-line', 'file-input', 'directory-input',
+      'import-choose-files', 'import-choose-directory', 'import-reset',
+    ]) {
       if (this.byId(id)) {
-        this.byId(id).disabled = value || (id === 'import-line' && !!this.session);
+        this.byId(id).disabled = value || (id !== 'import-files' && !!this.confirmedJob) || (id === 'import-line' && !!this.session);
       }
     }
     this.byId('import-files').disabled = value || ((this.pendingUpload() || this.hasSelection) && !!this.selectionError());
@@ -440,7 +376,6 @@ export class LineageImportController {
     if (this.byId('import-conflict-options')) {
       this.byId('import-conflict-options').disabled = value;
     }
-    this.updateMetadataRefresh();
   }
   bulkUpdateChoices() {
     const unique = new Map();
@@ -509,7 +444,10 @@ export class LineageImportController {
     options.id = 'import-conflict-options';
     options.disabled = this.busy;
     const selected = this.conflicts.filter((file) => this.decisions.has(file.filename)).length;
-    options.append(make('p', '共 ' + this.conflicts.length + ' 份待选择，已选择 ' + selected + ' 份。'));
+    const selectionSummary = selected === this.conflicts.length
+      ? '已选完 ' + selected + ' 份。点击「确认导入」提交这些处理方式。'
+      : '共 ' + this.conflicts.length + ' 份待选择，已选择 ' + selected + ' 份。';
+    options.append(make('p', selectionSummary));
     const addAll = make('button', '全部新增独立来源');
     const updateAll = make('button', '批量更新唯一匹配项');
     const skipAll = make('button', '全部跳过本次同名文件');
@@ -846,12 +784,22 @@ export class LineageImportController {
     if (this.busy) {
       return;
     }
+    if (this.confirmedJob) {
+      this.setBusy(true);
+      try {
+        await this.followJob(this.confirmedJob, false);
+      } finally {
+        this.setBusy(false);
+      }
+      return;
+    }
     const selectionError = this.scopeError() || this.selectionError();
     if (selectionError) {
       this.showError(new Error(selectionError));
       return;
     }
     this.cancelled = false;
+    this.setHistoryLink(false);
     this.failure = null;
     this.byId('import-errors').hidden = true;
     const uploaded = this.session?.files?.length && this.session.files.every((file) => file.uploaded);
@@ -943,6 +891,9 @@ export class LineageImportController {
         }
       }
       const job = await this.request((options) => submitImportSession(this.session.id, body, false, options));
+      if (job?.id) {
+        this.trackFormalJob(job.id);
+      }
       await this.followJob(job?.id, false);
     } catch (e) {
       if (!this.cancelled) {
@@ -951,6 +902,24 @@ export class LineageImportController {
     } finally {
       this.setBusy(false);
     }
+  }
+  setHistoryLink(visible) {
+    const button = this.byId('import-view-history');
+    if (button) {
+      button.hidden = !visible;
+    }
+  }
+  trackFormalJob(id) {
+    if (this.confirmedJob === id) {
+      return;
+    }
+    this.confirmedJob = id;
+    this.conflicts = [];
+    this.renderConflicts();
+    this.setHistoryLink(true);
+    this.byId('import-result').textContent = '已正式提交。关闭弹窗后，后台会继续处理。';
+    this.progress('queued', '已提交，正在查询后台任务进度。', 0, 0);
+    this.onSubmitted?.(id);
   }
   async followJob(id, expectedDryRun) {
     if (!id) {
@@ -964,7 +933,12 @@ export class LineageImportController {
       let job;
       try {
         job = await this.request((options) => getImportJob(id, options));
-      } catch (e) {
+      } catch (reason) {
+        const e = reason instanceof Error ? reason : new Error(String(reason));
+        if (this.confirmedJob === id && LineageResponse.isNotFound(e)) {
+          this.confirmedJob = '';
+          throw new Error('任务状态已过期，请查看导入记录核对最终结果。');
+        }
         const temporary =
           e.retryable === true ||
           [429, 502, 503, 504].includes(e.status) ||
@@ -1006,6 +980,13 @@ export class LineageImportController {
         committing: '提交结果',
         complete: '处理完成',
       };
+      if (job.dry_run === false) {
+        this.trackFormalJob(id);
+        if (job.status === 'succeeded' || job.status === 'failed') {
+          this.confirmedJob = '';
+          this.onFinished?.(id);
+        }
+      }
       const total = job.phase === 'validating' ? job.total : job.phase_total || 0;
       const current = job.phase_processed ?? job.processed;
       const elapsed = Number.isFinite(job.elapsed_millis)
@@ -1037,6 +1018,12 @@ export class LineageImportController {
     }
   }
   showError(error) {
+    if (this.confirmedJob) {
+      this.pauseProgress('暂时无法查询进度');
+      this.byId('import-progress-text').textContent = '已正式提交，可查看导入记录或点击「确认导入」重新查询原任务。';
+      this.byId('import-result').textContent = error?.message || String(error);
+      return;
+    }
     if (this.phase === 'uploading' && this.session) {
       this.uploadProgress();
     }
@@ -1077,6 +1064,7 @@ export class LineageImportController {
     this.session = null;
     this.remember(null);
     this.files = [];
+    this.setHistoryLink(false);
     this.hasSelection = false;
     this.fileReadError = '';
     this.ignored = 0;
@@ -1123,6 +1111,9 @@ export class LineageImportController {
     this.validatedSessionId = null;
     this.pauseProgress(job.dry_run || job.phase === 'validating' ? '校验失败' : '导入失败');
     this.failure = job;
+    this.byId('import-progress-text').textContent = String(job.error || '请查看下方错误详情。').includes('OutOfMemoryError')
+      ? '导入引擎内存不足，本批未写入。请核对服务内存配置后重试。'
+      : job.error || '请查看下方错误详情。';
     this.byId('import-errors').hidden = !(job.issues?.length || job.failed_files?.length);
     let details =
       job.error +
@@ -1148,6 +1139,7 @@ export class LineageImportController {
   showJobSuccess(job) {
     const r = job.result;
     const skippedEmpty = r.skipped_empty ? '\n已自动跳过空文件 ' + r.skipped_empty + ' 份。' : '';
+    const skipped = r.unchanged ? '\n已跳过 ' + r.unchanged + ' 份（内容相同或手动跳过）。' : '';
     this.conflicts = job.dry_run
       ? r.issues?.find((issue) => issue.code === 'IMPORT_NAME_CONFLICT')?.data?.files || []
       : [];
@@ -1159,6 +1151,7 @@ export class LineageImportController {
       ' 份，更新 ' +
       r.updated +
       ' 份，失败 0 份。' +
+      skipped +
       skippedEmpty +
       (job.dry_run ? '\n本次仅校验文件结构和语义；确认导入时才构建完整血缘图并保存。' : '') +
       (job.dry_run && r.issues_returned ? '\n另有数据提示；这些提示不影响本次成功结果。' : '');

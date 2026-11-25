@@ -6,6 +6,7 @@ import { LineageImportController } from '@/utils/lineage/controllers/import.js';
 import ImportDialog from '@/components/Lineage/importDialog.vue';
 const props = defineProps({
   standalone: Boolean,
+  showHistory: Boolean,
   initialData: {
     type: Object,
     default: null,
@@ -19,7 +20,7 @@ const props = defineProps({
     default: '＋ 导入 JSON',
   },
 });
-const emit = defineEmits(['error']);
+const emit = defineEmits(['error', 'submitted', 'finished']);
 const root = ref(null);
 const context = createImportState();
 provide(importKey, context);
@@ -56,10 +57,11 @@ Object.assign(context.actions, {
   close,
   chooseFiles: run((event) => controller.choose(event)),
   importFiles: run(() => controller.start(false)),
-  refreshMetadata: run(() => controller.refreshMetadata()),
 });
 onMounted(() => {
   controller = new LineageImportController(root.value);
+  controller.onSubmitted = (id) => emit('submitted', id);
+  controller.onFinished = (id) => emit('finished', id);
   initialization = controller.init(props.initialData);
 });
 onBeforeUnmount(() => {
@@ -77,6 +79,6 @@ defineExpose({
 <template>
   <div ref="root" class="lineage-feature" :class="standalone ? 'import-page' : 'lineage-import-control'">
     <button type="button" v-if="!standalone" id="import-open" class="primary" @click="open">{{ buttonText }}</button>
-    <ImportDialog :standalone="standalone" />
+    <ImportDialog :standalone="standalone" :show-history="showHistory" />
   </div>
 </template>

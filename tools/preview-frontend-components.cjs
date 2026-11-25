@@ -8,6 +8,7 @@ const source = path.join(root, 'var/前端三组件交付-20261111/血缘前端�
 const dependencies = path.join(root, 'frontend/node_modules');
 const generated = path.join(root, 'var/frontend-preview');
 const pages = {
+  'import-management': ['ImportManagementPage.vue', '导入管理'],
   index: ['LineageDetailPage.vue', '血缘查询'],
   'asset-preview': ['LineageDetailPage.vue', '血缘详情'],
   'json-import': ['LineageImportPage.vue', '血缘导入'],
@@ -25,7 +26,20 @@ async function main() {
     const component = path.join(source, file === 'lineageImport.vue' ? 'src/components/Lineage' : 'examples', file);
     await fs.access(component);
     const modulePath = path.relative(generated, component).split(path.sep).join('/');
-    await fs.writeFile(path.join(generated, entry + '.js'), `import { createApp } from 'vue'; import Page from ${JSON.stringify(modulePath)}; createApp(Page).mount('#app');\n`);
+    const routeSetup = file === 'LineageDetailPage.vue' ? `
+const search = new URLSearchParams(window.location.search);
+const query = {};
+for (const key of ['tableName', 'belongApp', 'schema', 'nodeId', 'view']) {
+  const values = search.getAll(key);
+  query[key] = values.length > 1 ? values : values[0];
+}
+app.config.globalProperties.$route = { query };
+` : '';
+    await fs.writeFile(path.join(generated, entry + '.js'), `import { createApp } from 'vue';
+import Page from ${JSON.stringify(modulePath)};
+const app = createApp(Page);
+${routeSetup}app.mount('#app');
+`);
     await fs.writeFile(path.join(generated, entry + '.html'), `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body><div id="app"></div><script type="module" src="./${entry}.js"></script></body></html>`);
   }
   const proxy = { '/lineage-service': { target: process.env.LINEAGE_DEV_API || 'http://127.0.0.1:8770', changeOrigin: true } };
@@ -51,7 +65,7 @@ async function main() {
   if (!process.argv.includes('--preview')) await server.listen();
   server.printUrls();
   console.log('Source: ' + source);
-  console.log('Pages: /lineage-import.html, /lineage-detail.html, /lineage-summary.html');
+  console.log('Pages: /import-management.html, /lineage-import.html, /lineage-detail.html, /lineage-summary.html');
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => {
     if (server.close) await server.close();
     else await new Promise(resolve => server.httpServer.close(resolve));

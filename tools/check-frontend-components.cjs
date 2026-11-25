@@ -39,7 +39,7 @@ async function main() {
   const sourceHashes = await fingerprints();
   assert.deepEqual((await fs.readdir(path.join(source, 'src'))).filter(directory => directory !== 'styles').sort(), ['api', 'assets', 'components', 'utils']);
   assert.deepEqual(await fs.readdir(path.join(source, 'src/components')), ['Lineage']);
-  assert.deepEqual((await fs.readdir(path.join(source, 'examples'))).sort(), ['LineageDetailPage.vue', 'LineageImportPage.vue', 'LineageSummaryPage.vue']);
+  assert.deepEqual((await fs.readdir(path.join(source, 'examples'))).sort(), ['ImportManagementPage.vue', 'LineageDetailPage.vue', 'LineageImportPage.vue', 'LineageSummaryPage.vue']);
   assert.ok(!sourceHashes['src/utils/request.js'] && !sourceHashes['src/utils/errorCode.js'], 'Host utilities must stay outside the delivery');
   assert.ok(sourceHashes['src/assets/styles/lineage-components.scss']);
   assert.ok(sourceHashes['src/api/lineageView/lineage.js'] && sourceHashes['src/api/knowledgeManagement/lineageView/lineage.js']);
@@ -347,19 +347,22 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     assert.equal(await page.locator('#host-import #import-dialog').evaluate(node => node.open), true);
     await page.waitForLoadState('networkidle');
     const beforeImport = calls.length;
-    await page.locator('#host-import #import-refresh-metadata').click();
-    await page.locator('#host-import #import-metadata-result').filter({ hasText: '元数据刷新完成' }).waitFor();
+    assert.equal(await page.locator('#host-import').getByRole('button', { name: /刷新(?:应用列表|元数据)/ }).count(), 0);
     await page.locator('#host-import #import-line').selectOption('APP');
-    await page.locator('#host-import #file-input').setInputFiles({ name: 'fixture.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+    const fileButton = page.locator('#host-import').getByRole('button', { name: '选择文件' });
+    const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), fileButton.click()]);
+    await fileChooser.setFiles({ name: 'fixture.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
     assert.match(await page.locator('#host-import #file-count').textContent(), /1 份 JSON/);
+    assert.equal(await page.locator('#host-import #file-input').isVisible(), false,
+      'Hide the file input to suppress its browser tooltip');
     await page.locator('#host-import #import-files').click();
     await page.locator('#host-import #import-progress-text').filter({ hasText: '导入完成' }).waitFor();
     await page.waitForLoadState('networkidle');
     const importCalls = calls.slice(beforeImport);
     assert.deepEqual(importCalls.filter(call => call.endpoint.endsWith('/submit')).map(call => call.query.dryRun), ['true', 'false']);
-    assert.ok(importCalls.every(call => /^(import-|catalogs\/)/.test(call.endpoint)), 'Import/metadata completion must not refresh summary or detail');
+    assert.ok(importCalls.every(call => /^(import-|catalogs\/)/.test(call.endpoint)), 'Import completion must not refresh summary or detail');
     assert.match(await page.locator('#host-viewer #graph-title').textContent(), /FIRST/);
-    checks.push('直接点击确认导入自动校验并正式提交 dryRun=false；成功/元数据刷新均不触发摘要或详情请求');
+    checks.push('直接点击确认导入自动校验并正式提交 dryRun=false；导入成功不触发摘要或详情请求');
     await page.screenshot({ path: path.join(output, 'import-dialog.png'), fullPage: true });
     await page.locator('#host-import [data-close="import-dialog"]').click();
     await page.locator('#host-table').fill('SLOW');
@@ -511,7 +514,11 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
           await fs.writeFile(path.join(original, 'nested', '02.json'), '{"ok":true}');
           await fs.writeFile(path.join(original, 'nested', '03.json'), '');
           failUpload = true;
-          await page.locator('#directory-input').setInputFiles(original);
+          const directoryButton = page.getByRole('button', { name: '选择目录' });
+          const [directoryChooser] = await Promise.all([page.waitForEvent('filechooser'), directoryButton.click()]);
+          await directoryChooser.setFiles(original);
+          assert.equal(await page.locator('#directory-input').isVisible(), false,
+            'Hide the directory input to suppress its browser tooltip');
           await page.locator('#import-files').click();
           await page.locator('#import-result').filter({ hasText: '请求失败' }).waitFor();
           assert.equal(session.uploaded, 1);
@@ -664,7 +671,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     child.on('exit', code => code === 0 ? resolve() : reject(Error('Import flow validation failed: ' + code)));
     child.on('error', reject);
   });
-  checks.push('导入完整流程：元数据刷新、原始/空文件上传、校验、恢复、提交、空应用阻止写入、空元数据提示');
+  checks.push('导入完整流程：自动加载应用列表、原始/空文件上传、校验、恢复、提交、空应用阻止写入、空应用提示');
   checks.push('同名选择完成后直接正式提交，不再全量预校验；未选完阻止提交；暂存恢复复用校验结果；空文件不触发重传');
   const report = { status: 'passed', checkedAt: new Date().toISOString(), source, productionBuild: true,
     sourceHashes, checks, errors, databaseWrites: false, note: '按约定目录验证三个独立页面的依赖、生产构建、正式提交及无联动；接口为模拟后端，未连接业务数据库。', apiCalls: calls };

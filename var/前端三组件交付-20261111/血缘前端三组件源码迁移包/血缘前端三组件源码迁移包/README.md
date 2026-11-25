@@ -110,13 +110,13 @@ function openLineageDetail() {
 
 创建新上传批次前会重新读取已发布目录版本和可用应用，避免页面停留期间目录更新导致上传前被拒绝。这一步只读取目录，不触发元数据发布或血缘重建；应用已移除时保留已选文件并提示重新选择。复用已暂存批次时保持该批次原来的目录版本。
 
-导入成功和元数据刷新只更新本组件的结果，不发出 completed 联动事件、不刷新摘要或详情、不跳转页面。
+导入成功只更新本组件的结果，不发出 completed 联动事件、不刷新摘要或详情、不跳转页面。
 
 standalone 显示独立表单，不传则显示导入按钮及弹框。保留 button-text、default-application、ref.open()、close()、ready() 和 isBusy()；default-application 仅用于后端关闭应用元数据时的兼容模式。
 
 LineageImportPage.vue 是独立导入页面，无需宿主或其他血缘页面传入业务参数。页面在 onMounted 中调用 getImportLimits、getMetadata 和 getApplications，通过统一 API 文件请求 /import-limits、/catalogs/metadata、/catalogs/applications；兼容模式改为读取 /lines。读取成功后，将 limits、metadata、applications、lines 作为 initialData 传给 LineageImport，子组件复用这份初始数据，不重复请求。初始化失败时本页显示错误并提供“重新加载”，离开页面取消尚未完成的初始化请求。
 
-importOptions 中的 defaultApplication 只是默认选中值，初始为空，与 applications 下拉选项数组不同；列表加载成功后仍由用户选择本批次所属应用。直接引用 LineageImport 时可选传入 initial-data，未传时组件继续独立读取配置。首次加载后，导入组件在刷新元数据和创建新批次时仍读取最新目录和应用，避免使用过期配置。导入完成只显示本页结果，不触发摘要、详情或其他页面查询，也不跳转页面。
+importOptions 中的 defaultApplication 只是默认选中值，初始为空，与 applications 下拉选项数组不同；列表加载成功后仍由用户选择本批次所属应用。直接引用 LineageImport 时可选传入 initial-data，未传时组件继续独立读取配置。页面加载时自动读取应用选项。创建新批次时会读取最新目录和应用。导入完成只显示本页结果，不触发摘要、详情或其他页面查询，也不跳转页面。
 
 ### 摘要
 
@@ -153,7 +153,7 @@ export function getLineageSummary(data = {}, options = {}) {
 | --- | --- |
 | 摘要 | POST /asset-lineage/summary |
 | 详情 | POST /asset-lineage/resolve；GET /graph、/lines；POST /nodes、/evidence、/definitions |
-| 导入 | GET /import-limits、/catalogs/applications、/catalogs/metadata；POST /catalogs/metadata/preview、/catalogs/metadata/publish、/import-sessions；GET/DELETE /import-sessions/{id}；PUT /import-sessions/{id}/files/{index}；POST /import-sessions/{id}/submit；GET /import-jobs/{id}；兼容模式 GET /lines |
+| 导入 | GET /import-limits、/catalogs/applications、/catalogs/metadata；POST /import-sessions；GET/DELETE /import-sessions/{id}；PUT /import-sessions/{id}/files/{index}；POST /import-sessions/{id}/submit；GET /import-jobs/{id}；兼容模式 GET /lines |
 
 utils/lineage/services/response.js 保留：它由摘要、详情、导入和通用 request 共同使用，只负责 code/msg/result 解包、公共字段/分页格式转换和业务错误，没有接口路径表或单接口专属处理。table_name/belong_app/schema 转为 tableEnName/belongApp/dbSchema，offset/limit 转为 begNum/fetchNum，begNum 从 1 开始。摘要同名候选分页需要后端支持，选定后带 nodeId 回到第 1 页。单接口特有的状态展示和业务处理留在对应 Vue 或其已有控制器，不再为其提取公共类。
 

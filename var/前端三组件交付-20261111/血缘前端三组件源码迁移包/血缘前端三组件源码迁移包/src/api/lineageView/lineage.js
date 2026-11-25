@@ -108,29 +108,6 @@ export function getMetadata(options = {}) {
     method: 'get',
   });
 }
-export function previewMetadata(options = {}) {
-  return request({
-    ...options,
-    url: lineage + '/catalogs/metadata/preview',
-    method: 'post',
-    headers: {
-      ...options.headers,
-      'Content-Type': 'application/json;charset=UTF-8',
-    },
-  });
-}
-export function publishMetadata(data = {}, options = {}) {
-  return request({
-    ...options,
-    url: lineage + '/catalogs/metadata/publish',
-    method: 'post',
-    headers: {
-      ...options.headers,
-      'Content-Type': 'application/json;charset=UTF-8',
-    },
-    data,
-  });
-}
 export function createImportSession(data, params = {}, options = {}) {
   return request({
     ...options,

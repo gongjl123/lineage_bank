@@ -1,11 +1,14 @@
 <script setup>
 import '@/assets/styles/lineage-components.scss';
-import { inject } from 'vue';
+import { inject, ref } from 'vue';
 import { importKey } from '@/utils/lineage/import-state.js';
 defineProps({
   standalone: Boolean,
+  showHistory: Boolean,
 });
 const { actions } = inject(importKey);
+const fileInput = ref(null);
+const directoryInput = ref(null);
 </script>
 
 <template>
@@ -35,33 +38,32 @@ const { actions } = inject(importKey);
           <option value="">正在加载应用…</option>
         </select></label
       >
-      <button type="button" id="import-refresh-metadata" @click="actions.refreshMetadata()" hidden disabled>
-        刷新元数据
-      </button>
     </div>
     <p id="import-application-help" role="status" aria-live="polite" hidden></p>
-    <div id="import-metadata-help" hidden>
-      <p class="muted">表、字段的中文名更新后，点击“刷新元数据”更新血缘展示。无需每次导入都刷新。</p>
-      <p id="import-metadata-result" role="status" aria-live="polite" hidden></p>
-    </div>
     <div class="import-zone">
       <strong>选择 JSON 文件或目录</strong>
       <div class="file-actions">
-        <label class="file-button"
-          >选择文件<input
-            id="file-input"
-            @change="actions.chooseFiles($event)"
-            type="file"
-            multiple
-            accept=".json,application/json" /></label
-        ><label class="file-button"
-          >选择目录<input
-            id="directory-input"
-            @change="actions.chooseFiles($event)"
-            type="file"
-            multiple
-            webkitdirectory /></label
-        ><button type="button" id="import-reset">重新选择</button>
+        <button type="button" id="import-choose-files" @click="fileInput.click()">选择文件</button>
+        <input
+          id="file-input"
+          ref="fileInput"
+          @change="actions.chooseFiles($event)"
+          type="file"
+          multiple
+          accept=".json,application/json"
+          hidden
+        />
+        <button type="button" id="import-choose-directory" @click="directoryInput.click()">选择目录</button>
+        <input
+          id="directory-input"
+          ref="directoryInput"
+          @change="actions.chooseFiles($event)"
+          type="file"
+          multiple
+          webkitdirectory
+          hidden
+        />
+        <button type="button" id="import-reset">重新选择</button>
       </div>
       <p id="file-count">尚未选择文件</p>
       <small id="import-limits">正在读取上传限制…</small>
@@ -89,6 +91,7 @@ const { actions } = inject(importKey);
       </div>
       <p id="import-current-file" hidden></p>
       <p id="import-progress-text" aria-live="polite"></p>
+      <button v-if="showHistory && !standalone" id="import-view-history" type="button" hidden @click="actions.close()">查看导入记录</button>
     </section>
     <p class="muted">“确认导入”会先校验并检查同名内容，存在冲突时等待您的选择。已上传文件无需重复上传。</p>
     <section id="import-conflicts" hidden aria-label="同名文件处理"></section>

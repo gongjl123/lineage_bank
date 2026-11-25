@@ -10,7 +10,7 @@ const dist = path.resolve(process.env.LINEAGE_FRONTEND_DIST || path.join(root, '
 const out = process.env.LINEAGE_TEST_OUTPUT || path.join(root, 'var/standalone-import');
 const calls = [], errors = [];
 let session, lastDryRun, lastChoices = [], previewExecutions = 0, conflictMode = false;
-let refreshed = false, applications = ['FSIS'], emptyMetadata = false;
+let applications = ['FSIS'], emptyMetadata = false;
 let catalogVersion = 5;
 const wrap = result => JSON.stringify({ code: '0', msg: 'success', result });
 const server = http.createServer(async (req, res) => {
@@ -26,12 +26,9 @@ const server = http.createServer(async (req, res) => {
       let result;
       if (route === 'import-limits') result = { maxFiles: 20, maxBatchBytes: 100000, maxFileBytes: 50000 };
       else if (route === 'catalogs/metadata') result = { enabled: true, version: catalogVersion,
-        applications: refreshed ? { FSIS: ['YBT'] } : {}, tableCount: emptyMetadata ? 0 : 2, columnCount: emptyMetadata ? 0 : 4 };
+        applications: {}, tableCount: emptyMetadata ? 0 : 2, columnCount: emptyMetadata ? 0 : 4 };
       else if (route === 'catalogs/applications') result = applications;
-      else if (route === 'catalogs/metadata/preview') result = { changed: true, previewToken: 'review' };
-      else if (route === 'catalogs/metadata/publish') {
-        assert.equal(body.previewToken, 'review'); refreshed = true; catalogVersion++; result = { changed: true, version: catalogVersion };
-      } else if (route === 'import-sessions' && req.method === 'POST') {
+      else if (route === 'import-sessions' && req.method === 'POST') {
         lastDryRun = undefined; lastChoices = [];
         assert.equal(body.application, 'FSIS');
         assert.equal(body.catalog_version, catalogVersion, 'New batches must use the latest published catalog');
@@ -99,16 +96,17 @@ const server = http.createServer(async (req, res) => {
     assert.deepEqual(await page.locator('#import-line option').allTextContents(), ['请选择应用', 'FSIS']);
     assert.ok(calls.some(call => call.route === 'catalogs/applications' && call.method === 'GET'));
     assert.equal(calls.some(call => call.route === 'catalogs/metadata/preview'), false,
-      'Application choices must load before refreshing names');
+      'Loading application choices must not start a metadata refresh');
     assert.equal(await page.locator('#import-dialog').evaluate(el => el.tagName), 'SECTION');
     assert.equal(await page.locator('#files-dialog, #graph, #files-open').count(), 0);
     await page.locator('#import-files').click();
     await page.locator('#import-result').filter({ hasText: '请先选择导入所属应用。' }).waitFor();
     assert.equal(calls.some(call => call.route === 'import-sessions'), false);
-    await page.locator('#import-refresh-metadata').click();
-    await page.getByText('元数据刷新完成。', { exact: true }).waitFor();
-    assert.equal(await page.locator('#import-refresh-metadata').textContent(), '刷新元数据');
-    assert.equal(await page.getByText('已上传的批次请先完成或重新选择', { exact: false }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: /刷新(?:应用列表|元数据)/ }).count(), 0);
+    applications = ['FSIS', 'NEW'];
+    await page.reload();
+    await page.locator('#import-line:not([disabled])').waitFor();
+    assert.deepEqual(await page.locator('#import-line option').allTextContents(), ['请选择应用', 'FSIS', 'NEW']);
     await page.locator('#import-line').selectOption('FSIS');
     const regularFile = path.join(fixtures, 'one.json');
     const emptyFile = path.join(fixtures, 'empty.json');
@@ -212,12 +210,12 @@ const server = http.createServer(async (req, res) => {
     }
     assert.equal(calls.filter(call => ['POST', 'PUT', 'DELETE'].includes(call.method)).length, writesBeforeEmptyApplications,
       'An empty application list must block validation and import before sending any write request');
-    await page.getByRole('button', { name: '刷新元数据', exact: true }).click();
-    await page.locator('#import-metadata-result').filter({ hasText: '未查询到表、字段元数据' }).waitFor();
-    assert.doesNotMatch(await page.locator('#import-metadata-result').textContent(), /刷新完成|已生效|已是最新/);
+    assert.equal(await page.locator('#import-application-help').isVisible(), true);
+    assert.match(await page.locator('#import-application-help').innerText(), /重新打开页面/);
+    assert.equal(calls.some(call => /catalogs\/metadata\/(preview|publish)/.test(call.route)), false);
     await page.screenshot({ path: path.join(out, 'empty-applications.png'), fullPage: true });
     assert.deepEqual(errors, []);
-    console.log('PASS: independent import page, fresh catalog before new batches, removed application protection, metadata refresh, raw/empty upload, preview, recovery, resolved conflicts commit without another full preview, incomplete decisions block commit, mobile layout.');
+    console.log('PASS: independent import page, fresh catalog before new batches, removed application protection, automatic application loading, raw/empty upload, preview, recovery, resolved conflicts commit without another full preview, incomplete decisions block commit, mobile layout.');
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));
