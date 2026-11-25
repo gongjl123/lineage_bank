@@ -44,23 +44,24 @@ public class LineageCatalogControllerIntegrationTest extends LineageControllerFi
         assertEquals(beforeApplications, catalogCount());
         mvc.perform(get("/lineage-service/catalogs/metadata"))
                 .andExpect(jsonPath("$.result.applications").isEmpty());
-        var preview =
-                mvc.perform(post("/lineage-service/catalogs/metadata/preview"))
-                        .andExpect(status().isOk())
-                        .andReturn();
-        String token =
-                json.readTree(preview.getResponse().getContentAsString())
-                        .path("result")
-                        .path("previewToken")
-                        .asText();
-        mvc.perform(
-                        post("/lineage-service/catalogs/metadata/publish")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(json.writeValueAsString(Map.of("preview_token", token))))
-                .andExpect(status().isOk());
+        mvc.perform(post("/lineage-service/catalogs/metadata/preview")).andExpect(status().isNotFound());
+        mvc.perform(post("/lineage-service/catalogs/metadata/publish")).andExpect(status().isNotFound());
         long version = store.metadata().version();
-        mvc.perform(get("/lineage-service/catalogs/metadata"))
-                .andExpect(jsonPath("$.result.applications.APP[0]").value("S"));
+        try (var connection = dataSource.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE dqc_obj_table(id INTEGER,belong_app TEXT,db_schema TEXT,table_en_name TEXT,table_cn_name TEXT,table_version TEXT,is_use TEXT)");
+            statement.execute("CREATE TABLE dqc_obj_column(id INTEGER,table_id INTEGER,column_en_name TEXT,column_cn_name TEXT,column_version TEXT)");
+            statement.execute("INSERT INTO dqc_obj_table VALUES(1,'APP','db@S','B','目标表','1','Y')");
+            statement.execute("INSERT INTO dqc_obj_column VALUES(1,1,'X','目标字段','1')");
+        }
+        var sessions = com.icbc.val.infrastructure.lineage.local.LineageLocalMyBatis.sessions(dataSource);
+        var reads = new com.icbc.val.infrastructure.lineage.repository.impl.LineageReadRepositoryImpl(dataSource, sessions,
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource), "sqlite", "", "",
+                new com.icbc.val.infrastructure.lineage.repository.LineageReadLimitsDO(10000, 16777216, 30));
+        reads.useCurrentNames(sessions, "");
+        var query = new com.icbc.val.app.api.impl.lineage.LineageQueryServiceImpl(store, reads, true);
+        mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
+                new LineageController(store, jobs, uploads, query), new LineageCatalogController(store))
+                .setControllerAdvice(new com.icbc.val.web.exception.LineageExceptionHandler()).build();
         String noScope = importBody("scope", document("scope"));
         upload(mvc, noScope, "east", true)
                 .andExpect(status().isOk())

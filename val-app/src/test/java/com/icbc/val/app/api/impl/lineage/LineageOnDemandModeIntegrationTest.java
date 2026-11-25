@@ -135,6 +135,27 @@ public class LineageOnDemandModeIntegrationTest {
         }
     }
 
+    @Test
+    public void testChangedMappingRecomputesDefinitionsWithoutANewImport() throws Exception {
+        reads.useCurrentMappings(source);
+        var store = start();
+        var revision = actual.revision();
+        try (var connection = source.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("INSERT INTO fsis_table_mappings VALUES('S.ORG','S.NEW','[]')");
+            statement.execute("UPDATE query_records SET detail='{}' WHERE kind='MAPPING_SUMMARY'");
+        }
+        var query = queries(store);
+        var root = query.node("table:S.ORG", "mapped");
+        assertEquals("table:S.NEW", root.id());
+        long expectedDefinitions = ((Number) seed.snapshot().mapped().definitions("table:S.ORG", 0, 10, "").get("total")).longValue();
+        assertTrue(expectedDefinitions > 0);
+        assertEquals(expectedDefinitions, query.definitions(root.id(), 0, 10, "", "mapped").page().getTotalNum());
+        assertEquals(revision, actual.revision());
+        assertFalse(reads.mappingsChanged(revision));
+        verify(transport, times(1)).publishQueryProjection(any(), any(), eq(revision));
+        unloaded(store);
+    }
+
     private void equal(Object expected, Object actual) throws Exception {
         assertEquals(
                 json.readTree(json.writeValueAsBytes(expected)),

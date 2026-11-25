@@ -34,6 +34,7 @@ public class LineageReadAssetQueriesTest {
         when(store.snapshot())
                 .thenReturn(new LineageSnapshot(null, null, Map.of(), null, 0, revision));
         when(raw.mapped()).thenReturn(mapped);
+        when(mapped.display(anyMap(), any())).thenAnswer(call -> call.getArgument(0));
         when(reads.read(eq(revision), any()))
                 .thenAnswer(
                         invocation -> {
@@ -67,6 +68,7 @@ public class LineageReadAssetQueriesTest {
         Assert.assertEquals(row.id(), result.resolution().page().getList().get(0).id());
         Assert.assertNull(result.data());
         verify(mapped).search(argThat(query -> query.offset() == 50 && query.limit() == 50));
+        verify(mapped).display(anyMap(), any());
         verifyNoMoreInteractions(mapped);
     }
 

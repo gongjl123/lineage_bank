@@ -19,6 +19,14 @@ public class LineageReadGraphTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
+    public void testSessionDisplaysFallbackNames() {
+        var catalog = new com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog(true,
+                List.of(new com.icbc.val.domain.model.lineage.catalog.DqcTable("1", "APP", "S", "A", "账户", "", "Y")), List.of());
+        var display = new Session(fixture()).display(Map.of("id", "table:@APP@S.A", "qualified_name", "S.A"), catalog);
+        Assert.assertEquals("账户", display.get("chinese_name"));
+    }
+
+    @Test
     public void testMatchesSnapshotTraversalAcrossDirectionsLimitsConstantsCyclesAndValueEdges() {
         LineageGraph graph = fixture();
         Assert.assertThrows(UnsupportedOperationException.class, () -> new Session(graph).mapped());

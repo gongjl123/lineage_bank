@@ -514,9 +514,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
                                     ITEMS_KEY,
                                     page.items().stream().map(item -> item.detail()).toList());
                     return LineageResponseConverter.nodes(
-                            mapped(view)
-                                    ? value
-                                    : snapshot.catalog().metadata().decorateResult(value),
+                            session.display(value, mapped(view) ? com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog.disabled() : snapshot.catalog().metadata()),
                             limit);
                 });
     }
@@ -1005,7 +1003,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
                                     || query.kind() == LineageRecordQueryDO.Kind.DEFINITION)) {
                         result.put(LINEAGE_VIEW_KEY, MAPPED_VIEW);
                     }
-                    return result;
+                    return session.display(result, com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog.disabled());
                 });
     }
 
@@ -1018,7 +1016,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
                 session -> {
                     var value = query.apply(session.business(context));
                     if (!mapped(context.view())) {
-                        return snapshot.catalog().metadata().decorateResult(value);
+                        return session.display(value, snapshot.catalog().metadata());
                     }
                     if (value.get("nodes") instanceof List<?> nodes) {
                         for (Object node : nodes) {
@@ -1037,7 +1035,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
                     value.put(LINEAGE_VIEW_KEY, MAPPED_VIEW);
                     value.put(SCOPE_KEY, "explicit_sources_with_table_mapping");
                     value.put("mapping_rule", "table_mapping_and_same_name_field");
-                    return value;
+                    return session.display(value, com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog.disabled());
                 });
     }
 
@@ -1054,7 +1052,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
                                     new LineageReadGraph(
                                             mapped ? session.mapped() : session, valueOnly));
                     if (!mapped) {
-                        return snapshot.catalog().metadata().decorateResult(value);
+                        return session.display(value, snapshot.catalog().metadata());
                     }
                     if (value.get("nodes") instanceof List<?> nodes) {
                         for (Object node : nodes) {
@@ -1066,7 +1064,7 @@ public class LineageQueryServiceImpl implements LineageQueryService {
                     value.put(LINEAGE_VIEW_KEY, MAPPED_VIEW);
                     value.put(SCOPE_KEY, "explicit_sources_with_table_mapping");
                     value.put("mapping_rule", "table_mapping_and_same_name_field");
-                    return value;
+                    return session.display(value, com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog.disabled());
                 });
     }
 

@@ -160,8 +160,7 @@ public class LineageServiceImpl implements LineageService {
                 : dqcRepository.applications();
     }
 
-    @Override
-    public synchronized LineageMetadataPreviewDTO previewMetadata() {
+    synchronized LineageMetadataPreviewDTO previewMetadata() {
         if (dqcRepository == null) {
             throw new IllegalArgumentException("DQC 数据源未启用，请配置 lineage.catalog.dqc-enabled");
         }
@@ -179,8 +178,7 @@ public class LineageServiceImpl implements LineageService {
                 current.catalog().metadata().differences(next.metadata()));
     }
 
-    @Override
-    public synchronized LineageCatalogPublicationDTO publishMetadata(String previewToken) {
+    synchronized LineageCatalogPublicationDTO publishMetadata(String previewToken) {
         if (dqcRepository == null) {
             throw new IllegalArgumentException("DQC 数据源未启用");
         }
@@ -287,6 +285,9 @@ public class LineageServiceImpl implements LineageService {
         this.readRepository = runtime.reads();
         this.monotonicClock = monotonicClock;
         this.repository = repository;
+        if (onDemand && readRepository instanceof com.icbc.val.domain.model.lineage.repository.LineageMappedProjectionSupport support) {
+            support.onMappingChange(expected -> rebuildDerivedMappings(support, expected));
+        }
         this.adapter = adapter;
         this.valueLineageDecider = valueLineageDecider;
         if (!onDemand) {
@@ -374,6 +375,20 @@ public class LineageServiceImpl implements LineageService {
     }
 
     /** 目录查看、预览按本次请求读取映射；发布任务复用已加载的工作目录。 */
+    private synchronized void rebuildDerivedMappings(com.icbc.val.domain.model.lineage.repository.LineageMappedProjectionSupport support,
+            DatabaseRevision expected) {
+        if (support.mappingsChanged(expected)) {
+            mutate(() -> {
+                var current = state();
+                if (!expected.equals(current.revision())) {
+                    throw new com.icbc.val.domain.model.lineage.exception.LineageReadVersionException();
+                }
+                var next = build(current.documents(), ignored -> {}, current.catalog(), current.catalogVersion(), expected);
+                return repository.publishQueryProjection(next.mapped(), activeWrite.prepareCommit(), expected);
+            });
+        }
+    }
+
     private LineageSnapshot catalogState() {
         LineageSnapshot working = publicationState.get();
         if (working != null) {

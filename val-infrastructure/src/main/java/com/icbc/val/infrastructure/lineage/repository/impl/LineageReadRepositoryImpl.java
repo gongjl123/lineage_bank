@@ -46,7 +46,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 按需读取仓储：同一事务固定发布版本，分页读取前检查载荷预算。 */
-public final class LineageReadRepositoryImpl implements LineageReadRepository {
+public final class LineageReadRepositoryImpl implements LineageReadRepository, com.icbc.val.domain.model.lineage.repository.LineageMappedProjectionSupport {
     private static final String UNKNOWN_NODE_MESSAGE = "Unknown lineage node: ";
     private static final String BUSINESS_LINES_KEY = "business_lines";
     private static final String DOCUMENTS_TABLE = "documents";
@@ -77,6 +77,40 @@ public final class LineageReadRepositoryImpl implements LineageReadRepository {
     private final String prefix;
     private final int maxRows;
     private final long maxBytes;
+    private LiveDqcLookup liveNames;
+    private org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate liveJdbc;
+
+    private LiveMappingFingerprint mappingFingerprint;
+    private java.util.function.Consumer<DatabaseRevision> rebuildMappings;
+
+    public void useCurrentMappings(DataSource source) {
+        liveJdbc = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(source);
+        mappingFingerprint = new LiveMappingFingerprint(liveJdbc, table(QUERY_RECORDS_TABLE), table("fsis_table_mappings"), sqlite);
+    }
+
+    @Override
+    public void onMappingChange(java.util.function.Consumer<DatabaseRevision> rebuild) {
+        rebuildMappings = rebuild;
+    }
+
+    @Override
+    public boolean mappingsChanged(DatabaseRevision expected) {
+        return mappingFingerprint != null && readInternal(expected, maxRows, maxBytes,
+                session -> mappingFingerprint.changed(session.revision()));
+    }
+
+    private static final class MappingChanged extends RuntimeException {
+        private final DatabaseRevision revision;
+
+        private MappingChanged(DatabaseRevision revision) {
+            super("湖表映射已变更");
+            this.revision = revision;
+        }
+    }
+
+    public void useCurrentNames(SqlSessionTemplate sessions, String schema) {
+        liveNames = new LiveDqcLookup(sessions.getMapper(com.icbc.val.infrastructure.mapper.LineageDqcMetadataMapper.class), schema, maxRows);
+    }
 
     public LineageReadRepositoryImpl(
             DataSource source,
@@ -138,7 +172,12 @@ public final class LineageReadRepositoryImpl implements LineageReadRepository {
 
     @Override
     public <T> T read(DatabaseRevision expected, Function<ReadSession, T> query) {
-        return readInternal(expected, maxRows, maxBytes, query);
+        try {
+            return readInternal(expected, maxRows, maxBytes, query);
+        } catch (MappingChanged changed) {
+            rebuildMappings.accept(changed.revision);
+            return readInternal(expected, maxRows, maxBytes, query);
+        }
     }
 
     @Override
@@ -205,6 +244,7 @@ public final class LineageReadRepositoryImpl implements LineageReadRepository {
                         QUERY_RECORDS_TABLE,
                         QUERY_CONTENTS_TABLE,
                         "query_record_order",
+                        "fsis_table_mappings",
                         DOCUMENTS_TABLE,
                         PAYLOADS_TABLE)
                 .contains(suffix)) {
@@ -219,6 +259,17 @@ public final class LineageReadRepositoryImpl implements LineageReadRepository {
         private boolean active = true;
         private long rows;
         private long bytes;
+        private boolean checkedMappings;
+
+        private void requireCurrentMappings() {
+            if (!checkedMappings && mappingFingerprint != null && rebuildMappings != null) {
+                if (mappingFingerprint.changed(revision)) {
+                    throw new MappingChanged(revision);
+                }
+                checkedMappings = true;
+            }
+        }
+
         private final int allowedRows;
         private final long allowedBytes;
 
@@ -226,6 +277,13 @@ public final class LineageReadRepositoryImpl implements LineageReadRepository {
             this.revision = revision;
             this.allowedRows = allowedRows;
             this.allowedBytes = allowedBytes;
+        }
+
+        @Override
+        public java.util.Map<String,Object> display(java.util.Map<String,Object> value,
+                com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog fallback) {
+            check();
+            return liveNames == null ? fallback.decorateResult(value) : liveNames.display(value);
         }
 
         private void check() {
@@ -450,6 +508,9 @@ String payloads = table(PAYLOADS_TABLE);
         private LineageRecordPageDO records(
                 LineageRecordQueryDO query, LineageBusinessQueryDO business, String evidenceMode) {
             requireProjection();
+            if (MAPPED_VIEW.equals(query.view())) {
+                requireCurrentMappings();
+            }
             var selected = resolveRecordQuery(query);
             String name = table(QUERY_RECORDS_TABLE);
             var metrics = recordMapper.metrics(name, selected, business, evidenceMode);
@@ -607,6 +668,10 @@ String payloads = table(PAYLOADS_TABLE);
         private LineageReadPageDO<LineageProjectionRecordDO> search(
                 LineageNodeSearchDO query, String tag) {
             check();
+            if (liveNames != null) {
+                query = new LineageNodeSearchDO(query.text(), query.kind(), query.namespace(), query.schema(), query.status(),
+                        query.parentId(), query.line(), query.application(), query.name(), query.selectedId(), liveNames.search(query), query.offset(), query.limit());
+            }
             long total =
                     mapper.nodeSearchCount(
                             table(ENTITIES_TABLE), query, sqlite, table(QUERY_RECORDS_TABLE), tag);
@@ -699,6 +764,12 @@ String payloads = table(PAYLOADS_TABLE);
         private final java.util.Map<String, Object> plan;
         private final List<String> constrained;
         private final java.util.Map<String, java.util.Map<String, Object>> edges = new HashMap<>();
+
+        @Override
+        public java.util.Map<String,Object> display(java.util.Map<String,Object> value,
+                com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog fallback) {
+            return owner.display(value, fallback);
+        }
 
         private BusinessSession(Session owner, LineageBusinessQueryDO requested) {
             this.owner = owner;
@@ -1033,8 +1104,21 @@ String payloads = table(PAYLOADS_TABLE);
         private final java.util.Map<String, String> aliases = new HashMap<>();
         private final java.util.Map<String, java.util.Map<String, Object>> edges = new HashMap<>();
 
+        @Override
+        public java.util.Map<String,Object> display(java.util.Map<String,Object> value,
+                com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog fallback) {
+            return owner.display(value, fallback);
+        }
+
+        private final LiveTableMappings mappings;
+        private final LiveMappedEdges topology;
+        private final LiveMappedNodes members;
+
         private MappedSession(Session owner) {
             this.owner = owner;
+            mappings = new LiveTableMappings(liveJdbc, LineageReadRepositoryImpl.this::table, maxRows);
+            topology = new LiveMappedEdges(mappings, liveJdbc, LineageReadRepositoryImpl.this::table, sqlite, maxRows);
+            members = new LiveMappedNodes(liveJdbc, mappings, topology, LineageReadRepositoryImpl.this::table, maxRows);
         }
 
         @Override
@@ -1065,7 +1149,16 @@ String payloads = table(PAYLOADS_TABLE);
                     LineageProjectionQueryDO.Kind.NODE, List.of(id), null, null, null, 0, 1);
             String resolved = aliases.get(id);
             if (resolved == null) {
-                resolved = mappedMapper.resolve(table(QUERY_ALIASES_TABLE), id);
+                if (liveJdbc == null) {
+                    resolved = mappedMapper.resolve(table(QUERY_ALIASES_TABLE), id);
+                } else {
+                    mappings.prepare(List.of(id));
+                    String target = mappings.canonical(id);
+                    var sources = mappings.physical(List.of(target));
+                    if (sources.contains(id) || (id.equals(target) && !sources.isEmpty())) {
+                        resolved = target;
+                    }
+                }
                 owner.reserve(1, 4L * (id.length() + (resolved == null ? 0 : resolved.length())));
                 if (resolved == null) {
                     throw new IllegalArgumentException(UNKNOWN_NODE_MESSAGE + id);
@@ -1104,7 +1197,11 @@ String payloads = table(PAYLOADS_TABLE);
             if (query.ids().isEmpty()) {
                 throw new IllegalArgumentException("节点读取必须指定 ID");
             }
+            owner.requireCurrentMappings();
             var rows = projections(query).items();
+            if (liveJdbc != null && !owner.checkedMappings) {
+                rows = members.nodes(query.ids(), rows);
+            }
             rows.forEach(row -> aliases.put(row.id(), row.id()));
             return rows;
         }
@@ -1131,6 +1228,13 @@ String payloads = table(PAYLOADS_TABLE);
         private LineageReadPageDO<LineageProjectionRecordDO> search(
                 LineageNodeSearchDO query, String tag) {
             owner.check();
+            if (liveJdbc != null) {
+                var search = new LiveMappedSearch(liveJdbc, LineageReadRepositoryImpl.this::table, sqlite);
+                String parent = query.parentId().isEmpty() ? "" : resolve(query.parentId());
+                var names = liveNames == null ? query.names() : liveNames.search(query);
+                var page = search.search(query, parent, tag, names);
+                return new LineageReadPageDO<>(page.total(), page.offset(), page.items().isEmpty() ? List.of() : nodes(page.items()));
+            }
             boolean asset = TABLE_KEY.equals(query.kind()) && !query.name().isEmpty();
             var selected =
                     new LineageNodeSearchDO(
@@ -1185,12 +1289,20 @@ String payloads = table(PAYLOADS_TABLE);
                 throw new IllegalArgumentException("需要指定数据表");
             }
             owner.reserve(1, 8);
+            if (liveJdbc != null) {
+                return new LiveMappedSearch(liveJdbc, LineageReadRepositoryImpl.this::table, sqlite).relatedFields(canonical);
+            }
             return mapper.relatedFieldCount(table(QUERY_NODES_TABLE), table(QUERY_EDGES_TABLE), canonical);
         }
 
         @Override
         public LineageReadPageDO<LineageNeighborDO> neighbors(LineageNeighborQueryDO query) {
             owner.check();
+            if (liveJdbc != null) {
+                var page = topology.read(query);
+                owner.reserve(page.items().size(), page.items().stream().mapToLong(row -> 4L * (row.source().length() + row.target().length()) + 32).sum());
+                return page;
+            }
             long total = mappedMapper.neighborCount(table(QUERY_EDGES_TABLE), query);
             var records =
                     details(
@@ -1227,7 +1339,7 @@ String target = (String) value.get("target");
         public java.util.Map<String, Object> edgeMetadata(
                 String level, String source, String target) {
             owner.check();
-            var value = edges.get(level + "\0" + source + "\0" + target);
+            var value = liveJdbc == null ? edges.get(level + "\0" + source + "\0" + target) : topology.metadata(source, target);
             if (value == null) {
                 throw new IllegalStateException("Missing traversed mapped edge");
             }

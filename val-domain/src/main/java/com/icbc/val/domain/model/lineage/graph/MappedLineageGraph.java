@@ -493,6 +493,8 @@ public final class MappedLineageGraph {
                                             new LineageQueryRecordSearchDO("", "", ""),
                                             row);
                                 });
+        var storedSummary = new LinkedHashMap<String,Object>(mappingSummary);
+        storedSummary.put("projection_mapping_hash", mapper.summary().get("configuration_fingerprint"));
         var summary =
                 java.util.stream.Stream.of(
                         LineageGraph.queryRecord(
@@ -501,7 +503,7 @@ public final class MappedLineageGraph {
                                 0,
                                 new LineageQueryRecordScopeDO(null, null, null, null),
                                 new LineageQueryRecordSearchDO("", "", ""),
-                                mappingSummary));
+                                storedSummary));
         return java.util.stream.Stream.concat(
                 java.util.stream.Stream.concat(rawRows, mappedRows),
                 java.util.stream.Stream.concat(pending, summary));

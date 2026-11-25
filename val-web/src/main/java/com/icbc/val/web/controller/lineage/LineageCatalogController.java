@@ -40,20 +40,6 @@ public class LineageCatalogController {
         return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, store.applications());
     }
 
-    @PostMapping("/metadata/preview")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_DQC_PREVIEW", functionName = "预览 DQC 元数据刷新",
-            eventType = AuditEventType.QUERY, targetType = "LINEAGE", targetId = "lineage-catalog", targetName = "血缘数据")
-    public PlainResult<com.icbc.val.api.lineage.dto.LineageMetadataPreviewDTO> previewMetadata() {
-        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, store.previewMetadata());
-    }
-
-    @PostMapping("/metadata/publish")
-    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_DQC_PUBLISH", functionName = "发布 DQC 元数据刷新",
-            eventType = AuditEventType.PUBLISH, targetType = "LINEAGE", targetId = "#result.result.version", targetName = "血缘数据")
-    public PlainResult<LineageCatalogPublicationDTO> publishMetadata(
-            @Valid @RequestBody com.icbc.val.api.lineage.param.LineageMetadataPublicationParam request) {
-        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, store.publishMetadata(request.previewToken()));
-    }
 
     @GetMapping
     @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_CATALOG_QUERY", functionName = "查看血缘配置",

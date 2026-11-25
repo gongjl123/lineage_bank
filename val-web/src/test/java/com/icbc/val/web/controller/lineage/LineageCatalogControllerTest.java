@@ -45,12 +45,12 @@ public class LineageCatalogControllerTest {
 
     @Test
     public void testPublicationsForwardPatchAndPreviewToken() throws Exception {
-        mvc.perform(post("/lineage-service/catalogs/metadata/preview")).andExpect(status().isOk());
+        mvc.perform(post("/lineage-service/catalogs/metadata/preview")).andExpect(status().isNotFound());
         mvc.perform(
                         post("/lineage-service/catalogs/metadata/publish")
                                 .contentType("application/json")
                                 .content("{\"previewToken\":\"metadata-token\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isNotFound());
         mvc.perform(
                         post("/lineage-service/catalogs/preview")
                                 .contentType("application/json")
@@ -62,12 +62,11 @@ public class LineageCatalogControllerTest {
                                 .content(
                                         "{\"patch\":{\"format_version\":1,\"mappings\":[]},\"previewToken\":\"catalog-token\"}"))
                 .andExpect(status().isOk());
-        verify(store).previewMetadata();
-        verify(store).publishMetadata("metadata-token");
         verify(store).previewCatalog(Map.of("format_version", 1, "mappings", List.of()));
         verify(store)
                 .publishCatalog(
                         Map.of("format_version", 1, "mappings", List.of()), "catalog-token");
+        verifyNoMoreInteractions(store);
     }
 
     @Test
@@ -76,7 +75,7 @@ public class LineageCatalogControllerTest {
                         post("/lineage-service/catalogs/metadata/publish")
                                 .contentType("application/json")
                                 .content("{}"))
-                .andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not("0")));
+                .andExpect(status().isNotFound());
         mvc.perform(
                         post("/lineage-service/catalogs/publish")
                                 .contentType("application/json")

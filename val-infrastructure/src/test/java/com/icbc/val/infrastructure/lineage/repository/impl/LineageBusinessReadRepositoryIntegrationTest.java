@@ -133,6 +133,8 @@ public class LineageBusinessReadRepositoryIntegrationTest {
                                 var business =
                                         ("mapped".equals(view) ? s.mapped() : s).business(context);
                                 escaped.set(business);
+                                assertEquals("proof", business.display(java.util.Map.of("marker", "proof"),
+                                        com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog.disabled()).get("marker"));
                                 assertEquals(s.revision(), business.revision());
                                 assertEquals("applied", business.businessPlan().get("status"));
                                 var graph =

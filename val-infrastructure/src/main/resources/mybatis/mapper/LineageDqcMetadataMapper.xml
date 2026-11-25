@@ -36,4 +36,27 @@
         SELECT id,table_id,column_en_name,column_cn_name,column_version
         FROM ${schemaPrefix}dqc_obj_column ORDER BY id
     </select>
+    <select id="searchTables" resultType="string" useCache="false">
+        SELECT DISTINCT UPPER(TRIM(t.table_en_name)) FROM ${schemaPrefix}dqc_obj_table t
+        WHERE UPPER(t.table_cn_name) LIKE #{pattern} ESCAPE '!' OR EXISTS (
+            SELECT 1 FROM ${schemaPrefix}dqc_obj_column c WHERE c.table_id=t.id AND UPPER(c.column_cn_name) LIKE #{pattern} ESCAPE '!')
+        LIMIT #{limit}
+    </select>
+    <select id="searchColumns" resultType="string" useCache="false">
+        SELECT DISTINCT UPPER(TRIM(column_en_name)) FROM ${schemaPrefix}dqc_obj_column
+        WHERE UPPER(column_cn_name) LIKE #{pattern} ESCAPE '!' LIMIT #{limit}
+    </select>
+    <select id="lookupTables" resultMap="table" useCache="false" flushCache="true">
+        SELECT id,belong_app,db_schema,table_en_name,table_cn_name,table_version,is_use
+        FROM ${schemaPrefix}dqc_obj_table WHERE UPPER(TRIM(table_en_name)) IN
+        <foreach collection="names" item="name" open="(" close=")" separator=",">#{name}</foreach>
+        ORDER BY id LIMIT #{limit}
+    </select>
+    <select id="lookupColumns" resultMap="column" useCache="false" flushCache="true">
+        SELECT id,table_id,column_en_name,column_cn_name,column_version FROM ${schemaPrefix}dqc_obj_column
+        WHERE table_id IN <foreach collection="tables" item="id" open="(" close=")" separator=",">CAST(#{id} AS BIGINT)</foreach>
+        AND UPPER(TRIM(column_en_name)) IN
+        <foreach collection="names" item="name" open="(" close=")" separator=",">#{name}</foreach>
+        ORDER BY id LIMIT #{limit}
+    </select>
 </mapper>

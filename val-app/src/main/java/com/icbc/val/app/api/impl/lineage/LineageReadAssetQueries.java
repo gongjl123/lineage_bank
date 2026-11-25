@@ -65,23 +65,16 @@ final class LineageReadAssetQueries {
         if (!text(identity.nodeId()).isEmpty() && page.total() == 0) {
             throw new IllegalArgumentException("所选表已失效或不符合查询条件，请重新选择");
         }
+        var candidates = nodes(snapshot, page.items(), session);
         LineageNodeDTO selected = null;
         if (page.total() == 1) {
-            var first =
-                    page.items().isEmpty()
-                            ? session.search(
-                                            filter(
-                                                    name,
-                                                    schema,
-                                                    text(identity.belongApp()),
-                                                    text(identity.nodeId()),
-                                                    "",
-                                                    TABLE_KEY,
-                                                    new LineagePageRequestDO(0, 1)))
-                                    .items()
-                                    .get(0)
-                            : page.items().get(0);
-            selected = node(snapshot, first);
+            if (candidates.isEmpty()) {
+                var first = session.search(filter(name, schema, text(identity.belongApp()), text(identity.nodeId()),
+                        "", TABLE_KEY, new LineagePageRequestDO(0, 1)));
+                selected = nodes(snapshot, first.items(), session).get(0);
+            } else {
+                selected = candidates.get(0);
+            }
         }
         String status;
         if (page.total() == 0) {
@@ -103,7 +96,7 @@ final class LineageReadAssetQueries {
                         page.total(),
                         (long) offset,
                         limit,
-                        page.items().stream().map(row -> node(snapshot, row)).toList()),
+                        candidates),
                 selected);
     }
 
@@ -153,7 +146,7 @@ long total = upstream + downstream;
                     }
                     var nodes = new HashMap<String, LineageNodeDTO>();
                     if (!ids.isEmpty()) {
-                        session.nodes(ids).forEach(row -> nodes.put(row.id(), node(snapshot, row)));
+                        nodes(snapshot, session.nodes(ids), session).forEach(row -> nodes.put(row.id(), row));
                     }
                     var items = new ArrayList<AssetLineageRelationDTO>();
                     for (int index = 0; index < ids.size(); index++) {
@@ -226,14 +219,22 @@ long total = upstream + downstream;
                 page.limit());
     }
 
-    private LineageNodeDTO node(LineageSnapshot snapshot, LineageProjectionRecordDO row) {
-        var detail =
-                new LinkedHashMap<>(
-                        mapped
-                                ? row.detail()
-                                : snapshot.catalog().metadata().decorateResult(row.detail()));
-        detail.put("lineage_view", mapped ? "mapped" : "raw");
-        return LineageResponseConverter.node(detail);
+    private List<LineageNodeDTO> nodes(LineageSnapshot snapshot, List<LineageProjectionRecordDO> rows, LineageReadRepository.ReadSession session) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<String,Object> page = Map.of("items", rows.stream().map(LineageProjectionRecordDO::detail).toList());
+        var fallback = mapped ? com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog.disabled() : snapshot.catalog().metadata();
+        var display = session.display(page, fallback);
+        @SuppressWarnings("unchecked")
+        var details = (List<Map<String,Object>>) display.get("items");
+        var result = new ArrayList<LineageNodeDTO>();
+        for (var detail : details) {
+            var node = new LinkedHashMap<>(detail);
+            node.put("lineage_view", mapped ? "mapped" : "raw");
+            result.add(LineageResponseConverter.node(node));
+        }
+        return result;
     }
 
     private String text(String value) {

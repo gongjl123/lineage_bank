@@ -10,6 +10,12 @@ import java.util.List;
 @Mapper
 public interface LineageDqcMetadataMapper {
     List<String> selectApplications(@Param("schemaPrefix") String schemaPrefix);
+    List<String> searchTables(@Param("schemaPrefix") String schemaPrefix, @Param("pattern") String pattern, @Param("limit") int limit);
+    List<String> searchColumns(@Param("schemaPrefix") String schemaPrefix, @Param("pattern") String pattern, @Param("limit") int limit);
+    List<LineageDqcTableEntity> lookupTables(@Param("schemaPrefix") String schemaPrefix,
+            @Param("names") List<String> names, @Param("limit") int limit);
+    List<LineageDqcColumnEntity> lookupColumns(@Param("schemaPrefix") String schemaPrefix,
+            @Param("tables") List<String> tables, @Param("names") List<String> names, @Param("limit") int limit);
     List<LineageDqcTableEntity> selectTables(@Param("schemaPrefix") String schemaPrefix);
     List<LineageDqcColumnEntity> selectColumns(@Param("schemaPrefix") String schemaPrefix);
 }

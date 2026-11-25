@@ -140,6 +140,7 @@ public class LineageQueryServiceImplTest {
                                         .apply(session));
         lenient().when(session.mapped()).thenReturn(session);
         lenient().when(session.business(any())).thenReturn(session);
+        lenient().when(session.display(anyMap(), any())).thenAnswer(call -> call.getArgument(0));
         lenient().when(session.resolve(anyString())).thenAnswer(call -> call.getArgument(0));
         lenient().when(session.revision()).thenReturn(store.snapshot().revision());
         lenient()

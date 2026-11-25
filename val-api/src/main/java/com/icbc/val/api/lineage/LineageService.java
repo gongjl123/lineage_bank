@@ -29,10 +29,6 @@ public interface LineageService extends AutoCloseable {
     com.icbc.val.api.lineage.dto.LineageMetadataDTO metadata();
     /** 返回当前 DQC 的所属应用编码，供打开导入页面时直接加载。 */
     List<String> applications();
-    /** 读取 DQC 数据并预览与已发布元数据的差异，不直接发布。 */
-    com.icbc.val.api.lineage.dto.LineageMetadataPreviewDTO previewMetadata();
-    /** 校验预览令牌后发布元数据，防止确认时应用的内容与预览不一致。 */
-    LineageCatalogPublicationDTO publishMetadata(String previewToken);
     /** 请求已固定快照时返回固定版本，否则返回本实例当前在线快照。 */
     LineageSnapshot snapshot();
     /** 将当前快照绑定到调用线程；请求结束必须配对调用 unpinSnapshot。 */

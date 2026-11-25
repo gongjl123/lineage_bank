@@ -38,6 +38,12 @@ public class LineageStorageConfig {
     @Value("${lineage.database.table-prefix:lineage_}")
     private String tablePrefix = "lineage_";
 
+    @Value("${lineage.catalog.dqc-enabled:true}")
+    private boolean currentNames;
+
+    @Value("${lineage.catalog.dqc-schema:}")
+    private String namesSchema = "";
+
     @Value("${lineage.database.managed-data-source:true}")
     private boolean managedDataSource = true;
 
@@ -91,7 +97,7 @@ public class LineageStorageConfig {
                     "Host-managed lineage storage requires a non-empty table prefix");
         }
         schema = resolveSchema(source, backend, schema);
-        return new LineageReadRepositoryImpl(
+        var repository = new LineageReadRepositoryImpl(
                 source,
                 sessions,
                 transactions,
@@ -99,6 +105,11 @@ public class LineageStorageConfig {
                 schema,
                 tablePrefix,
                 limits);
+        repository.useCurrentMappings(source);
+        if (currentNames) {
+            repository.useCurrentNames(sessions, namesSchema);
+        }
+        return repository;
     }
 
     private String resolveSchema(DataSource source, String backend, String schema) {

@@ -15,6 +15,10 @@ public interface LineageReadRepository {
 
     interface ReadSession {
         DatabaseRevision revision();
+        default java.util.Map<String,Object> display(java.util.Map<String,Object> value,
+                com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog fallback) {
+            return fallback.decorateResult(value);
+        }
         default LineageDocumentPageDO documents(LineageDocumentQueryDO query) {
             throw new UnsupportedOperationException("文档按需读取尚未接入");
         }
