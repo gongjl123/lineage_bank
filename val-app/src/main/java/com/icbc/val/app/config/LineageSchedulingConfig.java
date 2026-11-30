@@ -18,7 +18,7 @@ public class LineageSchedulingConfig {
             LineageService store,
             LineageImportJobService jobs,
             LineageUploadService uploads,
-            @Value("${lineage.cluster.refresh-interval-millis:5000}") long refreshMillis) {
+            @Value("${lineage.cluster.refresh-interval-millis:30000}") long refreshMillis) {
         return new Control(store, jobs, uploads, refreshMillis);
     }
 

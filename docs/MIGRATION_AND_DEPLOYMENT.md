@@ -12,6 +12,19 @@
 
 首次安装与当前 V14/V5 的正常启动不用离线重建。历史十六进制应用标识转换等明确需要重建的场景，使用同版 `tools/PrepareQueryProjection.java`，步骤与私有连接模板见迁移指南。
 
+## 血缘版本检查
+
+每个后端实例默认每 30 秒检查一次数据库中的血缘版本。最近一次成功检查的结果在 90 秒内有效，达到 90 秒时实例就绪检查返回 503。可在后端 Spring 配置中通过 `lineage.cluster.refresh-interval-millis` 和 `lineage.cluster.readiness-max-age-millis` 分别覆盖这两个值，单位均为毫秒。
+
+### 2026-11-30 内网手工同步记录
+
+| 内网 `val-app` 修改位置 | 默认值调整（毫秒） |
+| --- | --- |
+| `LineageSchedulingConfig.lineageControl` 的 `@Value` | 将 `lineage.cluster.refresh-interval-millis` 从 `5000` 调为 `30000` |
+| `LineageServiceImpl` 的 `readinessMaxAgeMillis` 字段和 `configureReadinessLimits` 的 `@Value` | 将两处默认值从 `30000` 调为 `90000`，共用 `DEFAULT_READINESS_MAX_AGE_MILLIS` 常量 |
+
+如果内网 Spring 配置中已显式设置这两项，以配置值为准。同步后重启后端实例，运行 `LineageSchedulingConfigTest` 和 `ReadinessFreshnessIntegrationTest` 可分别核对调度间隔和就绪过期边界。
+
 ## 源码及验证
 
 Java 源码按七模块维护，迁入时复用宿主公共类和数据源。前端以 `var/前端三组件交付-20261111` 内源码为唯一维护来源，完整包随打包同步。版本、回退及差异写入说明见 [查询记录增量写入优化说明](查询记录增量写入优化说明.md)、[GaussDB空字符串兼容整改说明](GaussDB空字符串兼容整改说明.md)。

@@ -17,6 +17,19 @@ public class LineageSchedulingConfigTest {
     @Mock private LineageUploadServiceImpl uploads;
 
     @Test
+    public void testDefaultVersionCheckIntervalIsThirtySeconds() {
+        var config = org.mockito.Mockito.spy(new LineageSchedulingConfig());
+        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            context.registerBean(LineageSchedulingConfig.class, () -> config);
+            context.registerBean(LineageServiceImpl.class, () -> store);
+            context.registerBean(LineageImportJobServiceImpl.class, () -> jobs);
+            context.registerBean(LineageUploadServiceImpl.class, () -> uploads);
+            context.refresh();
+            org.mockito.Mockito.verify(config).lineageControl(store, jobs, uploads, 30_000L);
+        }
+    }
+
+    @Test
     public void testOwnsAnIndependentBoundedScheduler() {
         var thread = new java.util.concurrent.atomic.AtomicReference<String>();
         org.mockito.Mockito.doAnswer(

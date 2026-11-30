@@ -99,6 +99,7 @@ public class LineageServiceImpl implements LineageService {
     private static final String PREVIEW_TOKEN_KEY = "preview_token";
     private static final String READY_KEY = "ready";
     private static final String REVISION_KEY = "revision";
+    private static final long DEFAULT_READINESS_MAX_AGE_MILLIS = 90_000L;
     private static final String STALE_KEY = "stale";
     private static final String STATS_KEY = "stats";
     private static final String TARGET_LINE_KEY = "target_line";
@@ -124,7 +125,7 @@ public class LineageServiceImpl implements LineageService {
     private final ThreadLocal<String> operationId = new ThreadLocal<>();
     private final LongSupplier monotonicClock;
     private volatile RefreshCheck refreshCheck;
-    private long readinessMaxAgeMillis = 30000;
+    private long readinessMaxAgeMillis = DEFAULT_READINESS_MAX_AGE_MILLIS;
 
     @Value("${lineage.query.mapped-read-enabled:false}")
     private boolean mappedReadEnabled;
@@ -327,7 +328,8 @@ public class LineageServiceImpl implements LineageService {
 
     @Autowired
     void configureReadinessLimits(
-            @Value("${lineage.cluster.readiness-max-age-millis:30000}") long maxAgeMillis) {
+            @Value("${lineage.cluster.readiness-max-age-millis:" + DEFAULT_READINESS_MAX_AGE_MILLIS + "}")
+                    long maxAgeMillis) {
         if (maxAgeMillis < 1000 || maxAgeMillis > 3600000) {
             throw new IllegalArgumentException(
                     "Readiness max age must be between 1000 and 3600000 milliseconds");
