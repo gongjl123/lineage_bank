@@ -8,7 +8,7 @@ SELECT d.epoch=q.epoch AND d.revision=q.revision
     AND d.publication_id=q.publication_id AS publication_matches
 FROM lineage_data_state d JOIN lineage_query_state q ON q.id=d.id;
 
--- 当前 V14/V5 完整版本应为22张血缘表，带注释的字段数应为119；DQC两表不计入。
+-- 当前 V14/V5 完整版本应为26张血缘表，带注释的字段数应为150；DQC两表不计入。
 SELECT count(*) AS lineage_tables,
     sum(CASE WHEN obj_description(c.oid,'pg_class') IS NOT NULL THEN 1 ELSE 0 END) AS commented_tables
 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

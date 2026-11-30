@@ -46,6 +46,43 @@ public class LineageReadAssetQueriesTest {
     }
 
     @Test
+    public void testUpstreamTablesPagesCandidatesAndUsesSharedIncomingEdges() {
+        String first = "table:@APP@S.ROOT";
+        String second = "table:@APP@Q.ROOT";
+        String common = "table:@APP@S.SHARED";
+        when(mapped.search(any())).thenAnswer(call -> {
+            LineageNodeSearchDO query = call.getArgument(0);
+            Assert.assertEquals("APP", query.application());
+            Assert.assertEquals("ROOT", query.name());
+            String id = query.offset() == 0 ? first : second;
+            return new LineageReadPageDO<>(2, query.offset(), List.of(new LineageProjectionRecordDO(id, Map.of())));
+        });
+        when(mapped.neighbors(any())).thenAnswer(call -> {
+            com.icbc.val.domain.model.lineage.query.LineageNeighborQueryDO query = call.getArgument(0);
+            Assert.assertEquals("upstream", query.direction());
+            var rows = new java.util.ArrayList<com.icbc.val.domain.model.lineage.query.LineageNeighborDO>();
+            for (String id : query.ids()) {
+                String source = id.equals(common) ? first : common;
+                rows.add(new com.icbc.val.domain.model.lineage.query.LineageNeighborDO(source, id, 1));
+            }
+            return new LineageReadPageDO<>(rows.size(), 0, rows);
+        });
+        var service = new AssetLineageQueryServiceImpl(store, null, reads, false, true);
+        var result = service.upstreamTables("APP", "ROOT", 2);
+        Assert.assertEquals(2, result.matchedTableCount());
+        Assert.assertEquals(List.of("S.ROOT", "S.SHARED"), result.upstreamTables());
+        Assert.assertFalse(result.truncated());
+        verify(reads, times(1)).read(any(), any());
+        verify(mapped, times(2)).neighbors(any());
+    }
+
+    @Test
+    public void testUpstreamTablesRejectsIncompleteCandidatePage() {
+        when(mapped.search(any())).thenReturn(new LineageReadPageDO<>(1, 0, List.of()));
+        Assert.assertThrows(IllegalStateException.class, () -> queries.upstreamTables("APP", "ROOT", 1));
+    }
+
+    @Test
     public void testSummaryPagesSameNameCandidatesBeforeComputingStatistics() {
         var row =
                 new LineageProjectionRecordDO(

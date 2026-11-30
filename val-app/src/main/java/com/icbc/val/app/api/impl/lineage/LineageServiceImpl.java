@@ -676,6 +676,12 @@ public class LineageServiceImpl implements LineageService {
             Consumer<ImportProgress> progress,
             int added,
             int updated) {
+        return commit(candidate, batch, progress, added, updated, false);
+    }
+
+    private LineageSnapshot commit(
+            LineageSnapshot candidate, ImportBatch batch, Consumer<ImportProgress> progress,
+            int added, int updated, boolean applicationReassignment) {
         checkpoint();
 
         prepareTaskResult(candidate, batch, added, updated, true);
@@ -695,9 +701,9 @@ public class LineageServiceImpl implements LineageService {
         DatabaseRevision revision =
                 publish(
                         () -> {
-                            if (onDemand) {
+                            if (onDemand || (applicationReassignment && (mappedReadEnabled || detailReadEnabled || businessReadEnabled))) {
                                 return repository.applyChanges(
-                                        new LineageDocumentChangesDO(changed, removed),
+                                        new LineageDocumentChangesDO(changed, removed, applicationReassignment),
                                         candidate.raw(),
                                         guarded(progress),
                                         lease,
@@ -1288,10 +1294,10 @@ public class LineageServiceImpl implements LineageService {
 
     private LineageReassignmentPreviewDTO previewReassignmentInternal(
             List<LineageDocumentSelectionParam> selection, String target, ImportScope scope) {
-        if (detailReads()) {
+        if (detailReads() && publicationState.get() == null) {
             return documentReads()
-                    .read(
-                            state().revision(),
+                    .readForPreparation(
+                            state().revision(), publicationLimits,
                             read -> previewReassignmentInternal(selection, target, scope, read));
         }
         return previewReassignmentInternal(selection, target, scope, null);
@@ -1303,7 +1309,7 @@ public class LineageServiceImpl implements LineageService {
             ImportScope scope,
             LineageReadRepository.ReadSession read) {
         validateReassignmentSelection(selection);
-        var preview = new ReassignmentPreview(selectionDocuments(selection, read), read);
+        var preview = new ReassignmentPreview(read == null ? state().documents() : Map.of(), read);
         for (var selected : selection) {
             preview.inspect(selected, target, scope);
         }
@@ -1330,25 +1336,6 @@ public class LineageServiceImpl implements LineageService {
         return value == null || value.isBlank();
     }
 
-    private Map<String, LineageStoredDocumentDO> selectionDocuments(List<LineageDocumentSelectionParam> selection,
-            LineageReadRepository.ReadSession read) {
-        if (read == null) {
-            return state().documents();
-        }
-        Map<String, LineageStoredDocumentDO> documents = new LinkedHashMap<>();
-        for (int start = 0; start < selection.size(); start += 200) {
-            for (var row :
-                    read.storedDocuments(
-                            selection
-                                    .subList(start, Math.min(selection.size(), start + 200))
-                                    .stream()
-                                    .map(LineageDocumentSelectionParam::datasetId)
-                                    .toList())) {
-                documents.put(row.id(), row);
-            }
-        }
-        return documents;
-    }
 
     private final class ReassignmentPreview {
         private final Map<String, LineageStoredDocumentDO> documents;
@@ -1369,7 +1356,11 @@ public class LineageServiceImpl implements LineageService {
         }
 
         private void inspect(LineageDocumentSelectionParam selectedItem, String target, ImportScope scope) {
-            var current = documents.get(selectedItem.datasetId());
+            LineageStoredDocumentDO current = documents.get(selectedItem.datasetId());
+            if (read != null) {
+                var found = read.storedDocuments(List.of(selectedItem.datasetId()));
+                current = found.isEmpty() ? null : found.get(0);
+            }
             if (current == null) {
                 addItem(selectedItem, null, target, "", "missing", "文件不存在或已删除");
                 missing++;
@@ -1409,10 +1400,9 @@ public class LineageServiceImpl implements LineageService {
                                     target,
                                     current.filename(),
                                     current.normalized().scriptName());
-            if (read != null) {
-                readDestination(alias, current, target, destination);
-            }
-            if (documents.get(destination) != null || !destinations.add(destination)
+            boolean occupied = read == null ? documents.containsKey(destination)
+                    : occupiedDestination(alias, current, target, destination);
+            if (occupied || !destinations.add(destination)
                     || (alias != null && !aliases.getOrDefault(alias, Set.of()).isEmpty())) {
                 addItem(selectedItem, current, target, destination, "conflict", "目标归属或本次选择中已存在同一文档，请核对重复版本");
                 conflicts++;
@@ -1425,7 +1415,7 @@ public class LineageServiceImpl implements LineageService {
             changed++;
         }
 
-        private void readDestination(List<String> alias, LineageStoredDocumentDO current, String target, String destination) {
+        private boolean occupiedDestination(List<String> alias, LineageStoredDocumentDO current, String target, String destination) {
             var rows =
                     alias == null
                             ? read.storedDocuments(List.of(destination))
@@ -1436,8 +1426,7 @@ public class LineageServiceImpl implements LineageService {
                                             current.filename(),
                                             current.normalized().scriptName(),
                                             destination));
-            includePreparationDocuments(
-                    rows, documents, new java.util.HashSet<>(), aliases, null);
+            return !rows.isEmpty();
         }
 
         private void addItem(LineageDocumentSelectionParam selectedItem, LineageStoredDocumentDO current,
@@ -1489,11 +1478,15 @@ public class LineageServiceImpl implements LineageService {
     }
 
     private ImportScope reassignmentScope(LineageStoredDocumentDO document, ImportScope requested) {
-        Set<String> schemas = new java.util.TreeSet<>();
-        for (var derivation : document.normalized().derivations()) {
-            schemas.add(QualifiedReference.parse(derivation.target()).schema());
-        }
+        Set<String> schemas = targetSchemas(document.normalized());
         if (requested.schema().isBlank()) {
+            var metadata = document.normalized().metadata();
+            if (schemas.size() > 1 && List.copyOf(schemas).equals(metadata.get("import_schemas"))
+                    && "".equals(metadata.get(IMPORT_SCHEMA_KEY))
+                    && metadata.get(APPLICATION_KEY) instanceof String originalApp
+                    && document.line().equals(new ImportScope(originalApp, "", requested.catalogVersion()).key())) {
+                return requested;
+            }
             if (schemas.size() != 1) {
                 throw new IllegalArgumentException("文件目标 schema 无法唯一识别，请核对原始 JSON");
             }
@@ -1627,7 +1620,7 @@ public class LineageServiceImpl implements LineageService {
                         selection.size(),
                         0L,
                         Instant.now());
-        candidate = commit(candidate, batch, progress, 0, changed);
+        candidate = commit(candidate, batch, progress, 0, changed, scope != null);
         install(candidate);
         checked(candidate.revision(), "");
         return result(

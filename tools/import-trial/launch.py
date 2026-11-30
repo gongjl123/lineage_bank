@@ -1,5 +1,4 @@
 import argparse
-import getpass
 import hashlib
 import json
 import os
@@ -88,7 +87,7 @@ def main():
     parser.add_argument('--open', action='store_true', help='在本机浏览器打开试用页')
     parser.add_argument('--jdk', type=Path, default=Path(os.getenv('JAVA_HOME','C:/Program Files/Java/jdk-17')))
     parser.add_argument('--driver', type=Path, default=Path.home() / '.m2/repository/org/xerial/sqlite-jdbc/3.47.0.0/sqlite-jdbc-3.47.0.0.jar')
-    parser.add_argument('--operator', help='本次试用的经办人，默认为启动服务的系统账号')
+    parser.add_argument('--operator', help='仅供 SQLite 本机模拟登录的经办人')
     args = parser.parse_args()
     if args.heap_mib < 256:
         parser.error('--heap-mib 不能小于 256 MiB')
@@ -108,18 +107,7 @@ def main():
                 return
         except (OSError, ValueError):
             pass
-    operator = args.operator
-    if operator is None:
-        try:
-            operator = getpass.getuser()
-        except (ImportError, OSError):
-            try:
-                operator = os.getlogin()
-            except OSError:
-                parser.error('无法读取系统账号，请用 --operator 指定试用经办人。')
-    operator = operator.strip()
-    if not operator:
-        parser.error('请提供试用经办人')
+    operator = (args.operator or '').strip()
     if args.port == args.engine_port:
         parser.error('页面和引擎需要使用不同端口')
     for port in (args.port, args.engine_port):
@@ -144,6 +132,7 @@ def main():
             str(args.jdk / 'bin/java'), '-Xms256m', f'-Xmx{args.heap_mib}m', '-Dfile.encoding=UTF-8',
             '-cp', classpath, 'trial.LocalTrialApplication', '--lineage.query.mode=on-demand',
             '--server.address=127.0.0.1', '--server.port=' + str(args.engine_port),
+            '--lineage.trial.operator=' + operator,
         ]
         worker = subprocess.Popen(engine_command, cwd=home, env=env, stdout=log, stderr=subprocess.STDOUT)
     try:
@@ -158,7 +147,7 @@ def main():
         else:
             raise RuntimeError('引擎启动超时')
         from trial_server import serve
-        serve(home, args.port, args.engine_port, operator, identity, open_browser=args.open)
+        serve(home, args.port, args.engine_port, identity, open_browser=args.open)
     finally:
         worker.terminate()
         worker.wait(timeout=20)

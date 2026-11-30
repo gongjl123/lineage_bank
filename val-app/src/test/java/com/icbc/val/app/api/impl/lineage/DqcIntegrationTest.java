@@ -685,6 +685,33 @@ public class DqcIntegrationTest {
     }
 
     @Test
+    public void testReassignsRegisteredMultiSchemaDocumentWithoutChangingTargets() throws Exception {
+        try (var store = store(com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(source(), "sqlite", ""))) {
+            dqc(store, () -> catalog("甲编号"));
+            store.publishMetadata(store.previewMetadata().previewToken());
+            long version = store.metadata().version();
+            var from = store.resolveImportScope("APP", null, version);
+            var to = store.resolveImportScope("OTHER", null, version);
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            var mixed = json.readTree(document("mixed", "S.T::ID"));
+            ((com.fasterxml.jackson.databind.node.ArrayNode) mixed.get("derivations"))
+                    .add(json.readTree(document("mixed", "Q.T::ID")).get("derivations").get(0));
+            store.importFiles(List.of(new ImportFile(from, "mixed.json", mixed.toString(), null)), false);
+            var original = store.snapshot().documents().get(from.key() + ":mixed");
+            var selected = List.of(new LineageDocumentSelectionParam(original.id(), original.hash()));
+            var review = store.previewScopedReassignment(selected, to);
+            assertTrue(review.canApply());
+            assertEquals(Long.valueOf(1), store.reassignScoped(selected, to, review.previewToken()).changed());
+            var moved = store.snapshot().documents().get(to.key() + ":mixed");
+            assertEquals(original.original(), moved.original());
+            assertEquals(original.normalized().derivations(), moved.normalized().derivations());
+            assertEquals("OTHER", moved.normalized().metadata().get("application"));
+            assertEquals("", moved.normalized().metadata().get("import_schema"));
+            assertEquals(List.of("Q", "S"), moved.normalized().metadata().get("import_schemas"));
+        }
+    }
+
+    @Test
     public void testApplicationReassignmentRejectsOccupiedTargetsAndAmbiguousSchemasAtomically()
             throws Exception {
         try (var store =

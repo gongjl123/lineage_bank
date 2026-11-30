@@ -6,6 +6,7 @@ import com.icbc.val.common.exception.LineageStorageException;
 import com.icbc.val.infrastructure.mapper.LineageImportMapper;
 import com.icbc.val.domain.model.lineage.util.LineageDigestUtils;
 import com.icbc.val.domain.model.lineage.ImportProgress;
+import com.icbc.val.domain.model.lineage.LineageDocumentChangesDO;
 import com.icbc.val.domain.model.lineage.LineageIssue;
 import com.icbc.val.domain.model.lineage.LineageStoredDocumentDO;
 import com.icbc.val.domain.model.lineage.graph.LineageGraph;
@@ -80,16 +81,27 @@ final class IncrementalProjectionWriter {
 
     long write(List<LineageStoredDocumentDO> changed, List<String> removed, LineageGraph graph)
             throws SQLException, JsonProcessingException {
+        return write(new LineageDocumentChangesDO(changed, removed), graph);
+    }
+
+    long write(LineageDocumentChangesDO changes, LineageGraph graph) throws SQLException, JsonProcessingException {
+        var changed = changes.changedDocuments();
+        var removed = changes.removedDocuments();
         Map<String, List<String>> oldDocuments = documents();
+        Set<String> destinations = new HashSet<>();
+        if (changes.applicationReassignment() && !removed.isEmpty() && oldDocuments.keySet().containsAll(removed)
+                && changed.stream().noneMatch(item -> oldDocuments.containsKey(item.id()))) {
+            changed.forEach(item -> destinations.add(item.id()));
+        }
         Diff entities =
                 diff(ENTITIES_TABLE, "id,type,parent_id,detail", graph::streamEntityRecordsForStorage);
         Diff derivations =
-                diff(
+                documentDiff(destinations, removed,
                         DERIVATIONS_TABLE,
                         "id,document_id,ordinal,target,detail",
                         graph::streamDerivationRecordsForStorage);
         Diff relations =
-                diff(
+                documentDiff(destinations, removed,
                         "relations",
                         "id,document_id,derivation_id,source,target,source_ordinal,path,business_tag,detail",
                         graph::streamRelationRecordsForStorage);
@@ -117,8 +129,8 @@ final class IncrementalProjectionWriter {
                         + deletedDocuments.size()
                         + stalePayloads.size();
         stage("正在清理受影响的旧关系");
-        delete("relations", relations.removed());
-        delete(DERIVATIONS_TABLE, derivations.removed());
+        deleteDetails(relations, destinations);
+        deleteDetails(derivations, destinations);
         stage("正在写入新增和修改的文档");
         writeDocuments(changed, oldDocuments);
         stage("正在写入受影响的表和字段");
@@ -168,6 +180,36 @@ final class IncrementalProjectionWriter {
                     result.put(row.id(), List.of(row.originalKey(), row.normalizedKey()));
                 });
         return result;
+    }
+
+    private Diff documentDiff(Set<String> destinations, List<String> removed, String name, String columns,
+            Supplier<Stream<Map<String, Object>>> source) throws SQLException, JsonProcessingException {
+        if (destinations.isEmpty()) {
+            return diff(name, columns, source);
+        }
+        Set<String> oldIds = new LinkedHashSet<>();
+        for (int start = 0; start < removed.size(); start += BoundedJdbcBatch.MAX_ROWS) {
+            var owners = removed.subList(start, Math.min(start + BoundedJdbcBatch.MAX_ROWS, removed.size()));
+            mapper.selectOwnedProjectionIds(table.apply(name), owners, row -> oldIds.add(row.getResultObject()));
+        }
+        try (var rows = source.get()) {
+            var added = rows.filter(row -> destinations.contains(row.get("document")))
+                    .map(row -> text(row.get("id"))).collect(java.util.stream.Collectors.toSet());
+            return new Diff(name, columns, added, Set.of(), oldIds);
+        }
+    }
+
+    private void deleteDetails(Diff details, Set<String> destinations) throws SQLException {
+        if (destinations.isEmpty()) {
+            delete(details.name(), details.removed());
+            return;
+        }
+        var ids = List.copyOf(details.removed());
+        for (int start = 0; start < ids.size(); start += BoundedJdbcBatch.MAX_ROWS) {
+            var batch = ids.subList(start, Math.min(start + BoundedJdbcBatch.MAX_ROWS, ids.size()));
+            completed += mapper.deleteQueryRecords(table.apply(details.name()), batch);
+            progress.accept(new ImportProgress("writing", completed, total, "", message));
+        }
     }
 
     private Diff diff(String name, String columns, Supplier<Stream<Map<String, Object>>> source)

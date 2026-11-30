@@ -39,6 +39,20 @@ public class AssetLineageControllerTest {
     }
 
     @Test
+    public void testUpstreamTableListContract() throws Exception {
+        var result = new com.icbc.val.api.lineage.dto.AssetUpstreamTablesDTO(2, java.util.List.of("S.RAW"), false);
+        when(queries.upstreamTables("FSIS", "ROOT", 20000)).thenReturn(result);
+        mvc.perform(get("/lineage-service/asset-lineage/upstream-tables").param("belongApp", "FSIS").param("tableEnName", "ROOT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.matchedTableCount").value(2))
+                .andExpect(jsonPath("$.result.upstreamTables[0]").value("S.RAW"))
+                .andExpect(jsonPath("$.result.truncated").value(false));
+        mvc.perform(get("/lineage-service/asset-lineage/upstream-tables").param("tableEnName", "ROOT"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("LINEAGE_INVALID_REQUEST"));
+    }
+
+    @Test
     public void testSummaryPreservesIdentityAndCandidatePage() throws Exception {
         when(queries.summary(any(AssetLineagePageParam.class)))
                 .thenReturn(new AssetLineageResultDTO<>(null, null));

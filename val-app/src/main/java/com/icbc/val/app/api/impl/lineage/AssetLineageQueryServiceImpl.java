@@ -1,6 +1,7 @@
 package com.icbc.val.app.api.impl.lineage;
 
 import com.icbc.val.domain.model.lineage.query.LineageTraversalDO;
+import com.icbc.val.domain.model.lineage.LineageSnapshot;
 
 import com.icbc.val.domain.model.lineage.repository.LineageReadRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,8 @@ import com.icbc.val.domain.model.lineage.catalog.QualifiedReference;
 import com.icbc.val.domain.model.lineage.graph.LineageGraph;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.TreeSet;
 
@@ -113,7 +116,7 @@ public class AssetLineageQueryServiceImpl implements AssetLineageQueryService {
         if (mappedReads != null && MAPPED_VIEW.equals(view)) {
             return mappedReads.resolve(identity, offset, limit);
         }
-        var ids = candidateIds(identity, table, app, schema, view);
+        var ids = candidateIds(store.snapshot(), identity, table, app, schema, view);
         String status = resolutionStatus(ids.size());
         LineageNodeDTO root = ids.size() == 1 ? queries.node(ids.first(), view) : null;
         List<LineageNodeDTO> items =
@@ -136,12 +139,12 @@ public class AssetLineageQueryServiceImpl implements AssetLineageQueryService {
     }
 
     private TreeSet<String> candidateIds(
+            LineageSnapshot snapshot,
             AssetLineageTableParam identity,
             String table,
             String app,
             String schema,
             String view) {
-        var snapshot = store.snapshot();
         LineageGraph selected =
                 RAW_VIEW.equals(view) ? snapshot.raw() : snapshot.mapped().projectedGraph();
         var ids = new TreeSet<>(selected.findTableIds(table, app, schema));
@@ -158,6 +161,32 @@ public class AssetLineageQueryServiceImpl implements AssetLineageQueryService {
             ids.retainAll(List.of(requested));
         }
         return ids;
+    }
+
+    @Override
+    public AssetUpstreamTablesDTO upstreamTables(String application, String tableName, int maxTables) {
+        String app = text(application);
+        String table = text(tableName);
+        if (app.isEmpty() || table.isEmpty()) {
+            throw new IllegalArgumentException("belongApp 和 tableEnName 必传");
+        }
+        if (outsideRange(maxTables, 1, 50000)) {
+            throw new IllegalArgumentException("maxTables 应在 1 到 50000 之间");
+        }
+        if (mappedReads != null) {
+            return mappedReads.upstreamTables(app, table, maxTables);
+        }
+        var snapshot = store.snapshot();
+        var identity = new AssetLineageTableParam(table, app, "", "", MAPPED_VIEW);
+        var roots = candidateIds(snapshot, identity, table, app, "", MAPPED_VIEW);
+        var graph = snapshot.mapped().projectedGraph();
+        return new UpstreamTableUnion().collect(roots, maxTables, ids -> {
+            var sources = new HashMap<String, Collection<String>>();
+            for (String id : ids) {
+                sources.put(id, graph.directNodeIds(id, UPSTREAM));
+            }
+            return sources;
+        });
     }
 
     AssetLineageResultDTO<AssetLineageSummaryDTO> summary(

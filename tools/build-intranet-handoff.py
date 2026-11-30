@@ -144,7 +144,7 @@ def main():
     if revised_word.is_file() and not args.skip_word_guides:
         shutil.copy2(revised_word, out / '04_前端/内网集成页面与接口文档_修订版.docx')
     (out / '版本说明.json').write_text(json.dumps(dict(
-        schemaVersion=14, queryFormatVersion=5, lineageTables=22,
+        schemaVersion=14, queryFormatVersion=5, lineageTables=26,
         frontendSource=str(frontend_source),
         note='目录名称中的V13是保留的历史名称，实际版本以本文件、源码及SQL为准；前端来自 frontendSource 指定目录。'
     ), ensure_ascii=False, indent=2), encoding='utf-8')

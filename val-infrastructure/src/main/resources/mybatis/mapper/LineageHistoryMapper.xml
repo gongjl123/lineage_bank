@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageHistoryMapper">
+    <resultMap id="original" type="com.icbc.val.domain.model.lineage.repository.LineageImportHistory$Original">
+        <constructor>
+            <arg column="item" javaType="_int"/>
+            <arg column="name" javaType="string"/>
+            <arg column="size" javaType="_long"/>
+            <arg column="digest" javaType="string"/>
+        </constructor>
+    </resultMap>
+    <sql id="batchIds">
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+    <sql id="fileFilter">WHERE f.batch=#{batch} AND lower(f.name) LIKE lower(#{pattern}) ESCAPE '!'</sql>
+    <select id="batches" resultType="map">
+        SELECT id,submitted,actor,status,total,application,error,summary FROM ${tables.batches} ORDER BY submitted DESC,id
+    </select>
+    <select id="outcomes" resultType="map">
+        SELECT batch,outcome,count(*) AS qty,sum(size) AS bytes FROM ${tables.files}
+        WHERE batch IN <include refid="batchIds"/> GROUP BY batch,outcome
+    </select>
+    <select id="owners" resultType="map">
+        SELECT f.batch,d.application,count(DISTINCT d.id) AS documents FROM ${tables.files} f
+        JOIN ${tables.documents} d ON d.id=f.doc WHERE f.batch IN <include refid="batchIds"/>
+        GROUP BY f.batch,d.application ORDER BY d.application
+    </select>
+    <select id="batchExists" resultType="int">SELECT count(*) FROM ${tables.batches} WHERE id=#{batch}</select>
+    <select id="totals" resultType="map">
+        SELECT count(*) AS total,coalesce(sum(f.size),0) AS bytes FROM ${tables.files} f <include refid="fileFilter"/>
+    </select>
+    <select id="files" resultType="map">
+        SELECT f.item,f.name,f.size,f.outcome,f.corrected,f.corrected_by,f.original_schema AS "originalSchema",
+               d.id AS doc,d.hash,d.application,d.import_schema AS schema
+        FROM ${tables.files} f LEFT JOIN ${tables.documents} d ON d.id=f.doc <include refid="fileFilter"/> ORDER BY f.item
+    </select>
+    <select id="documents" resultType="map">
+        SELECT DISTINCT d.id AS doc,d.hash,d.application,CASE WHEN EXISTS (SELECT 1 FROM ${tables.files} other
+            WHERE other.doc=d.id AND other.batch&lt;&gt;f.batch) THEN 1 ELSE 0 END AS shared
+        FROM ${tables.files} f JOIN ${tables.documents} d ON d.id=f.doc JOIN ${tables.batches} b ON b.id=f.batch
+        WHERE b.status='succeeded' AND f.batch=#{batch} ORDER BY d.id
+    </select>
+    <select id="originals" resultMap="original">
+        SELECT item,name,size,digest FROM ${tables.files} f <include refid="fileFilter"/>
+        <if test="item != null">AND f.item=#{item}</if> ORDER BY item
+    </select>
+    <resultMap id="originalBlock" type="com.icbc.val.infrastructure.mapper.LineageHistoryMapper$OriginalBlock">
+        <constructor>
+            <arg column="content" javaType="_byte[]" typeHandler="org.apache.ibatis.type.ByteArrayTypeHandler"/>
+        </constructor>
+    </resultMap>
+    <select id="block" resultMap="originalBlock" useCache="false" flushCache="true">
+        SELECT substr(content,#{start},#{size}) AS content FROM ${tables.originals} WHERE digest=#{digest}
+    </select>
+</mapper>

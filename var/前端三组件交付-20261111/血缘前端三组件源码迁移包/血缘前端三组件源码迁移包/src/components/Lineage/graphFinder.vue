@@ -153,9 +153,7 @@ function leave(event) {
         </button>
       </div>
       <p v-if="!matches.length" id="graph-find-empty" class="graph-find-help">
-        当前图中未找到匹配节点。{{
-          state.graph.truncated ? '可调整显示上限或追踪层级后重试。' : '可调整追踪方向或层级。'
-        }}这不代表该表或字段不存在。
+        当前图中未找到匹配节点。可调整追踪方向或层级。这不代表该表或字段不存在。
       </p>
       <p v-else-if="matches.length > visible.length" class="graph-find-help">
         显示前 {{ visible.length }} 个结果，请输入更完整的名称缩小范围。

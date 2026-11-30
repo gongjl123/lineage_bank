@@ -64,8 +64,22 @@ async function main() {
       await page.route('**/import-jobs/*', interrupt);
       await page.route('**/import-history?page=*', holdProcessing);
     }
+    const catalogReads = [];
+    const trackCatalog = request => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/lineage-service/catalogs/') || path.endsWith('/import-limits')) {
+        catalogReads.push(path.slice('/lineage-service/'.length));
+      }
+    };
+    page.on('request', trackCatalog);
     await page.getByRole('button', { name: '＋ 新建导入' }).click();
     await page.locator('#import-line').selectOption(app);
+    if (interruptPolling) {
+      assert.deepEqual(catalogReads.sort(), ['catalogs/applications', 'import-limits']);
+    } else {
+      assert.ok(!catalogReads.includes('catalogs/metadata'));
+    }
+    catalogReads.length = 0;
     await page.locator('#file-input').setInputFiles(files);
     const submitted = page.waitForResponse(res => res.url().includes('/submit?dryRun=false') && res.request().method() === 'POST', { timeout: 45000 });
     await page.locator('#import-files').click();
@@ -78,6 +92,8 @@ async function main() {
       await page.locator('#import-files').click();
     }
     const id = (await (await submitted).json()).result.id;
+    page.off('request', trackCatalog);
+    assert.equal(catalogReads.filter(path => path === 'catalogs/metadata').length, 1);
     if (interruptPolling) {
       await page.getByText('暂时无法查询进度', {exact:true}).waitFor();
       await page.getByRole('button', {name:'查看导入记录'}).click();
@@ -114,6 +130,12 @@ async function main() {
   const history = async path => (await (await fetch(base + '/lineage-service/import-history' + path)).json()).result;
   try {
     await page.goto(base);
+    await page.route('**/catalogs/applications', route => route.fulfill({json:{code:'0',msg:'success',result:[]}}), {times:1});
+    await page.getByRole('button', {name:'＋ 新建导入'}).click();
+    await page.locator('#import-application-help').filter({hasText:'暂无可用应用'}).waitFor();
+    assert.equal(await page.locator('#import-line option').count(), 1);
+    assert.equal(await page.locator('#import-line').inputValue(), '');
+    await page.reload();
     const kit = process.argv.includes('--acceptance-samples') ? await acceptanceSamples() : null;
     const originals = kit?.originals || Array.from({length: 21}, (_, index) => sample(index));
     const id = await upload(originals, false, 0, true);
@@ -126,15 +148,56 @@ async function main() {
     const updatedResponse = await fetch(base + '/lineage-service/import-history/' + updatedId + '/file/0');
     assert.ok(updatedResponse.ok);
     assert.deepEqual(Buffer.from(await updatedResponse.arrayBuffer()), update.buffer);
-    await page.reload();
+    const applicationReads = [];
+    const trackApplications = request => {
+      if (new URL(request.url()).pathname === '/lineage-service/catalogs/applications') {
+        applicationReads.push(request.method());
+      }
+    };
+    page.on('request', trackApplications);
+    await page.reload({waitUntil:'networkidle'});
+    assert.deepEqual(applicationReads, [], 'Loading batch history must not initialize the new import dialog');
     const row = page.getByRole('row').filter({ hasText: '共 21 个文件' }).first();
-    await row.getByText('文件明细').click();
-    const details = page.getByRole('region', { name: '文件明细' });
     const batchColumns = await page.getByRole('region', { name: /导入记录/ }).getByRole('columnheader').allTextContents();
-    assert.deepEqual(batchColumns.slice(0, 2), ['导入人', '导入时间']);
+    assert.deepEqual(batchColumns.slice(0, 3), ['序号', '导入人', '导入时间']);
+    const batchPager = page.getByRole('navigation', {name:'导入记录分页'});
+    const opener = row.getByRole('button', {name:'文件明细'});
+    const details = page.getByRole('dialog', {name:'文件明细'});
+    assert.equal(await details.count(), 0);
+    await opener.click();
+    await details.waitFor();
+    assert.ok(await details.evaluate(element => element.matches(':modal')));
+    assert.ok(await opener.evaluate(button => {
+      button.focus();
+      return document.activeElement.closest('dialog')?.matches(':modal');
+    }));
+    await page.keyboard.press('Escape');
+    await details.waitFor({state:'hidden'});
+    assert.ok(await opener.evaluate(element => element === document.activeElement));
+    await opener.click();
     const detailsMetadata = await details.locator('.history-meta span').allTextContents();
     assert.deepEqual(detailsMetadata.map(text => text.split(' ')[0]), ['导入人', '导入时间', '导入时应用']);
-    assert.equal((await details.getByRole('row').nth(1).getByRole('cell').nth(4).innerText()).trim(), app);
+    assert.equal((await details.getByRole('row').nth(1).getByRole('cell').nth(5).innerText()).trim(), app);
+    const filePager = details.getByRole('navigation', {name:'文件明细分页'});
+    const sizeSelect = filePager.getByLabel('每页条数');
+    const fileRows = details.locator('tbody tr');
+    const indexColumn = details.locator('tbody .history-index');
+    assert.equal(await sizeSelect.inputValue(), '10');
+    assert.deepEqual(await sizeSelect.locator('option').evaluateAll(options => options.map(option => option.value)), ['10','20','30','40','50','100']);
+    assert.equal(await fileRows.count(), 10);
+    await filePager.getByRole('button', {name:'第 2 页',exact:true}).click();
+    await indexColumn.first().filter({hasText:/^11$/}).waitFor();
+    const jumpInput = filePager.getByLabel('跳转页码');
+    await jumpInput.fill('99');
+    await jumpInput.press('Enter');
+    await indexColumn.first().filter({hasText:/^21$/}).waitFor();
+    assert.equal(await fileRows.count(), 1);
+    assert.ok(await filePager.getByRole('button', {name:'下一页'}).isDisabled());
+    for (const size of [30,40,50,100,20]) {
+      await sizeSelect.selectOption(String(size));
+      await indexColumn.first().filter({hasText:/^1$/}).waitFor();
+      assert.equal(await fileRows.count(), Math.min(21, size));
+    }
     const selectPage = details.getByRole('checkbox', { name: '全选本页', exact: true });
     const firstFile = details.getByRole('checkbox', { name: '选择 ' + originals[0].name, exact: true });
     const selectionBar = details.getByRole('group', {name:'已选文件操作'});
@@ -177,19 +240,112 @@ async function main() {
     await details.getByText('没有匹配的文件').waitFor();
     assert.equal(await details.getByText('下载匹配项 ZIP').count(), 0);
     verify(await download(page.getByText('下载已选 ZIP')), [originals[0], originals[20]]);
-    await page.getByRole('searchbox').fill('');
-    await page.getByRole('button',{name:'搜索',exact:true}).click();
-    await page.getByText('更正已选应用').click();
-    const dialog = page.getByRole('dialog',{name:'更正应用'});
+    assert.equal(await details.getByRole('button', {name: /更正/}).count(), 0);
+    await details.getByRole('button', {name:'关闭明细'}).click();
+    await details.waitFor({state:'hidden'});
+    assert.equal(await batchPager.getByLabel('每页条数').inputValue(), '10');
+    const changeReads = [];
+    const trackChange = request => {
+      const pathname = new URL(request.url()).pathname;
+      if (pathname.startsWith('/lineage-service/')) {
+        changeReads.push(pathname.slice('/lineage-service/'.length));
+      }
+    };
+    page.on('request', trackChange);
+    await row.getByRole('button', {name: '更正整批应用'}).click();
+    const dialog = page.getByRole('dialog',{name:'更正整批应用'});
+    await dialog.getByText('当前归属：' + app, {exact:true}).waitFor();
+    const sharedNotice = dialog.getByText('其他批次中引用同一文档的文件也会显示新的应用归属。', {exact:true});
+    assert.equal(await sharedNotice.count(), 0);
     await dialog.getByLabel('目标应用').selectOption('账务系统');
+    await dialog.getByRole('button', {name:'取消'}).click();
+    assert.deepEqual(applicationReads, ['GET'], 'Exactly one application list read from page reload through first correction');
+    page.off('request', trackApplications);
+    assert.deepEqual(changeReads, ['catalogs/applications']);
+    changeReads.length = 0;
+    await row.getByRole('button', {name:'更正整批应用'}).click();
+    await dialog.getByLabel('目标应用').selectOption('账务系统');
+    assert.deepEqual(changeReads, ['catalogs/applications']);
     assert.equal(await dialog.getByRole('combobox').count(), 1);
+    await page.route('**/document-files/reassign/preview', route => route.fulfill({
+      json: {code:'0', msg:'success', result:{canApply:false, changed:1, items:[
+        {filename:originals[0].name, status:'changed', reason:'可以更正'},
+        {filename:originals[20].name, status:'conflict', reason:'目标归属已存在同一文档'},
+      ]}},
+    }), {times:1});
+    await dialog.getByText('检查更正').click();
+    await dialog.getByText(originals[20].name + '：目标归属已存在同一文档', {exact:true}).waitFor();
+    assert.deepEqual(changeReads.slice(1, -1).sort(), ['catalogs/metadata', 'import-history/' + id + '/documents']);
+    assert.equal(changeReads.at(-1), 'document-files/reassign/preview');
+    assert.equal(await dialog.getByRole('button', {name:'确认更正'}).count(), 0);
     const preview = page.waitForRequest(request => request.url().endsWith('/document-files/reassign/preview'));
     await dialog.getByText('检查更正').click();
-    assert.equal(Object.hasOwn((await preview).postDataJSON(), 'schema'), false);
+    const reviewed = (await preview).postDataJSON();
+    assert.equal(Object.hasOwn(reviewed, 'schema'), false);
+    assert.equal(new Set(reviewed.documents.map(doc => doc.datasetId)).size, 21);
+    await sharedNotice.waitFor();
+    await dialog.getByText('确认将整批应用更正为「账务系统」？', {exact:true}).waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /\d+\s*份/);
+    const reviewReads = changeReads.length;
+    await dialog.getByLabel('目标应用').selectOption(app);
+    assert.equal(await dialog.getByRole('button', {name:'确认更正'}).count(), 0);
+    assert.equal(await sharedNotice.count(), 0);
+    await dialog.getByLabel('目标应用').selectOption('账务系统');
+    assert.equal(changeReads.length, reviewReads);
+    const finalPreview = page.waitForRequest(request => request.url().endsWith('/document-files/reassign/preview'));
+    await dialog.getByText('检查更正').click();
+    const finalPayload = (await finalPreview).postDataJSON();
+    await dialog.getByText('确认更正').waitFor();
+    changeReads.length = 0;
     const submission = page.waitForRequest(request => request.url().endsWith('/document-files/reassign'));
+    const statusReads = [];
+    let correctionSubmissions = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/document-files/reassign')) {
+        correctionSubmissions++;
+      }
+    });
+    await page.route('**/import-jobs/*', route => {
+      statusReads.push({url: route.request().url(), time: performance.now()});
+      if (statusReads.length <= 2) {
+        return route.fulfill({json: {code:'0', msg:'success', result:{status:'running', phase:'writing', elapsedMillis:statusReads.length * 1000}}});
+      }
+      if (statusReads.length === 3) {
+        return route.fulfill({status:503, json:{code:'503',msg:'模拟进度查询中断'}});
+      }
+      return route.continue();
+    });
     await dialog.getByText('确认更正').click();
-    assert.equal(Object.hasOwn((await submission).postDataJSON(), 'schema'), false);
+    const confirmed = (await submission).postDataJSON();
+    assert.equal(changeReads[0], 'document-files/reassign');
+    page.off('request', trackChange);
+    assert.ok(confirmed.previewToken);
+    assert.deepEqual(confirmed, {...finalPayload, previewToken:confirmed.previewToken});
+    assert.equal(Object.hasOwn(confirmed, 'schema'), false);
+    assert.deepEqual(confirmed.documents, reviewed.documents);
     await dialog.waitFor({state:'hidden'});
+    await row.getByText('更正中 · 查看进度', {exact:true}).click();
+    await row.getByText('正在写入血缘数据', {exact:false}).waitFor();
+    assert.equal(await row.getByRole('button', {name:'更正整批应用'}).count(), 0);
+    await row.getByRole('button', {name:'文件明细'}).click();
+    await details.getByRole('link', {name:'下载全部 ZIP'}).waitFor();
+    await details.getByRole('button', {name:'关闭明细'}).click();
+    await row.getByText('已用时 2 秒', {exact:true}).waitFor();
+    assert.ok(statusReads[1].time - statusReads[0].time >= 7400, 'Wait for the import job polling interval');
+    await page.reload();
+    await row.getByText('暂时无法查询进度，后台任务可能仍在执行。', {exact:true}).waitFor();
+    assert.equal(await row.getByRole('button', {name:'更正整批应用'}).count(), 0);
+    const successNotice = page.getByRole('region', {name:/导入记录/}).locator('header').getByRole('status');
+    assert.equal(await successNotice.textContent(), '');
+    await row.getByRole('button', {name:'重新查询进度'}).click();
+    const completed = successNotice.filter({hasText:'整批应用已更正'});
+    await completed.waitFor();
+    const actions = row.getByRole('cell').last();
+    assert.deepEqual(await actions.getByRole('button').allTextContents(), ['文件明细', '更正整批应用']);
+    assert.equal(await actions.getByRole('status').count(), 0);
+    assert.equal(correctionSubmissions, 1);
+    assert.equal(new Set(statusReads.map(read => read.url)).size, 1);
+    assert.ok(statusReads.length >= 4);
     const file = (await history('/'+id+'/files')).rows[0];
     assert.equal(file.application,'账务系统');
     assert.equal(file.schema,'CUSTOMER');
@@ -197,9 +353,38 @@ async function main() {
     const batch = (await history('')).rows.find(record => record.id === id);
     assert.ok(batch.actor);
     assert.equal(file.correctedBy, batch.actor);
-    await details.getByText(batch.actor + '更正', {exact: false}).waitFor();
+    await row.getByRole('cell', {name:'账务系统', exact:true}).waitFor();
+    assert.deepEqual(batch.ownership, [{application:'账务系统',documents:21}]);
+    const lastPage = await history('/'+id+'/files?page=2');
+    assert.equal(lastPage.rows[0].application, '账务系统');
+    const shared = await history('/'+duplicate+'/files');
+    assert.ok(shared.rows.every(item => item.application === '账务系统'));
+    await row.getByRole('button', {name:'文件明细'}).click();
+    await page.getByRole('searchbox').fill(originals[0].name);
+    await page.getByRole('button',{name:'搜索',exact:true}).click();
+    const correctedRow = details.getByRole('row').filter({hasText: originals[0].name});
+    const downloadCell = correctedRow.getByRole('cell').last();
+    await downloadCell.getByRole('link', {name:'下载原件', exact:true}).waitFor();
+    assert.equal((await downloadCell.innerText()).trim(), '下载原件');
+    assert.deepEqual(await fs.readFile(await download(downloadCell.getByRole('link'))), originals[0].buffer);
     assert.equal((await history('/'+duplicate+'/files')).rows[0].doc,file.doc);
     assert.equal((await history('')).rows.find(row=>row.id===id).application,app);
+    await details.getByRole('button', {name:'关闭明细'}).click();
+    await completed.waitFor({state:'hidden', timeout:8000});
+    await page.route('**/document-files/reassign', route => route.fulfill({json:{code:'0',msg:'success',result:{id:'regression-failed-job'}}}), {times:1});
+    await page.route('**/import-jobs/regression-failed-job', route => route.fulfill({json:{code:'0',msg:'success',result:{status:'failed',error:'模拟写入失败'}}}));
+    await row.getByRole('button', {name:'更正整批应用'}).click();
+    await dialog.getByLabel('目标应用').selectOption(app);
+    await dialog.getByRole('button', {name:'检查更正'}).click();
+    await dialog.getByRole('button', {name:'确认更正'}).click();
+    await row.getByRole('alert').filter({hasText:'模拟写入失败'}).waitFor();
+    assert.equal(await successNotice.textContent(), '');
+    await row.getByRole('button', {name:'重新更正'}).click();
+    await dialog.getByLabel('目标应用').selectOption(app);
+    await dialog.getByRole('button', {name:'检查更正'}).waitFor();
+    assert.equal(await dialog.getByRole('button', {name:'确认更正'}).count(), 0);
+    assert.equal(correctionSubmissions, 2);
+    await dialog.getByRole('button', {name:'取消'}).click();
     assert.deepEqual(errors,[]);
     console.log('PASS: browser import, duplicate, update, historical bytes, cross-page ZIP, search, batch correction, refresh');
   } finally {

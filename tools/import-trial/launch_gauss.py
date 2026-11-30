@@ -1,5 +1,4 @@
 import argparse
-import getpass
 import hashlib
 import json
 import os
@@ -16,14 +15,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import psycopg
-from gauss_history import GaussHandler
-from launch import HERE, ROOT, catalog
+from trial_server import Handler
+from launch import HERE, ROOT
 
 SCHEMA = 'lineage_manual_test'
 PORT = 8790
 ENGINE = 8791
 IDENTITY = 'gauss-on-demand-lineage-manual-test'
-URL = f'http://127.0.0.1:{PORT}/'
 
 
 def connection_settings():
@@ -35,23 +33,21 @@ def connection_settings():
                 password=config['password'], connect_timeout=5)
 
 
-def prepare_history(connect, operator):
+def prepare_history(connect):
     with connect() as db:
         db.execute('SET LOCAL search_path TO lineage_manual_test,pg_catalog')
         state = db.execute('''SELECT current_schema(),(SELECT version FROM lineage_schema_version),
             (SELECT format_version FROM lineage_query_state)''').fetchone()
         if state != (SCHEMA, 14, 5):
             raise ValueError('验收库需要基础 V14 和查询 V5')
-        db.execute((HERE/'history-gauss.sql').read_text(encoding='utf-8'), prepare=False)
-        if not db.execute('UPDATE trial_operator SET name=%s WHERE id=1', (operator,)).rowcount:
-            db.execute('INSERT INTO trial_operator(id,name) VALUES(1,%s)', (operator,))
+        db.execute((HERE.parent.parent/'deploy/lineage-import-history-gauss.sql').read_text(encoding='utf-8'), prepare=False)
 
 
-def reopen():
+def reopen(port):
     try:
-        with urllib.request.urlopen(URL+'lineage-service/import-history', timeout=3) as response:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/lineage-service/import-history', timeout=3) as response:
             if response.headers.get('X-Import-Trial-Instance') != IDENTITY:
-                raise RuntimeError('8790 端口上的服务与 GaussDB 验收配置不匹配')
+                raise RuntimeError(f'{port} 端口上的服务与 GaussDB 验收配置不匹配')
             if str(json.load(response).get('code')) != '0':
                 raise RuntimeError('GaussDB 历史服务未就绪')
             return True
@@ -61,16 +57,51 @@ def reopen():
         return False
 
 
+def check_engine_ready():
+    with urllib.request.urlopen(f'http://127.0.0.1:{ENGINE}/lineage-service/import-history', timeout=3) as response:
+        if str(json.load(response).get('code')) != '0':
+            raise RuntimeError('GaussDB 验收引擎未就绪')
+
+
+def configure_history(server):
+    server.identity = IDENTITY
+    server.engine = ENGINE
+    server.hosts = {f'127.0.0.1:{server.server_port}', f'localhost:{server.server_port}'}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--open', action='store_true')
+    parser.add_argument('--history-only', action='store_true', help='仅启动管理页和历史服务，复用运行中的 8791 验收引擎')
+    parser.add_argument('--port', type=int, default=PORT, help='历史服务端口，默认 8790')
     args = parser.parse_args()
-    if reopen():
+    if args.port != PORT and not args.history_only:
+        parser.error('自定义端口需配合 --history-only 使用')
+    if not 1 <= args.port <= 65535 or args.port == ENGINE:
+        parser.error('历史端口须在 1 至 65535 之间，并与引擎端口不同')
+    url = f'http://127.0.0.1:{args.port}/'
+    if reopen(args.port):
         if args.open:
-            webbrowser.open(URL)
+            webbrowser.open(url)
         return
     config = connection_settings()
     connect = partial(psycopg.connect, **config)
+    if args.history_only:
+        check_engine_ready()
+        with connect() as db:
+            db.read_only = True
+            count = db.execute('''SELECT count(*) FROM information_schema.tables WHERE table_schema=%s
+                AND table_type='BASE TABLE' AND table_name IN ('lineage_import_batch','lineage_import_file',
+                    'lineage_import_original','lineage_import_move')''', (SCHEMA,)).fetchone()[0]
+            if count != 4:
+                parser.error('导入记录表尚未升级，请先停止旧验收服务并使用完整启动器，不要用 --history-only 迁移。')
+        with ThreadingHTTPServer(('127.0.0.1', args.port), Handler) as server:
+            configure_history(server)
+            print('GaussDB 按需导入验收页 '+url, flush=True)
+            if args.open:
+                webbrowser.open(url)
+            server.serve_forever()
+        return
     directory = ROOT/'var/import-management-gauss-manual'
     directory.mkdir(exist_ok=True)
     jdbc = f"jdbc:postgresql://{config['host']}:{config['port']}/{config['dbname']}?currentSchema={SCHEMA}&reWriteBatchedInserts=true"
@@ -86,34 +117,26 @@ def main():
         shutil.copyfile(built, jar)
     command = [str(java), '-Xms256m', '-Xmx2g', '-Dfile.encoding=UTF-8', '-jar', str(jar), '--server.address=127.0.0.1',
                '--lineage.query.mode=on-demand', f'--server.port={ENGINE}']
-    with ThreadingHTTPServer(('127.0.0.1', PORT), GaussHandler) as server, (directory/'engine.log').open('ab') as log:
+    with ThreadingHTTPServer(('127.0.0.1', PORT), Handler) as server, (directory/'engine.log').open('ab') as log:
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', ENGINE))
-        try:
-            operator = getpass.getuser()
-        except (OSError, ImportError):
-            operator = os.getlogin()
-        prepare_history(connect, operator)
-        server.connect_db = connect
-        server.history_schema = SCHEMA
-        server.identity = IDENTITY
-        server.engine = ENGINE
-        server.hosts = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
+        prepare_history(connect)
+        configure_history(server)
         engine = subprocess.Popen(command, env=environment, cwd=directory, stdout=log, stderr=subprocess.STDOUT)
         try:
             for attempt in range(80):
                 if engine.poll() is not None:
                     raise RuntimeError('GaussDB 引擎启动失败，请查看 ' + str(log.name))
                 try:
-                    catalog(ENGINE, '')
+                    check_engine_ready()
                     break
                 except OSError:
                     time.sleep(.5)
             else:
                 raise RuntimeError('等待 GaussDB 引擎超时')
-            print('GaussDB 按需导入验收页 '+URL, flush=True)
+            print('GaussDB 按需导入验收页 '+url, flush=True)
             if args.open:
-                webbrowser.open(URL)
+                webbrowser.open(url)
             server.serve_forever()
         finally:
             engine.terminate()

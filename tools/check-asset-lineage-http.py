@@ -141,8 +141,9 @@ def main():
         assert documents() == before
         checks.append('original/mapped aliases share a root and retained documents stay unchanged')
         static = root / 'val-start/src/main/resources/static'
-        resources = ['asset-preview.html', 'index.html'] + [p.relative_to(static).as_posix() for p in (static / 'assets/vue').glob('*') if p.is_file()]
-        assert len(resources) > 2, 'Build the Vue frontend before packaging Java'
+        entries = ['asset-preview.html', 'index.html', 'import-management.html', 'new-import-button.html']
+        resources = entries + [p.relative_to(static).as_posix() for p in (static / 'assets/vue').glob('*') if p.is_file()]
+        assert len(resources) > len(entries), 'Build the Vue frontend before packaging Java'
         for name in resources:
             with urllib.request.urlopen(origin + '/' + name, timeout=10) as response:
                 assert response.read() == (root / 'val-start/src/main/resources/static' / name).read_bytes(), name

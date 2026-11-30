@@ -92,6 +92,88 @@ public class LineageUploadServiceImplTest {
     }
 
     @Test
+    public void testUploadBatchPersistsOnlyBatchBoundaries() {
+        byte[] content = new byte[] {'{', '}'};
+        String id =
+                uploads
+                        .create(
+                                List.of(
+                                        new LineageUploadFileParam("first.json", 2, 0),
+                                        new LineageUploadFileParam("second.json", 2, 0)),
+                                BusinessLine.EAST)
+                        .id();
+
+        uploads.uploadBatch(
+                id,
+                List.of(
+                        new LineageUploadPart(
+                                0, () -> new ByteArrayInputStream(content), content.length),
+                        new LineageUploadPart(
+                                1, () -> new ByteArrayInputStream(content), content.length)));
+
+        Assert.assertEquals(2, uploads.get(id).uploaded().intValue());
+        verify(contents, times(2)).save(eq("uploads"), eq(id), anyString(), any());
+        verify(repository, times(2))
+                .updateSharedRecord(any(), anyMap(), anyBoolean(), anyLong(), anyLong());
+    }
+
+    @Test
+    public void testUploadBatchKeepsCompletedFilesAfterLaterFailure() {
+        byte[] content = new byte[] {'{', '}'};
+        String id =
+                uploads
+                        .create(
+                                List.of(
+                                        new LineageUploadFileParam("first.json", 2, 0),
+                                        new LineageUploadFileParam("second.json", 2, 0)),
+                                BusinessLine.EAST)
+                        .id();
+
+        Assert.assertThrows(
+                LineageUploadException.class,
+                () ->
+                        uploads.uploadBatch(
+                                id,
+                                List.of(
+                                        new LineageUploadPart(
+                                                0,
+                                                () -> new ByteArrayInputStream(content),
+                                                content.length),
+                                        new LineageUploadPart(
+                                                1,
+                                                () -> new ByteArrayInputStream(new byte[] {'{'}),
+                                                1))));
+
+        Assert.assertEquals(1, uploads.get(id).uploaded().intValue());
+        verify(contents, never()).delete(startsWith("uploads/" + id + "/0-"));
+        uploads.uploadBatch(
+                id,
+                List.of(
+                        new LineageUploadPart(
+                                1, () -> new ByteArrayInputStream(content), content.length)));
+        Assert.assertEquals(2, uploads.get(id).uploaded().intValue());
+    }
+
+    @Test
+    public void testLostBatchReplyKeepsCommittedContentAfterReload() {
+        String id = uploads.create(List.of(new LineageUploadFileParam("a.json", 2, 0)), BusinessLine.EAST).id();
+        doAnswer(call -> {
+            Map<String, Object> data = call.getArgument(1);
+            var saved = records.put("uploads", id, data);
+            if (data.get("inflight") == null) {
+                throw new IllegalStateException("lost confirmation");
+            }
+            return saved;
+        }).when(repository).updateSharedRecord(any(), anyMap(), anyBoolean(), anyLong(), anyLong());
+
+        var part = new LineageUploadPart(0, () -> new ByteArrayInputStream(new byte[2]), 2);
+        Assert.assertThrows(LineageUploadException.class, () -> uploads.uploadBatch(id, List.of(part)));
+        uploads.close();
+        Assert.assertEquals(1, uploads.get(id).uploaded().intValue());
+        verify(contents, never()).delete(anyString());
+    }
+
+    @Test
     public void testCommitReconcilesCompletedTaskAndRemovesStagedContent() {
         String id = uploadedEmpty();
         when(jobs.submitWithId(anyString(), anyList(), eq(false), any()))

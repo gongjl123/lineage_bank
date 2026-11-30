@@ -28,6 +28,7 @@ public final class LineageLocalMyBatis {
             }
             var factory = new SqlSessionFactoryBean();
             factory.setDataSource(source);
+            factory.setPlugins(new com.github.pagehelper.PageInterceptor());
             factory.setMapperLocations(
                     new PathMatchingResourcePatternResolver()
                             .getResources("classpath*:mybatis/mapper/Lineage*.xml"));

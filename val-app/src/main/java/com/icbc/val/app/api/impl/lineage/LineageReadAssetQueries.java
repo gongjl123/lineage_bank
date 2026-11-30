@@ -8,6 +8,7 @@ import com.icbc.val.api.lineage.param.AssetLineageTableParam;
 import com.icbc.val.app.api.impl.lineage.converter.LineagePages;
 import com.icbc.val.app.api.impl.lineage.converter.LineageResponseConverter;
 import com.icbc.val.domain.model.lineage.LineageSnapshot;
+import com.icbc.val.domain.model.lineage.graph.LineageReadGraph;
 import com.icbc.val.domain.model.lineage.catalog.QualifiedReference;
 import com.icbc.val.domain.model.lineage.query.*;
 import com.icbc.val.domain.model.lineage.repository.LineageReadRepository;
@@ -39,6 +40,30 @@ final class LineageReadAssetQueries {
                                 identity,
                                 offset,
                                 limit));
+    }
+
+    AssetUpstreamTablesDTO upstreamTables(String application, String table, int maxTables) {
+        var revision = store.snapshot().revision();
+        return reads.read(revision, raw -> {
+            var session = raw.mapped();
+            var roots = new TreeSet<String>();
+            String name = QualifiedReference.identifier(table);
+            int offset = 0;
+            LineageReadPageDO<LineageProjectionRecordDO> page;
+            do {
+                page = session.search(filter(name, "", application, "", "", TABLE_KEY,
+                        new LineagePageRequestDO(offset, 200)));
+                for (var row : page.items()) {
+                    roots.add(row.id());
+                }
+                offset += page.items().size();
+                if (page.items().isEmpty() && offset < page.total()) {
+                    throw new IllegalStateException("同名表候选分页不完整");
+                }
+            } while (offset < page.total());
+            var graph = new LineageReadGraph(session, false);
+            return new UpstreamTableUnion().collect(roots, maxTables, graph::tableSources);
+        });
     }
 
     private AssetLineageResolutionDTO resolve(

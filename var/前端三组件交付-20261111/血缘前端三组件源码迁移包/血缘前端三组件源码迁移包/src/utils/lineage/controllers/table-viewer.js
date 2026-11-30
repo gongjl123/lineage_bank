@@ -10,17 +10,21 @@ import {
 import LineageResponse from '@/utils/lineage/services/response.js';
 import { createLineageConsistency } from '@/utils/lineage/services/consistency.js';
 import { displayScopedReference } from '@/utils/lineage/services/scoped-reference.js';
-import { graphLimits, mergeGraphExpansion } from '@/utils/lineage/services/graph-display.js';
+import { definitionJson } from '@/utils/lineage/services/definition-json.js';
+import { DETAIL_GRAPH_LIMITS, SUMMARY_GRAPH_LIMITS } from '@/utils/lineage/services/graph-display.js';
 
 // 每个组件独立管理图谱、查询及监听；所有 DOM 查询限制在该组件 root 内。
 class LineageTableController {
-  constructor(root, { state, ui }, { identity: getIdentity }) {
+  constructor(root, { state, ui }, { identity: getIdentity, preview, reader, onError }) {
     this.root = root;
     this.state = state;
     this.ui = ui;
     this.getIdentity = getIdentity;
     this.bindMethods();
-    this.reader = createLineageConsistency();
+    this.reader = reader || createLineageConsistency();
+    this.preview = preview;
+    this.limits = preview ? SUMMARY_GRAPH_LIMITS : DETAIL_GRAPH_LIMITS;
+    this.onError = onError;
     this.abortController = new AbortController();
     this.timers = new Set();
     this.cleanups = [];
@@ -52,6 +56,7 @@ class LineageTableController {
     this.actions = {
       nodeTooltip: this.nodeTooltip,
       focusNode: this.run(this.focusNode),
+      returnToOriginal: this.run(this.returnToOriginal),
       trace: this.run((direction) => this.loadGraph(this.state.graph?.root || this.state.selected?.id, direction)),
       graphChanged: this.run(() => this.loadGraph(this.state.graph?.root)),
       zoom: this.zoom,
@@ -223,6 +228,7 @@ class LineageTableController {
     const displayed = this.displayBusinessQualified(node);
     return (
       displayed +
+      (node?.type === 'table' ? '\n应用：' + (node.application || '未记录') + '　schema：' + (node.schema || node.namespace || '未记录') : '') +
       (node?.mapping_pending ? '\n待匹配：' + node.mapping_message : '') +
       (node?.mapping_changed ? '\n原始成员：' + (node.original_names || [node.original_qualified_name]).join('、') : '')
     );
@@ -304,22 +310,28 @@ class LineageTableController {
     container.append(row);
   }
   async focusNode(id, direction = 'both') {
-    this.state.direction = direction;
     await this.loadGraph(id, direction);
   }
-  async loadGraph(id, direction = this.state.direction) {
+  async returnToOriginal() {
+    const original = this.state.originalTrace;
+    if (original && this.state.graph?.root !== original.id) {
+      await this.loadGraph(original.id, original.direction, original);
+    }
+  }
+  async loadGraph(id, direction = this.state.direction, { depth, constants } = this.ui) {
     if (!id) {
       return this.notify('请先指定数据表。');
     }
     const revision = ++this.graphRevision;
-    const limits = graphLimits(this.ui.maxNodes);
+    this.state.graphReady = false;
+    const limits = this.limits;
     const data = await this.api(getLineageGraph, {
       id,
       direction,
-      depth: this.ui.depth,
+      depth,
       max_nodes: limits.maxNodes,
       max_edges: limits.maxEdges,
-      include_constants: this.ui.constants,
+      include_constants: constants,
     });
     if (revision !== this.graphRevision || this.disposed) {
       return;
@@ -328,38 +340,19 @@ class LineageTableController {
     if (!selected) {
       throw new Error('当前表暂无可展示的图谱节点。');
     }
-    this.state.graph = {
-      ...data,
-      displayLimits: limits,
-    };
+    this.state.graph = data;
     this.state.direction = direction;
+    this.ui.depth = depth;
+    this.ui.constants = constants;
     this.ui.graphTitle = this.displayBusinessQualified(selected);
+    if (!this.preview && (!this.state.originalTrace || this.state.originalTrace.id === selected.id)) {
+      this.state.originalTrace = { id: selected.id, title: this.ui.graphTitle, direction, depth, constants };
+    }
     this.ui.graphTooltip = this.nodeTooltip(selected);
     this.findElement('graph-empty').hidden = true;
     this.drawGraph(true);
+    this.state.graphReady = true;
     await this.selectNode(selected);
-  }
-  async expandNode(id) {
-    if (!this.state.graph) {
-      return this.focusNode(id);
-    }
-    const revision = ++this.graphRevision;
-    const oldGraph = this.state.graph;
-    const limits = graphLimits(this.ui.maxNodes);
-    const data = await this.api(getLineageGraph, {
-      id,
-      direction: 'both',
-      depth: 1,
-      max_nodes: limits.maxNodes,
-      max_edges: limits.maxEdges,
-      include_constants: this.ui.constants,
-    });
-    if (revision !== this.graphRevision || this.state.graph !== oldGraph) {
-      return;
-    }
-    this.state.graph = mergeGraphExpansion(oldGraph, data, id, limits);
-    this.drawGraph(true);
-    this.notify('已显示相邻一层关系。');
   }
   svg(tag, attributes = {}, text = '') {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -475,6 +468,9 @@ class LineageTableController {
     this.root
       .querySelectorAll('#graph-content [data-node-id]')
       .forEach((item) => item.classList.toggle('selected', item.dataset.nodeId === node.id));
+    if (this.preview) {
+      return;
+    }
     const box = this.findElement('details-content');
     box.replaceChildren(this.el('h3', this.displayBusinessQualified(node)));
     this.renderNodeHeader(node, box);
@@ -677,19 +673,21 @@ class LineageTableController {
             (record.target_display_name || displayScopedReference(record.target)),
         ),
         this.el('small', documentName + ' · 第 ' + (Number(record.index) + 1) + ' 条加工记录'),
-        this.el(
-          'small',
-          record.sources.length
-            ? record.sources.length + ' 条来源'
-            : Object.keys(record.transform_logic).length
-              ? '有加工逻辑，未提供来源列表'
-              : '来源与加工逻辑均为空（正常）',
-        ),
-        this.jsonDisclosure('查看来源与加工详情', this.readableLineageDetails(record)),
+        this.el('small', this.definitionSourceCount(record)),
+        this.jsonDisclosure('查看来源与加工详情', this.readableLineageDetails(definitionJson(record, documentName))),
       );
       container.append(card);
     }
     this.pager(container, offset, 5, data.total, (next) => this.definitionsPanel(container, id, revision, next, q));
+  }
+  definitionSourceCount(record) {
+    if (record.sources?.length) {
+      return record.sources.length + ' 条来源';
+    }
+    if (Object.keys(record.transform_logic || {}).length) {
+      return '有加工逻辑，未提供来源列表';
+    }
+    return '来源与加工逻辑均为空（正常）';
   }
   async edgeDetails(edge) {
     const revision = ++this.detailRevision;
@@ -717,21 +715,26 @@ class LineageTableController {
     ++this.graphRevision;
     ++this.detailRevision;
     this.state.graph = null;
+    this.state.graphReady = false;
+    this.state.originalTrace = null;
     this.state.selected = null;
     this.findElement('graph-content').replaceChildren();
-    this.findElement('details-content').replaceChildren();
-    this.findElement('graph-empty').hidden = false;
+    this.findElement('details-content')?.replaceChildren();
+    const loading = this.findElement('graph-empty');
+    loading.hidden = false;
     const identity = this.getIdentity();
     if (nodeId) {
       identity.node_id = nodeId;
     }
     this.state.lineageView = identity.view;
     const entry = this.findElement('asset-entry');
-    entry.hidden = false;
-    entry.replaceChildren(this.el('p', '正在定位血缘表…'));
-    this.findElement('graph-empty').querySelector('h3').textContent = '等待定位血缘表';
-    this.findElement('graph-empty').querySelector('p').textContent = '指定英文表名后，系统会自动定位并展示上下游。';
+    entry.hidden = true;
+    entry.replaceChildren();
     try {
+      if (this.preview) {
+        await this.focusNode(identity.node_id);
+        return;
+      }
       if (!identity.table_name) {
         throw Error('请通过 tableName 传入英文表名。');
       }
@@ -750,6 +753,7 @@ class LineageTableController {
         (start) => this.run(() => this.initializeAssetViewer(nodeId, start))(),
       );
       if (result.status !== 'unique') {
+        loading.hidden = true;
         return;
       }
       if (!this.state.scopeLabels.size) {
@@ -764,6 +768,8 @@ class LineageTableController {
       if (revision !== this.assetRevision) {
         return;
       }
+      loading.hidden = true;
+      this.onError?.(error);
       entry.hidden = false;
       entry.replaceChildren(
         this.el('h2', '血缘暂未显示'),
@@ -840,11 +846,10 @@ class LineageTableController {
           ' ' +
           y2;
       }
-      const edgeTitle = '点击查看关系明细';
+      const edgeTitle = this.preview ? '血缘方向：来源 → 目标' : '点击查看关系明细';
       const group = this.svg('g', {
         class: 'edge-group' + (sameLevel ? ' same-level-edge' : ''),
-        tabindex: 0,
-        role: 'button',
+        ...(this.preview ? {} : { tabindex: 0, role: 'button' }),
         'data-source': edge.source,
         'data-target': edge.target,
         'aria-label': (sameLevel ? '同层补充关系，' : '') + edgeTitle,
@@ -861,6 +866,10 @@ class LineageTableController {
           class: 'edge-hit',
         }),
       );
+      content.append(group);
+      if (this.preview) {
+        continue;
+      }
       group.addEventListener(
         'click',
         this.run(() => this.edgeDetails(edge)),
@@ -873,12 +882,23 @@ class LineageTableController {
           }
         }),
       );
-      content.append(group);
     }
   }
   drawGraphNodes(data, positions, content) {
+    const tableNames = new Set();
+    const duplicateNames = new Set();
+    for (const node of data.nodes) {
+      if (node.type === 'table') {
+        const name = this.displayNodeName(node);
+        if (tableNames.has(name)) {
+          duplicateNames.add(name);
+        }
+        tableNames.add(name);
+      }
+    }
     for (const node of data.nodes) {
       const p = positions.get(node.id);
+      const duplicate = node.type === 'table' && duplicateNames.has(this.displayNodeName(node));
       const kind = node.type === 'constant' ? 'constant' : node.defined ? 'defined' : 'external';
       const group = this.svg('g', {
         class:
@@ -887,9 +907,8 @@ class LineageTableController {
           (node.mapping_pending ? ' mapping-pending-node' : '') +
           (this.state.selected?.id === node.id ? ' selected' : ''),
         transform: 'translate(' + p.x + ',' + p.y + ')',
-        tabindex: 0,
-        role: 'button',
-        'aria-label': this.displayBusinessQualified(node),
+        ...(this.preview ? {} : { tabindex: 0, role: 'button' }),
+        'aria-label': duplicate ? this.nodeTooltip(node) : this.displayBusinessQualified(node),
         'data-node-id': node.id,
       });
       group.append(
@@ -928,12 +947,7 @@ class LineageTableController {
             y: 49,
             class: 'node-meta',
           },
-          this.short(
-            node.type === 'column'
-              ? this.displayTableName(node)
-              : this.displayScopes(node.defined_lines, '仅引用') + ' · ' + this.displayNamespace(node),
-            26,
-          ),
+          this.short(this.nodeMeta(node, duplicate), 26),
         ),
       );
       group.append(
@@ -958,28 +972,32 @@ class LineageTableController {
                     : '',
         ),
       );
-      group.addEventListener(
-        'click',
-        this.run(() => this.selectNode(node)),
-      );
-      group.addEventListener(
-        'dblclick',
-        this.run(() => this.expandNode(node.id)),
-      );
-      group.addEventListener(
-        'keydown',
-        this.run((event) => {
-          if (event.key === 'Enter') {
-            return this.selectNode(node);
-          }
-          if (event.key === ' ') {
-            event.preventDefault();
-            return this.expandNode(node.id);
-          }
-        }),
-      );
       content.append(group);
+      if (this.preview) {
+        continue;
+      }
+      const select = this.run(() => this.selectNode(node));
+      group.addEventListener('click', (event) => {
+        if (event.detail <= 1) {
+          select();
+        }
+      });
+      group.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          select();
+        }
+      });
     }
+  }
+  nodeMeta(node, duplicate) {
+    if (duplicate) {
+      return (node.application || '未记录') + ' · ' + (node.schema || node.namespace || '未记录');
+    }
+    if (node.type === 'column') {
+      return this.displayTableName(node);
+    }
+    return this.displayScopes(node.defined_lines, '仅引用') + ' · ' + this.displayNamespace(node);
   }
   renderNodeHeader(node, box) {
     const chips = this.el('div', null, 'chips');
@@ -1008,14 +1026,9 @@ class LineageTableController {
         ),
       );
     }
-    if (node.self_reference_count) {
-      chips.append(
-        this.el(
-          'span',
-          (node.type === 'table' ? '表内字段依赖 ' : '字段自身引用 ') + node.self_reference_count + ' 条',
-          'chip',
-        ),
-      );
+    const showSelfReferences = node.type !== 'table' && node.self_reference_count > 0;
+    if (showSelfReferences) {
+      chips.append(this.el('span', `字段自身引用 ${node.self_reference_count} 条`, 'chip'));
     }
     if (node.multi_node_cycle) {
       chips.append(this.el('span', node.type === 'table' ? '涉及多表依赖环' : '涉及多字段依赖环', 'chip amber'));
@@ -1105,29 +1118,15 @@ class LineageTableController {
         ),
       );
     }
-    box.append(
-      this.el(
-        'p',
-        '目标定义范围：' +
-          this.displayScopes(node.defined_lines, '当前未采集目标定义') +
-          '；引用范围：' +
-          this.displayScopes(node.referenced_lines),
-        'detail-kv',
-      ),
-    );
     const actions = this.el('div', null, 'detail-actions');
+    if (node.type === 'table' && node.id !== this.state.graph.root) {
+      actions.append(this.button('查看该表血缘', () => this.focusNode(node.id)));
+    }
     if (node.parent_id) {
       actions.append(this.button('查看所属表', () => this.focusNode(node.parent_id)));
     }
-    if (node.self_reference_count) {
-      actions.append(
-        this.button(node.type === 'table' ? '查看表内依赖' : '查看自身引用', () =>
-          this.edgeDetails({
-            source: node.id,
-            target: node.id,
-          }),
-        ),
-      );
+    if (showSelfReferences) {
+      actions.append(this.button('查看自身引用', () => this.edgeDetails({ source: node.id, target: node.id })));
     }
     if (actions.childElementCount) {
       box.append(actions);
@@ -1252,7 +1251,7 @@ class LineageTableController {
       },
     );
     this.listen(this.findElement('graph'), 'pointerdown', (event) => {
-      if (event.target.closest('.graph-node,.edge-group')) {
+      if (!this.preview && event.target.closest('.graph-node,.edge-group')) {
         return;
       }
       this.dragging = {

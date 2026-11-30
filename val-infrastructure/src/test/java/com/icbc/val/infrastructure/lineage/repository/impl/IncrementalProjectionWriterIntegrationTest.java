@@ -19,6 +19,29 @@ public class IncrementalProjectionWriterIntegrationTest {
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test
+    public void testApplicationMovePublishesOwnedDetailsAndRetainsSharedSource() throws Exception {
+        var source = source();
+        try (var repository = com.icbc.val.infrastructure.lineage.local.LineageLocalStorage.open(source, "sqlite", "")) {
+            var initial = document("old", "S.A::ID", "S.SHARED::ID", "hash");
+            var kept = document("kept", "S.B::ID", "S.SHARED::ID", "other");
+            var moved = document("new", "Q.A::ID", "S.SHARED::ID", "hash");
+            repository.replaceAll(List.of(initial, kept), graph(List.of(initial, kept)));
+            var unchanged = rows(source, "SELECT * FROM relations WHERE document_id='kept'");
+            var result = List.of(moved, kept);
+            var lease = repository.acquireWrite("relocate", 120000);
+            try {
+                repository.applyChanges(new LineageDocumentChangesDO(List.of(moved), List.of(initial.id()), true),
+                        graph(result), ignored -> {}, lease, repository.revision(), null, () -> {});
+            } finally {
+                repository.releaseWrite(lease);
+            }
+            assertFalse(unchanged.isEmpty());
+            assertEquals(unchanged, rows(source, "SELECT * FROM relations WHERE document_id='kept'"));
+            assertEquivalent(source, result);
+        }
+    }
+
+    @Test
     public void testUpdatesOnlyChangedRowsAndSharedEffectsAndMatchesFullProjection()
             throws Exception {
         SQLiteDataSource source = source();

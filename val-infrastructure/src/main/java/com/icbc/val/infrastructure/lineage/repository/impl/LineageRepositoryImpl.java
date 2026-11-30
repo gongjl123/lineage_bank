@@ -1,5 +1,7 @@
 package com.icbc.val.infrastructure.lineage.repository.impl;
 
+import com.icbc.val.infrastructure.entity.ImportHistoryTables;
+import com.icbc.val.infrastructure.mapper.LineageHistoryMapper;
 import com.icbc.val.domain.model.lineage.LineageDocumentChangesDO;
 import com.icbc.val.domain.model.lineage.LineageDocumentIdentityDO;
 import com.icbc.val.domain.model.lineage.LineageSharedRecordLimitsDO;
@@ -103,6 +105,8 @@ public final class LineageRepositoryImpl implements LineageRepository {
     private final TransactionTemplate writeTransactions;
     private final TransactionTemplate snapshotTransactions;
     private final ObjectMapper json;
+    private final ImportHistoryWriter historyWriter;
+    private final ImportHistoryReader history;
     private final String backend;
     private final String schema;
     private final String prefix;
@@ -148,6 +152,9 @@ public final class LineageRepositoryImpl implements LineageRepository {
         }
         this.ownsDataSource = ownsDataSource;
         this.json = settings.json();
+        var historyTables = new ImportHistoryTables(this::table);
+        this.history = new ImportHistoryReader(sessions.getMapper(LineageHistoryMapper.class), historyTables, json);
+        this.historyWriter = new ImportHistoryWriter(json, historyTables, sessions, coordinationQuerySeconds);
         this.fileContents =
                 new LineageFileRepositoryImpl(
                         sessions, table("upload_contents"), table(SHARED_RECORDS_TABLE));
@@ -179,6 +186,10 @@ public final class LineageRepositoryImpl implements LineageRepository {
                 || coordinationNetworkMillis > 120000) {
             throw new IllegalArgumentException("Invalid coordination timeout limits");
         }
+    }
+
+    public com.icbc.val.domain.model.lineage.repository.LineageImportHistory importHistory() {
+        return history;
     }
 
     @Override
@@ -877,8 +888,10 @@ public final class LineageRepositoryImpl implements LineageRepository {
                     insert.setLong(7, expires);
                     insert.executeUpdate();
                 }
+                var created = new LineageSharedRecordDO(kind, id, 1, data, now, expires, now);
+                historyWriter.created(scope.connection(), created);
                 scope.connection().commit();
-                return new LineageSharedRecordDO(kind, id, 1, data, now, expires, now);
+                return created;
             } catch (Exception | Error exception) {
                 rollback(scope.connection(), exception);
                 throw exception;
@@ -920,36 +933,52 @@ public final class LineageRepositoryImpl implements LineageRepository {
             throw new IllegalArgumentException("Invalid shared record limits");
         }
         try (CoordinationJdbcScope scope = coordination()) {
-            long now = databaseMillis(scope.connection());
-            long expires = ttlMillis == 0 ? 0 : Math.addExact(now, ttlMillis);
-            try (PreparedStatement update =
-                    shortQuery(
-                            scope.connection(),
-                            UPDATE_SQL
-                                    + table(SHARED_RECORDS_TABLE)
-                                    + " SET version=version+1,payload=?,active=?,reserved_bytes=?,updated_at=?,expires_at=? WHERE kind=? AND id=? AND version=?"
-                                    + " AND reserved_bytes>=? AND (active=1 OR ?=0)")) {
-                update.setString(1, json.writeValueAsString(data));
-                update.setInt(2, active ? 1 : 0);
-                update.setLong(3, reservedBytes);
-                update.setLong(4, now);
-                update.setLong(5, expires);
-                update.setString(6, expected.kind());
-                update.setString(7, expected.id());
-                update.setLong(8, expected.version());
-                update.setLong(9, reservedBytes);
-                update.setInt(10, active ? 1 : 0);
-                if (update.executeUpdate() != 1) {
-                    throw new IllegalStateException("共享状态已变化，请刷新后重试。");
+            boolean terminal = historyWriter.terminal(expected.kind(), active, data);
+            if (terminal) {
+                scope.connection().setAutoCommit(false);
+            }
+            try {
+                long now = databaseMillis(scope.connection());
+                long expires = ttlMillis == 0 ? 0 : Math.addExact(now, ttlMillis);
+                try (PreparedStatement update =
+                        shortQuery(
+                                scope.connection(),
+                                UPDATE_SQL
+                                        + table(SHARED_RECORDS_TABLE)
+                                        + " SET version=version+1,payload=?,active=?,reserved_bytes=?,updated_at=?,expires_at=? WHERE kind=? AND id=? AND version=?"
+                                        + " AND reserved_bytes>=? AND (active=1 OR ?=0)")) {
+                    update.setString(1, json.writeValueAsString(data));
+                    update.setInt(2, active ? 1 : 0);
+                    update.setLong(3, reservedBytes);
+                    update.setLong(4, now);
+                    update.setLong(5, expires);
+                    update.setString(6, expected.kind());
+                    update.setString(7, expected.id());
+                    update.setLong(8, expected.version());
+                    update.setLong(9, reservedBytes);
+                    update.setInt(10, active ? 1 : 0);
+                    if (update.executeUpdate() != 1) {
+                        throw new IllegalStateException("共享状态已变化，请刷新后重试。");
+                    }
+                    var updated = new LineageSharedRecordDO(
+                            expected.kind(),
+                            expected.id(),
+                            expected.version() + 1,
+                            data,
+                            now,
+                            expires,
+                            now);
+                    if (terminal) {
+                        historyWriter.finished(scope.connection(), updated);
+                        scope.connection().commit();
+                    }
+                    return updated;
                 }
-                return new LineageSharedRecordDO(
-                        expected.kind(),
-                        expected.id(),
-                        expected.version() + 1,
-                        data,
-                        now,
-                        expires,
-                        now);
+            } catch (Exception | Error exception) {
+                if (terminal) {
+                    rollback(scope.connection(), exception);
+                }
+                throw exception;
             }
         } catch (SQLException | JsonProcessingException exception) {
             throw failure("Cannot update shared control state", exception);
@@ -1395,11 +1424,7 @@ public final class LineageRepositoryImpl implements LineageRepository {
                                         this::table,
                                         GAUSSDB.equals(backend),
                                         progress);
-                        long rows =
-                                writer.write(
-                                        changes.changedDocuments(),
-                                        changes.removedDocuments(),
-                                        graph);
+                        long rows = writer.write(changes, graph);
                         DatabaseRevision published =
                                 advanceRevision(
                                         connection,
@@ -1416,7 +1441,7 @@ public final class LineageRepositoryImpl implements LineageRepository {
                                             json,
                                             this::table,
                                             GAUSSDB.equals(backend))
-                                    .write(queryProjection, published, checkpoint);
+                                    .write(queryProjection, published, checkpoint, changes.applicationReassignment());
                         }
                         checkpoint.run();
 
@@ -1735,6 +1760,10 @@ public final class LineageRepositoryImpl implements LineageRepository {
                         SHARED_RECORDS_TABLE,
                         "shared_record_locks",
                         "upload_contents",
+                        "import_batch",
+                        "import_file",
+                        "import_original",
+                        "import_move",
                         "query_nodes",
                         "query_edges",
                         "query_aliases",

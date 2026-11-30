@@ -114,6 +114,15 @@ public final class LineageReadGraph {
         }
     }
 
+    public Map<String, Collection<String>> tableSources(List<String> ids) {
+        prepare(ids, "upstream");
+        Map<String, Collection<String>> sources = new HashMap<>();
+        for (String id : ids) {
+            sources.put(id, upstream.get(id).keySet());
+        }
+        return sources;
+    }
+
     private Map<String, LineageNeighborDO> neighbors(String id, String direction) {
         prepare(List.of(id), direction);
         return (direction.equals("upstream") ? upstream : downstream).get(id);

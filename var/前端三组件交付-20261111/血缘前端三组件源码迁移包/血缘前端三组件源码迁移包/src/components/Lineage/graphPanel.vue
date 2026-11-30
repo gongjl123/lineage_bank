@@ -2,23 +2,22 @@
 import '@/assets/styles/lineage-components.scss';
 import { computed, inject } from 'vue';
 import { viewerKey } from '@/utils/lineage/viewer-state.js';
-import { GRAPH_LIMIT_OPTIONS, graphLimits, graphNotice } from '@/utils/lineage/services/graph-display.js';
+import { graphResultNotice } from '@/utils/lineage/services/graph-display.js';
 import GraphFinder from '@/components/Lineage/graphFinder.vue';
+defineProps({ preview: Boolean });
 const { state, ui, actions } = inject(viewerKey);
-const notice = computed(() => graphNotice(state.graph, ui.depths));
-const displayLimits = computed(() => graphLimits(ui.maxNodes));
-const resultLimits = computed(() => state.graph?.displayLimits || graphLimits(300));
+const resultNotice = computed(() => state.graphReady ? graphResultNotice(state.graph, ui.depths) : '');
 </script>
 
 <template>
   <section class="graph-panel panel">
-    <div class="graph-heading">
+    <div v-if="!preview" class="graph-heading">
       <div>
         <h1 id="graph-title" :title="ui.graphTooltip">{{ ui.graphTitle }}</h1>
       </div>
       <GraphFinder />
     </div>
-    <div class="graph-toolbar">
+    <div v-if="!preview" class="graph-toolbar">
       <div class="button-group">
         <button
           type="button"
@@ -43,47 +42,29 @@ const resultLimits = computed(() => state.graph?.displayLimits || graphLimits(30
           查看下游
         </button>
       </div>
-      <label title="控制从起点沿关系向外追踪多少层，与显示的节点数量分别设置。"
-        >追踪层级
-        <select id="depth" v-model="ui.depth" aria-label="追踪层级" @change="actions.graphChanged()">
-          <option v-for="depth in ui.depths" :key="depth" :value="String(depth)">{{ depth }}</option>
+      <label title="从起点向外追踪的层数上限，不是图中的实际层数。"
+        >最多追踪
+        <select id="depth" v-model="ui.depth" aria-label="最多追踪" @change="actions.graphChanged()">
+          <option v-for="depth in ui.depths" :key="depth" :value="String(depth)">{{ depth }} 层</option>
         </select></label
       >
-      <label
-        :title="`最多显示 ${displayLimits.maxNodes} 个节点、${displayLimits.maxEdges} 条连线。切换后自动重新查询；未显示不代表没有关系。`"
-        >显示上限
-        <select id="graph-limit" v-model="ui.maxNodes" aria-label="显示上限" @change="actions.graphChanged()">
-          <option v-for="limit in GRAPH_LIMIT_OPTIONS" :key="limit" :value="String(limit)">{{ limit }} 个节点</option>
-        </select></label
-      >
+      <button
+        v-if="state.originalTrace && state.graph?.root !== state.originalTrace.id"
+        type="button"
+        :title="'返回原表：' + state.originalTrace.title"
+        @click="actions.returnToOriginal()"
+      >返回原表</button>
     </div>
-    <div v-if="state.graph" id="graph-status" class="graph-status" role="status" aria-live="polite">
-      <div class="graph-status-summary">
-        <span class="graph-range" title="本次查询设置的追踪范围，不表示实际已展示这么多层。"
-          >{{ state.graph.expanded ? '初始追踪' : '追踪范围' }} <b>{{ state.graph.depth }} 层</b
-          ><span v-if="state.graph.expanded"> · 已展开相邻关系</span></span
-        >
-        <span
-          :title="`本次结果最多保留 ${resultLimits.maxNodes} 个节点、${resultLimits.maxEdges} 条连线，可通过上方“显示上限”调整。`"
-          >本次节点上限 <b>{{ resultLimits.maxNodes }} 个</b></span
-        >
-        <span class="graph-counts"
-          >已显示 <b>{{ state.graph.nodes.length }} 个节点 · {{ state.graph.edges.length }} 条连线</b></span
-        >
-        <span class="graph-result-state" :class="{ 'is-limited': notice }">{{
-          notice ? notice.title : '当前范围已完整显示'
-        }}</span>
-      </div>
-      <div v-if="notice" id="graph-limit-notice" class="graph-limit-notice">
-        <span>{{ notice.detail }}</span><span>{{ notice.hint }}</span>
-      </div>
-      <p class="graph-scope-note">
-        <span v-if="notice">未显示不代表没有关系。 </span
-        >{{ state.graph.approximation ? '表内字段依赖可在右侧详情查看。' : '关系范围以已导入的来源记录为准。' }}
-      </p>
+    <div v-if="!preview && resultNotice" id="graph-status" class="graph-status" role="status" aria-live="polite">
+      <p v-if="state.graph.truncated" id="graph-limit-notice" class="graph-limit-notice">{{ resultNotice }}</p>
+      <span v-else>{{ resultNotice }}</span>
     </div>
     <div class="canvas-wrap">
-      <svg id="graph" role="img" aria-label="血缘关系图，箭头从来源指向目标，节点可单击选择或双击展开">
+      <svg
+        id="graph"
+        role="img"
+        :aria-label="preview ? '一级上下游血缘关系图，箭头从来源指向目标' : '血缘关系图，箭头从来源指向目标，选择节点可查看详情'"
+      >
         <defs>
           <marker
             :id="ui.markerId"
@@ -99,15 +80,14 @@ const resultLimits = computed(() => state.graph?.displayLimits || graphLimits(30
         </defs>
         <g id="graph-content"></g>
       </svg>
-      <div id="graph-empty" class="empty-canvas">
-        <h3>请选择数据对象</h3>
-        <p>指定英文表名后查看上下游，点击右侧字段可查看字段血缘。</p>
+      <div id="graph-empty" class="empty-canvas" role="status" hidden>
+        <h3>正在加载血缘图…</h3>
       </div>
       <div class="canvas-controls">
         <button type="button" id="zoom-in" @click="actions.zoom(0.8)" aria-label="放大">＋</button
         ><button type="button" id="zoom-out" @click="actions.zoom(1.25)" aria-label="缩小">−</button
         ><button type="button" id="fit" @click="actions.fitView()">适应画布</button
-        ><label
+        ><label v-if="!preview"
           ><input
             id="constants"
             v-model="ui.constants"
@@ -116,9 +96,11 @@ const resultLimits = computed(() => state.graph?.displayLimits || graphLimits(30
           />显示常量</label
         >
       </div>
-      <div class="legend">
-        <span><i class="defined"></i>已定义</span><span><i class="external"></i>仅引用</span
-        ><span><i class="constant"></i>常量</span><span>双击节点展开相邻关系；拖动和滚轮可调整画布</span>
+      <div v-if="!preview" class="legend">
+        <span><i class="defined" aria-hidden="true"></i>已定义</span>
+        <span><i class="external" aria-hidden="true"></i>仅引用</span>
+        <span><i class="constant" aria-hidden="true"></i>常量</span>
+        <span>拖动和滚轮可调整画布</span>
       </div>
     </div>
   </section>

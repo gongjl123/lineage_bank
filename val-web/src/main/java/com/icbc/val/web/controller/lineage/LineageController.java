@@ -42,6 +42,7 @@ import com.icbc.val.api.lineage.param.LineageDeleteDocumentsParam;
 import com.icbc.val.api.lineage.param.LineageReassignmentParam;
 import com.icbc.val.api.lineage.param.LineageReassignmentSubmission;
 import com.icbc.val.api.lineage.param.LineageUploadManifestParam;
+import com.icbc.val.api.lineage.param.LineageUploadPart;
 import com.icbc.val.domain.model.lineage.enums.BusinessLine;
 import com.icbc.val.domain.model.lineage.LineageDocumentIds;
 import com.icbc.val.web.audit.annotation.OperationAudit;
@@ -66,7 +67,7 @@ import org.springframework.web.multipart.MultipartFile;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 /** 血缘查询、文档管理和导入任务的 HTTP 入口；统一返回内网 PlainResult，业务处理委托给应用服务。 */
@@ -557,12 +558,12 @@ public class LineageController {
             @PathVariable String id, @RequestParam MultiValueMap<String, MultipartFile> files)
             throws IOException {
         validateUploadGroup(files);
+        List<LineageUploadPart> parts = new ArrayList<>();
         for (var entry : files.entrySet()) {
             MultipartFile file = entry.getValue().get(0);
-            try (InputStream input = file.getInputStream()) {
-                uploads.upload(id, Integer.parseInt(entry.getKey()), input, file.getSize());
-            }
+            parts.add(new LineageUploadPart(Integer.parseInt(entry.getKey()), file::getInputStream, file.getSize()));
         }
+        uploads.uploadBatch(id, parts);
         return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, files.size());
     }
 

@@ -267,6 +267,22 @@ public class LineagePreparationReadIntegrationTest {
     }
 
     @Test
+    public void testBatchReassignmentUsesPreparationBudgetAndRetainsConflicts() throws Exception {
+        var selected = store.snapshot().documents().values().stream()
+                .map(document -> new LineageDocumentSelectionParam(document.id(), document.hash()))
+                .toList();
+        var expected = store.previewReassignment(selected, BusinessLine.STD);
+        assertTrue(expected.conflicts().intValue() > 0);
+        assertTrue(expected.unchanged().intValue() > 0);
+        enable(true);
+        set("readRepository", new LineageReadRepositoryImpl(source, LineageLocalMyBatis.sessions(source),
+                new DataSourceTransactionManager(source), "sqlite", "", "", new LineageReadLimitsDO(2, 65536, 30)));
+        assertEquals(stable(expected), stable(store.previewReassignment(selected, BusinessLine.STD)));
+        assertThrows(com.icbc.val.domain.model.lineage.exception.LineageReadLimitException.class,
+                () -> store.documents("", "", "", 0, 10));
+    }
+
+    @Test
     public void testScopedPreparationsRespectApplicationAndInferredSchema() throws Exception {
         var metadata =
                 new DqcMetadataCatalog(

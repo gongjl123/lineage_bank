@@ -389,4 +389,60 @@ CREATE TABLE lineage_query_record_order (id VARCHAR(255) PRIMARY KEY, ordinal BI
 COMMENT ON TABLE lineage_query_record_order IS '查询记录当前分页顺序；与查询内容在同一发布事务中更新';
 COMMENT ON COLUMN lineage_query_record_order.id IS '查询记录ID，逻辑关联lineage_query_records.id';
 COMMENT ON COLUMN lineage_query_record_order.ordinal IS '本次发布生成的分页序号；只在这张小表中维护顺序变化';
+
+CREATE TABLE lineage_import_batch (
+    id text PRIMARY KEY, submitted bigint NOT NULL, actor text NOT NULL,
+    status text NOT NULL, total integer NOT NULL, error text, application text, summary text
+);
+CREATE INDEX lineage_import_batch_order ON lineage_import_batch(submitted DESC,id);
+CREATE TABLE lineage_import_original (digest text PRIMARY KEY, content bytea NOT NULL);
+CREATE TABLE lineage_import_file (
+    batch text NOT NULL, item integer NOT NULL, name text NOT NULL, size bigint NOT NULL,
+    digest text NOT NULL, application text, scope text, original_schema text, action text,
+    outcome text, doc text, corrected bigint, corrected_by text, PRIMARY KEY(batch,item)
+);
+CREATE INDEX lineage_import_file_doc ON lineage_import_file(doc);
+CREATE TABLE lineage_import_move (
+    job text, source text, name text, digest text, target text, actor text,
+    target_application text, target_schema text, PRIMARY KEY(job,source)
+);
+
+COMMENT ON TABLE lineage_import_batch IS '导入历史批次';
+COMMENT ON COLUMN lineage_import_batch.id IS '批次标识';
+COMMENT ON COLUMN lineage_import_batch.submitted IS '提交时间，毫秒时间戳';
+COMMENT ON COLUMN lineage_import_batch.actor IS '提交人';
+COMMENT ON COLUMN lineage_import_batch.status IS '批次状态';
+COMMENT ON COLUMN lineage_import_batch.total IS '文件总数';
+COMMENT ON COLUMN lineage_import_batch.error IS '失败原因';
+COMMENT ON COLUMN lineage_import_batch.application IS '提交时选择的应用';
+COMMENT ON COLUMN lineage_import_batch.summary IS '批次结果摘要';
+
+COMMENT ON TABLE lineage_import_original IS '按摘要保存的导入原件';
+COMMENT ON COLUMN lineage_import_original.digest IS '文件摘要';
+COMMENT ON COLUMN lineage_import_original.content IS '原件字节内容';
+
+COMMENT ON TABLE lineage_import_file IS '导入批次文件明细';
+COMMENT ON COLUMN lineage_import_file.batch IS '所属批次标识';
+COMMENT ON COLUMN lineage_import_file.item IS '批次内文件序号';
+COMMENT ON COLUMN lineage_import_file.name IS '文件名';
+COMMENT ON COLUMN lineage_import_file.size IS '文件大小，单位为字节';
+COMMENT ON COLUMN lineage_import_file.digest IS '归档原件摘要';
+COMMENT ON COLUMN lineage_import_file.application IS '导入时的应用';
+COMMENT ON COLUMN lineage_import_file.scope IS '导入范围标识';
+COMMENT ON COLUMN lineage_import_file.original_schema IS '导入时的 schema';
+COMMENT ON COLUMN lineage_import_file.action IS '文件处理动作';
+COMMENT ON COLUMN lineage_import_file.outcome IS '文件处理结果';
+COMMENT ON COLUMN lineage_import_file.doc IS '关联的血缘文档标识';
+COMMENT ON COLUMN lineage_import_file.corrected IS '最近一次更正时间，毫秒时间戳';
+COMMENT ON COLUMN lineage_import_file.corrected_by IS '最近一次更正的操作人';
+
+COMMENT ON TABLE lineage_import_move IS '应用更正任务与文档的关联';
+COMMENT ON COLUMN lineage_import_move.job IS '更正任务标识';
+COMMENT ON COLUMN lineage_import_move.source IS '更正前的文档标识';
+COMMENT ON COLUMN lineage_import_move.name IS '文件名';
+COMMENT ON COLUMN lineage_import_move.digest IS '文件摘要';
+COMMENT ON COLUMN lineage_import_move.target IS '更正后的文档标识';
+COMMENT ON COLUMN lineage_import_move.actor IS '更正操作人';
+COMMENT ON COLUMN lineage_import_move.target_application IS '更正目标应用';
+COMMENT ON COLUMN lineage_import_move.target_schema IS '更正目标 schema';
 COMMIT;

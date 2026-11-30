@@ -20,6 +20,17 @@ public class LocalTrialApplication {
         SpringApplication.run(LocalTrialApplication.class, args);
     }
 
+    @Bean
+    public jakarta.servlet.Filter trialIdentity(@Value("${lineage.trial.operator:}") String operator) {
+        return (request, response, chain) -> {
+            if (!operator.isBlank()) {
+                request.setAttribute(com.icbc.val.web.audit.context.AuditRequestAttributes.OPERATOR_ID, operator);
+                request.setAttribute(com.icbc.val.web.audit.context.AuditRequestAttributes.OPERATOR_NAME, operator);
+            }
+            chain.doFilter(request, response);
+        };
+    }
+
     @Bean(name = "primaryDataSource")
     public DataSource source(@Value("${lineage.database.url}") String url) {
         SQLiteDataSource source = new SQLiteDataSource();

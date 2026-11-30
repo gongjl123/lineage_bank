@@ -7,6 +7,7 @@ import com.icbc.val.api.lineage.dto.LineageUploadReceiptDTO;
 import com.icbc.val.api.lineage.dto.LineageUploadSessionDTO;
 
 import com.icbc.val.api.lineage.param.LineageUploadFileParam;
+import com.icbc.val.api.lineage.param.LineageUploadPart;
 import com.icbc.val.domain.model.lineage.enums.BusinessLine;
 import java.io.InputStream;
 import java.util.List;
@@ -26,6 +27,8 @@ public interface LineageUploadService extends AutoCloseable {
      * 上传完成只表示暂存成功，仍需提交任务才能写入血缘业务数据。
      */
     LineageUploadReceiptDTO upload(String id, int index, InputStream input, long declaredLength);
+    /** 按组暂存文件并保存进度，失败时保留本组已经暂存成功的文件。 */
+    void uploadBatch(String id, List<LineageUploadPart> parts);
     /** 将已上传会话提交为异步预校验或正式导入任务。 */
     LineageJobSubmissionDTO submit(String id, boolean dryRun, LineageImportJobService jobs);
     /** 携带同名文件处理选择提交；选择需与预览文件的内容摘要一致。 */

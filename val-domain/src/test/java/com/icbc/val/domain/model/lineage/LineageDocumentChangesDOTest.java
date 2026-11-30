@@ -33,4 +33,28 @@ public class LineageDocumentChangesDOTest {
         Assert.assertThrows(IllegalStateException.class, () -> changes.changedDocuments().get(0));
         Assert.assertEquals(1, reads.get());
     }
+
+    @Test
+    public void testOrdinaryPublicationDefaultsToNoReassignment() {
+        var changes = new LineageDocumentChangesDO(List.of(), List.of());
+        Assert.assertFalse(changes.applicationReassignment());
+    }
+
+    @Test
+    public void testApplicationReassignmentKeepsDeferredDocumentSource() {
+        List<LineageStoredDocumentDO> deferred = new AbstractList<>() {
+            @Override
+            public LineageStoredDocumentDO get(int index) {
+                throw new AssertionError("Moving an application must not read document content");
+            }
+
+            @Override
+            public int size() {
+                return 1;
+            }
+        };
+        var move = new LineageDocumentChangesDO(deferred, List.of(), true);
+        Assert.assertTrue(move.applicationReassignment());
+        Assert.assertSame(deferred, move.changedDocuments());
+    }
 }

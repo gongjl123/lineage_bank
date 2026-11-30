@@ -24,8 +24,8 @@ defineEmits(['choose', 'page']);
       class="asset-candidate"
       @click="$emit('choose', node)"
     >
-      <strong>{{ asset.label(node) }}</strong
-      ><span>应用：{{ node.application || '未记录' }}　schema：{{ node.schema || node.namespace || '未记录' }}</span>
+      <strong>{{ asset.label(node) }}</strong>
+      <span>应用：{{ node.application || '未记录' }}　schema：{{ node.schema || node.namespace || '未记录' }}</span>
     </button>
     <div v-if="resolution.status === 'ambiguous'" class="asset-pager">
       <button

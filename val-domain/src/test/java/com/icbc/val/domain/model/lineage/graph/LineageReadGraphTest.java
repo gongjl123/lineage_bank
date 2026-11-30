@@ -19,6 +19,43 @@ public class LineageReadGraphTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
+    public void testTableSourcesBatchMatchesSnapshotUpstream() {
+        var graph = fixture();
+        var session = new Session(graph);
+        var reads = new LineageReadGraph(session, false);
+        var ids = List.of("table:S.A", "table:S.B");
+        var sources = reads.tableSources(ids);
+        Assert.assertEquals(1, session.adjacencyCalls);
+        Assert.assertEquals(2, session.maxBatch);
+        Assert.assertTrue(sources.get("table:S.B").contains("table:S.B"));
+        for (String id : ids) {
+            var actual = new TreeSet<>(sources.get(id));
+            actual.remove(id);
+            Assert.assertEquals(graph.directNodeIds(id, "upstream"), List.copyOf(actual));
+        }
+    }
+
+    @Test
+    public void testTableSourcesReusesPreviouslyLoadedUpstream() {
+        var session = new Session(fixture());
+        var reads = new LineageReadGraph(session, false);
+        var first = reads.tableSources(List.of("table:S.A", "table:S.A"));
+        Assert.assertEquals(1, session.maxBatch);
+        Assert.assertEquals(Set.of("table:S.A"), first.keySet());
+        Assert.assertEquals(Set.of("table:S.C"), Set.copyOf(first.get("table:S.A")));
+        Assert.assertEquals(first, reads.tableSources(List.of("table:S.A")));
+        Assert.assertEquals(1, session.adjacencyCalls);
+    }
+
+    @Test
+    public void testTableSourcesEmptySelectionAvoidsAdjacencyQuery() {
+        var session = new Session(fixture());
+        var reads = new LineageReadGraph(session, false);
+        Assert.assertTrue(reads.tableSources(List.of()).isEmpty());
+        Assert.assertEquals(0, session.adjacencyCalls);
+    }
+
+    @Test
     public void testSessionDisplaysFallbackNames() {
         var catalog = new com.icbc.val.domain.model.lineage.catalog.DqcMetadataCatalog(true,
                 List.of(new com.icbc.val.domain.model.lineage.catalog.DqcTable("1", "APP", "S", "A", "账户", "", "Y")), List.of());

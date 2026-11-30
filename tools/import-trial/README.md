@@ -6,7 +6,22 @@
 
 双击[打开全量验收.cmd](打开全量验收.cmd)进入[本机验收页](http://127.0.0.1:8790/)。此入口使用本地 Ubuntu 虚拟机中的 openGauss、`regulation.lineage_manual_test` 和按需查询，Java 最大堆为 2 GiB。点击「新建导入」，选「FSIS」后提交自己的 EAST、YBT 文件。重开同一入口可以继续查看该库的批次和下载原件。启动前请打开数据库虚拟机，并确保 Python 环境有 `psycopg`。
 
-页面服务监听 8790，Java 引擎监听 8791。批次和原件由手工验收 schema 中的 `trial_*` 表保存。Gauss 试用归档与正式任务的数据库提交同步，下载时每次读取最多 1 MiB。引擎日志在 `var/import-management-gauss-manual/engine.log`。
+页面服务监听 8790，Java 引擎监听 8791。批次和原件由手工验收 schema 中的 `lineage_import_*` 表保存。Gauss 试用归档与正式任务的数据库提交同步，下载时每次读取最多 1 MiB。引擎日志在 `var/import-management-gauss-manual/engine.log`。
+
+### 导入记录表与旧库升级
+
+| 旧验收表 | 当前表名 | 用途 |
+| --- | --- | --- |
+| `trial_batch` | `lineage_import_batch` | 导入记录主表，一批一条 |
+| `trial_file` | `lineage_import_file` | 批次文件明细，`batch` 关联主表 `id` |
+| `trial_original` | `lineage_import_original` | 按摘要去重的原件字节 |
+| `trial_move` | `lineage_import_move` | 更正任务进行中的文档关联 |
+
+升级脚本移除旧试用配置表 `trial_operator` 或 `lineage_import_operator`。正式导入时，批次的 `actor` 保存当时的导入人。更正任务在 `lineage_import_move.actor` 暂存更正人，成功后写入文件明细的 `corrected_by`。SQLite 试用参数 `--operator` 通过本地请求传递模拟账号。
+
+首次启动或升级使用 [openGauss 脚本](../../deploy/lineage-import-history-gauss.sql) 或 [SQLite 脚本](lineage-import-history-sqlite.sql)。已有库先备份、等待任务结束，停止使用同一库的旧验收服务，再用新版完整启动器启动；不要仅刷新页面或用 `--history-only` 做升级。两种启动器均在事务内原地升级四张业务表。同一张表的新旧名称同时存在时中止并回滚，请先人工核对。SQLite 升级必须走 `initialize_history`，不要对旧库直接执行建表脚本。openGauss 手工执行需选定验收 schema，整份脚本放在同一事务。表名调整不改变 HTTP 接口，也不修改 Java 血缘库版本或前端包。
+
+表名升级回归：`python tools/import-trial/check-history-table-rename.py --gauss`。SQLite 使用临时文件，openGauss 使用回滚的隔离 schema，均不写入手工验收库。
 
 ### DQC 中文名和湖表映射的实时查询对照
 
@@ -34,9 +49,9 @@ python tools/import-trial/launch.py --jdk 'C:/Program Files/Java/jdk-17'
 
 在浏览器打开 `http://127.0.0.1:8786/`，点击「新建导入」，选「客户信息系统」，上传本目录的「客户主表.json」。也可从 `/sample.json` 下载这份样例。再次提交相同文件可查看重复跳过。试用目录包含客户信息、账务和支付三个应用，均配置 CUSTOMER schema。
 
-页面和 Java 引擎仅监听本机。SQLite 保存正式任务的导入人、时间、文件清单和按 SHA-256 去重的原件，默认目录是 `var/import-management-trial`。重启时使用同一目录即可继续查看记录。新记录使用启动服务的系统账号。验证多人操作时，可在重新启动同一试用库时指定 `--operator 张三` 或 `--operator 李四`。已有记录保留原经办人。下载 ZIP 按 64 KiB 分块读取原件并输出，压缩包的目录随文件数增长。
+页面和 Java 引擎仅监听本机。SQLite 保存正式任务的导入人、时间、文件清单和按 SHA-256 去重的原件，默认目录是 `var/import-management-trial`。重启时使用同一目录即可继续查看记录。本地直接启动时，经办人显示「未记录」。验证多人操作时，可在重新启动同一试用库时指定 `--operator 张三` 或 `--operator 李四`。已有记录保留原经办人。下载 ZIP 按 1 MiB 分块读取原件并输出，压缩包的目录随文件数增长。
 
-内网接入时需在正式 Java 服务与业务数据库中实现历史接口，接入登录用户和下载权限。试用库的触发器依赖本地引擎共享记录格式。归属更正沿用 Java 服务的冲突检查、令牌确认和任务执行。
+管理页的历史、明细、更正候选文档和原件下载都请求 Java 引擎。内网沿用宿主登录拦截器，部署步骤见[Java 导入历史接入](../../docs/导入管理试用需求与验收.md#java-导入历史接入)。
 
 浏览器回归脚本使用独立验证实例。启动参数为 `--home var/import-management-check --port 8788 --engine-port 8789`，运行 `node tools/import-trial/check-browser.cjs`。脚本会在该验证实例创建新的批次。 失败归档、预校验和重复确认的接口验收运行 `python tools/import-trial/check-boundaries.py`。
 

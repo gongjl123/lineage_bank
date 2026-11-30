@@ -2,7 +2,8 @@
 import '@/assets/styles/lineage-components.scss';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import AssetResolution from '@/components/Lineage/assetResolution.vue';
-import { getLineageSummary } from '@/api/knowledgeManagement/lineageView/lineage.js';
+import TableGraphView from '@/components/Lineage/tableGraphView.vue';
+import { getLineageSummary } from '@/api/lineageView/lineage.js';
 import LineageResponse from '@/utils/lineage/services/response.js';
 import { createLineageConsistency } from '@/utils/lineage/services/consistency.js';
 const client = createLineageConsistency();
@@ -36,17 +37,14 @@ const summary = ref(null);
 let identity = {};
 let revision = 0;
 let pending;
-const counts = computed(() =>
-  summary.value
-    ? [
-        summary.value.has_lineage ? '有血缘' : '暂无直接关系',
-        '直接上游 ' + summary.value.upstream_count + ' 张表',
-        '直接下游 ' + summary.value.downstream_count + ' 张表',
-        '直接关系 ' + summary.value.direct_relation_count + ' 条',
-      ]
-    : [],
-);
 let requestedInput = [];
+const candidateOffset = ref(null);
+const graphIdentity = computed(() => {
+  if (resolution.value?.status !== 'unique' || !resolution.value.selected?.id) {
+    return null;
+  }
+  return { node_id: resolution.value.selected.id, view: props.view };
+});
 function currentInput() {
   return [props.tableName, props.belongApp, props.schema, props.nodeId, props.view];
 }
@@ -92,6 +90,9 @@ async function query(next = identity, offset = null) {
       return;
     }
     resolution.value = result.resolution;
+    if (result.resolution.status === 'ambiguous') {
+      candidateOffset.value = result.resolution.offset;
+    }
     message.value = '';
     if (result.resolution.status !== 'unique' || !result.data) {
       return;
@@ -107,6 +108,7 @@ async function query(next = identity, offset = null) {
   }
 }
 function refresh() {
+  candidateOffset.value = null;
   return query({
     table_name: props.tableName.trim(),
     belong_app: props.belongApp.trim(),
@@ -130,12 +132,6 @@ defineExpose({
 
 <template>
   <section id="asset-summary" class="lineage-feature asset-panel" aria-label="血缘摘要">
-    <!-- <div class="asset-summary-heading">
-      <div>
-        <h2 id="asset-summary-title">血缘摘要</h2>
-        <p class="asset-summary-note">展示当前表的直接上下游关系。</p>
-      </div>
-    </div> -->
     <p id="asset-message" role="status" aria-live="polite" :class="{ error: failed }">{{ message }}</p>
     <div id="asset-candidates" :hidden="!resolution || resolution.status === 'unique'">
       <AssetResolution
@@ -144,8 +140,17 @@ defineExpose({
         @page="query(identity, $event)"
       />
     </div>
-    <div id="asset-summary-counts" class="asset-summary-counts" :hidden="!summary">
-      <span v-for="(text, index) in counts" :key="index" :class="{ 'has-lineage': text === '有血缘' }">{{ text }}</span>
-    </div>
+    <TableGraphView
+      v-if="summary && graphIdentity"
+      :key="revision"
+      :identity="graphIdentity"
+      :reader="client"
+      height="clamp(250px, 32vw, 360px)"
+      preview
+      @error="emit('error', $event)"
+    />
+    <button v-if="summary && candidateOffset !== null" type="button" @click="query({ ...identity, node_id: '' }, candidateOffset)">
+      重新选择同名表
+    </button>
   </section>
 </template>

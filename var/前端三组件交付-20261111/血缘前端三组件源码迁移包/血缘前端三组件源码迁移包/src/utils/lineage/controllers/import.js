@@ -1,4 +1,5 @@
 import LineageResponse from '@/utils/lineage/services/response.js';
+import { waitForNextJobPoll } from '@/utils/lineage/services/job-polling.js';
 import {
   getImportLimits,
   getMetadata,
@@ -37,7 +38,8 @@ function pendingUploadGroups(files) {
 }
 
 export class LineageImportController {
-  constructor(root) {
+  constructor(root, applicationOnly = false) {
+    this.applicationOnly = applicationOnly;
     this.files = [];
     this.hasSelection = false;
     this.fileReadError = '';
@@ -118,7 +120,11 @@ export class LineageImportController {
     this.byId('import-errors').onclick = () => this.downloadErrors();
     try {
       this.limits = initialData?.limits ?? (await this.request(getImportLimits));
-      await this.loadMetadata(initialData?.metadata, initialData?.applications, initialData?.lines);
+      this.metadata = initialData?.metadata;
+      if (!this.applicationOnly && !this.metadata) {
+        this.metadata = await this.request(getMetadata);
+      }
+      await this.loadScopeOptions(initialData?.applications, initialData?.lines);
       this.byId('import-limits').textContent =
         '每批最多 ' +
         this.limits.max_files +
@@ -188,11 +194,13 @@ export class LineageImportController {
       this.byId('import-files').disabled = this.busy || ((this.pendingUpload() || this.hasSelection) && !!this.selectionError());
     }
   }
-  async loadMetadata(metadata, applications, lines) {
-    this.metadata = metadata ?? (await this.request(getMetadata));
+  get applicationMode() {
+    return this.applicationOnly || this.metadata?.enabled;
+  }
+  async loadScopeOptions(applications, lines) {
     const select = this.byId('import-line');
     const previous = select.value;
-    if (this.metadata.enabled) {
+    if (this.applicationMode) {
       const availableApplications = applications ?? (await this.request(getApplications));
       this.applications = availableApplications;
       this.byId('import-application-label').textContent = '导入所属应用';
@@ -219,7 +227,7 @@ export class LineageImportController {
     }
     const help = this.byId('import-application-help');
     if (help) {
-      help.hidden = !this.metadata.enabled || this.applications.length > 0;
+      help.hidden = !this.applicationMode || this.applications.length > 0;
       help.textContent = help.hidden ? '' : this.scopeError();
     }
     select.disabled = this.busy || !!this.session;
@@ -228,7 +236,7 @@ export class LineageImportController {
     if (this.byId('import-line').value) {
       return '';
     }
-    if (!this.metadata?.enabled) {
+    if (!this.applicationMode) {
       return '请选择这些文件所属的条线。';
     }
     return this.applications?.length === 0
@@ -665,7 +673,12 @@ export class LineageImportController {
       size: f.size,
       last_modified: f.size === 0 ? 0 : f.lastModified,
     }));
-    const sameScope = this.metadata?.enabled
+    let freshMetadata;
+    if (this.applicationOnly && !this.metadata) {
+      freshMetadata = await this.request(getMetadata);
+      this.metadata = freshMetadata;
+    }
+    const sameScope = this.applicationMode
       ? this.session?.application === line && this.session?.catalog_version === this.metadata.version
       : this.session?.line === line;
     const reusable =
@@ -683,14 +696,15 @@ export class LineageImportController {
       throw new Error('目录或文件范围已变化，请重新选择原文件后校验；已暂存文件仍保留。');
     }
     // 新批次使用最新已发布目录；已暂存的同一批次继续保留原来的目录版本。
-    if (this.metadata?.enabled) {
-      await this.loadMetadata();
+    if (this.applicationMode) {
+      this.metadata = freshMetadata ?? (await this.request(getMetadata));
+      await this.loadScopeOptions();
       const refreshedScopeError = this.scopeError();
       if (refreshedScopeError) {
         throw new Error(refreshedScopeError);
       }
     }
-    const scope = this.metadata?.enabled
+    const scope = this.applicationMode
       ? {
           application: line,
           catalog_version: this.metadata.version,
@@ -710,7 +724,7 @@ export class LineageImportController {
           documents: manifest,
           ...scope,
         },
-        this.metadata?.enabled
+        this.applicationMode
           ? {}
           : {
               line,
@@ -1014,7 +1028,7 @@ export class LineageImportController {
       if (job.status === 'succeeded') {
         return this.showJobSuccess(job);
       }
-      await new Promise((resolve) => setTimeout(resolve, 7500));
+      await waitForNextJobPoll();
     }
   }
   showError(error) {

@@ -4,6 +4,8 @@ export function createViewerState() {
   const state = shallowReactive({
     selected: null,
     graph: null,
+    graphReady: false,
+    originalTrace: null,
     direction: 'both',
     lineageView: 'mapped',
     scopeLabels: new Map(),
@@ -11,7 +13,6 @@ export function createViewerState() {
   const ui = reactive({
     depth: '1',
     depths: [1, 2, 3, 5, 10, 15],
-    maxNodes: '300',
     constants: false,
     graphTitle: '血缘关系图',
     graphTooltip: '',

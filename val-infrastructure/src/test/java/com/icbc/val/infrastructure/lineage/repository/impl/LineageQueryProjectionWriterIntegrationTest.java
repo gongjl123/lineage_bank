@@ -19,6 +19,48 @@ import static org.junit.Assert.*;
 
 public class LineageQueryProjectionWriterIntegrationTest extends QueryProjectionFixture {
     @Test
+    public void testApplicationMovePreservesMatchingRowsAndRepairsChangedProjection() throws Exception {
+        publish();
+        var tables = List.of("query_nodes", "query_aliases", "query_edges");
+        for (String table : tables) {
+            execute("CREATE TABLE expected_" + table + " AS SELECT * FROM " + table);
+            assertTrue(countRows(table) > 0);
+        }
+        execute("UPDATE query_aliases SET canonical='stale' WHERE id=(SELECT min(id) FROM query_aliases)");
+        execute("DELETE FROM query_nodes WHERE id=(SELECT min(id) FROM query_nodes)");
+        execute("INSERT INTO query_aliases VALUES ('obsolete','gone')");
+        execute("CREATE TRIGGER preserve_edges BEFORE DELETE ON query_edges BEGIN SELECT RAISE(ABORT,'unchanged edge rewritten'); END");
+        var lease = repository.acquireWrite("move", 120000);
+        try {
+            var previous = repository.revision();
+            var changes = new LineageDocumentChangesDO(List.of(), List.of(), true);
+            execute("CREATE TRIGGER fail_alias BEFORE INSERT ON query_aliases BEGIN SELECT RAISE(ABORT,'interrupt move'); END");
+            assertThrows(com.icbc.val.common.exception.LineageStorageException.class,
+                    () -> repository.applyChanges(changes, raw, ignored -> {}, lease, previous, mapped, () -> {}));
+            assertEquals(previous, repository.revision());
+            assertEquals(1, countRows("query_aliases WHERE id='obsolete'"));
+            assertEquals(countRows("expected_query_nodes") - 1, countRows("query_nodes"));
+            execute("DROP TRIGGER fail_alias");
+            var next = repository.applyChanges(changes, raw, ignored -> {}, lease, previous, mapped, () -> {});
+            assertTrue(next.revision() > previous.revision());
+            for (String table : tables) {
+                assertEquals(0, countRows("(SELECT * FROM " + table + " EXCEPT SELECT * FROM expected_" + table + ")"));
+                assertEquals(0, countRows("(SELECT * FROM expected_" + table + " EXCEPT SELECT * FROM " + table + ")"));
+            }
+        } finally {
+            repository.releaseWrite(lease);
+        }
+    }
+
+    private long countRows(String relation) throws Exception {
+        try (var connection = source.getConnection(); var statement = connection.createStatement();
+                var rows = statement.executeQuery("SELECT count(*) FROM " + relation)) {
+            assertTrue(rows.next());
+            return rows.getLong(1);
+        }
+    }
+
+    @Test
     public void testBoundedReadsMatchGlobalMappingAndDoNotUseOriginalPayloads() throws Exception {
         var reads = reader(10000, 16 * 1024 * 1024);
         assertThrows(LineageReadProjectionException.class, () -> reads.read(null, s -> s.mapped()));

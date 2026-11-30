@@ -6,6 +6,8 @@ import { LineageImportController } from '@/utils/lineage/controllers/import.js';
 import ImportDialog from '@/components/Lineage/importDialog.vue';
 const props = defineProps({
   standalone: Boolean,
+  initializeOnOpen: Boolean,
+  applicationOnly: Boolean,
   showHistory: Boolean,
   initialData: {
     type: Object,
@@ -25,7 +27,13 @@ const root = ref(null);
 const context = createImportState();
 provide(importKey, context);
 let controller;
-let initialization = Promise.resolve();
+let initialization;
+function initialize() {
+  if (controller && !initialization) {
+    initialization = controller.init(props.initialData);
+  }
+  return initialization;
+}
 function run(action) {
   return async (...args) => {
     try {
@@ -42,11 +50,11 @@ const close = () => {
   }
 };
 const open = run(async () => {
-  await initialization;
+  await initialize();
   if (!root.value || !controller) {
     return;
   }
-  if (!controller.metadata?.enabled && props.defaultApplication && !controller.session && !controller.busy) {
+  if (!controller.applicationMode && props.defaultApplication && !controller.session && !controller.busy) {
     root.value.querySelector('#import-line').value = props.defaultApplication;
   }
   if (!props.standalone) {
@@ -59,10 +67,12 @@ Object.assign(context.actions, {
   importFiles: run(() => controller.start(false)),
 });
 onMounted(() => {
-  controller = new LineageImportController(root.value);
+  controller = new LineageImportController(root.value, props.applicationOnly);
   controller.onSubmitted = (id) => emit('submitted', id);
   controller.onFinished = (id) => emit('finished', id);
-  initialization = controller.init(props.initialData);
+  if (props.standalone || !props.initializeOnOpen) {
+    initialize();
+  }
 });
 onBeforeUnmount(() => {
   controller?.dispose();
@@ -71,14 +81,16 @@ onBeforeUnmount(() => {
 defineExpose({
   open,
   close,
-  ready: () => initialization,
+  ready: async () => initialize(),
   isBusy: () => Boolean(controller?.busy),
 });
 </script>
 
 <template>
   <div ref="root" class="lineage-feature" :class="standalone ? 'import-page' : 'lineage-import-control'">
-    <button type="button" v-if="!standalone" id="import-open" class="primary" @click="open">{{ buttonText }}</button>
+    <slot v-if="!standalone" name="trigger" :open="open">
+      <button type="button" id="import-open" class="primary" @click="open">{{ buttonText }}</button>
+    </slot>
     <ImportDialog :standalone="standalone" :show-history="showHistory" />
   </div>
 </template>

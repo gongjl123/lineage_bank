@@ -9,6 +9,7 @@ import com.icbc.val.app.api.impl.lineage.converter.LineageJobResultPersistence;
 
 import com.icbc.val.api.lineage.LineageImportJobNotFoundException;
 import com.icbc.val.api.lineage.LineageImportJobService;
+import com.icbc.val.api.lineage.LineageImportActor;
 import com.icbc.val.api.lineage.param.LineageDocumentSelectionParam;
 import com.icbc.val.common.error.LineageErrorCode;
 import com.icbc.val.common.exception.LineageBizException;
@@ -64,6 +65,7 @@ public class LineageImportJobServiceImpl implements LineageImportJobService {
     private final LineageServiceImpl store;
     private final LineageRepository repository;
     private final SharedFiles files;
+    private final LineageImportActor actor;
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor(
                     runnable -> {
@@ -77,8 +79,13 @@ public class LineageImportJobServiceImpl implements LineageImportJobService {
     private volatile boolean closed;
     private boolean working;
 
-    @Autowired
     public LineageImportJobServiceImpl(LineageServiceImpl store) {
+        this(store, () -> LineageImportActor.UNKNOWN);
+    }
+
+    @Autowired
+    public LineageImportJobServiceImpl(LineageServiceImpl store, LineageImportActor actor) {
+        this.actor = actor;
         this.store = store;
         this.repository =
                 Objects.requireNonNull(store.repository(), "A durable job repository is required");
@@ -179,6 +186,8 @@ public class LineageImportJobServiceImpl implements LineageImportJobService {
                     result(
                             "documents",
                             selection,
+                            "actor",
+                            preparing.data().get("actor"),
                             "line",
                             line,
                             APPLICATION_KEY,
@@ -239,6 +248,7 @@ public class LineageImportJobServiceImpl implements LineageImportJobService {
                         now,
                         WORKER_TOKEN_KEY,
                         "");
+        data.put("actor", actor.current());
         LineageSharedRecordDO record =
                 repository.createSharedRecord(
                         "jobs", id, data, true, 0, new LineageSharedRecordLimitsDO(86400000, 1, 0));
@@ -301,6 +311,14 @@ public class LineageImportJobServiceImpl implements LineageImportJobService {
                             publicFailure(failure),
                             FINISHED_AT_KEY,
                             System.currentTimeMillis()));
+            if (failure instanceof LineageDataValidationException invalid) {
+                List<String> filenames = failedFiles(invalid);
+                data.put("issues", invalid.getIssues());
+                data.put("failed_files", filenames);
+                if (!filenames.isEmpty()) {
+                    data.put(FILENAME_KEY, filenames.get(0));
+                }
+            }
             repository.updateSharedRecord(record, data, false, 0, 86400000);
             try {
                 files.deleteTask(id);

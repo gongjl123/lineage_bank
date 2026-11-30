@@ -76,7 +76,7 @@ abstract class LineageControllerFixture {
                         new DruidValueLineageDecider(),
                         TableNameMapper.empty(),
                         NameDictionary.empty());
-        jobs = new LineageImportJobServiceImpl(store);
+        jobs = new LineageImportJobServiceImpl(store, new com.icbc.val.web.audit.context.LineageRequestActor());
         uploads = new LineageUploadServiceImpl(1, 2, 3, 3600, repository, jobs);
         controller =
                 new LineageController(store, jobs, uploads, new LineageQueryServiceImpl(store));

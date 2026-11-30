@@ -11,6 +11,8 @@ public interface AssetLineageQueryService {
     /** 按英文表名及可选应用/schema 查找候选；同名表不自动任选一张。 */
     AssetLineageResolutionDTO resolve(AssetLineagePageParam param);
 
+    AssetUpstreamTablesDTO upstreamTables(String application, String tableName, int maxTables);
+
     /** 身份唯一后返回直接上下游摘要；未匹配或多候选时返回解析状态。 */
     AssetLineageResultDTO<AssetLineageSummaryDTO> summary(AssetLineagePageParam param);
 

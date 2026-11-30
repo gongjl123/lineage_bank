@@ -6,19 +6,23 @@
 
 ```text
 examples/
-  LineageSummaryPage.vue          血缘摘要独立页面
-  LineageImportPage.vue           导入独立页面
-  LineageDetailPage.vue           血缘详情独立页面
+  importManagementPage.vue        导入管理页（复用新建导入按钮）
+  newImportButtonExample.vue      将按钮单独接入宿主工具栏
+  lineageSummaryPage.vue          血缘摘要独立页面
+  lineageImportPage.vue           导入独立页面
+  lineageDetailPage.vue           血缘详情独立页面
 src/
   components/Lineage/
     lineageSummary.vue            摘要组件
+    tableGraphView.vue            摘要和详情共用的血缘图视图
     lineageImport.vue             导入组件
+    newImportButton.vue           新建导入按钮及弹窗入口
     lineageTableViewer.vue        详情组件
     importDialog.vue              导入内部表单
     graphPanel.vue                详情图谱
     graphFinder.vue               图内查找
     assetResolution.vue           同名候选展示
-    index.js                     三个组件导出
+    index.js                     三个业务组件及新建导入按钮导出
   api/lineageView/lineage.js  每个接口一个具名函数，调用宿主统一 request
   assets/styles/lineage-components.scss          限定在组件内的 SCSS 样式
   api/knowledgeManagement/lineageView/lineage.js  旧导入路径的具名接口转发
@@ -40,17 +44,19 @@ src/
 
 三个示例各自只引入对应组件：
 
-- LineageSummaryPage.vue 引用 @/components/Lineage/lineageSummary.vue。
-- LineageImportPage.vue 引用 @/components/Lineage/lineageImport.vue。
-- LineageDetailPage.vue 引用 @/components/Lineage/lineageTableViewer.vue。
+- lineageSummaryPage.vue 引用 @/components/Lineage/lineageSummary.vue。
+- lineageImportPage.vue 引用 @/components/Lineage/lineageImport.vue。
+- lineageDetailPage.vue 引用 @/components/Lineage/lineageTableViewer.vue。
 
 组件还依赖 api、assets/styles 和 utils/lineage 下的文件，不能只复制 .vue 文件。三个页面可以分别挂载，不依赖另一个页面先运行；参数变化只更新当前页面。
 
 examples 是可选的接入示例，不是另起一套应用：摘要示例接收宿主传入的 tableName、belongApp、schema 等参数；详情示例在宿主路由下读取 $route.query，无路由的独立挂载则接收 props。不包含测试用的输入栏和查询按钮；未传入英文表名时不发起查询，详情会显示缺参提示。导入示例展示独立导入表单。宿主已有对应业务页面时，可直接在自己的页面引用组件，不必复制 examples。
 
+详情页最多查询 1000 个节点、5000 条连线。“最多追踪”表示层数上限，不是实际层数。结果完整时提示已全部展示，超出层级时提示有关系未展示。摘要只查一级上下游，最多 1000 个节点、1000 条连线。
+
 ### 从摘要进入详情路由
 
-宿主现有的“查询血缘详情”按钮通过摘要组件 ref.getDetailParams() 取得当前表信息，再使用宿主 router 跳转。lineageSummary.vue 和 LineageSummaryPage.vue 均提供此方法；只返回新的普通对象，不触发查询、跳转或修改组件状态。未加载完成、请求失败、未找到表、同名候选尚未确认或输入条件已变化时返回 null，宿主应提示先完成摘要查询/选表，不能继续使用上一次表信息。
+宿主现有的“查询血缘详情”按钮通过摘要组件 ref.getDetailParams() 取得当前表信息，再使用宿主 router 跳转。lineageSummary.vue 和 lineageSummaryPage.vue 均提供此方法；只返回新的普通对象，不触发查询、跳转或修改组件状态。未加载完成、请求失败、未找到表、同名候选尚未确认或输入条件已变化时返回 null，宿主应提示先完成摘要查询/选表，不能继续使用上一次表信息。
 
 ```vue
 <script setup>
@@ -82,7 +88,7 @@ function openLineageDetail() {
 </template>
 ```
 
-以上按钮放在宿主资产页面；迁移包组件和 examples 不自带跳转按钮。宿主将已有 `/knowledgeManagement/dataAssetLibrary/lineageView` 路由的 component 指向复制后的 `LineageDetailPage.vue`；若配置在子路由中，按宿主已有父路径填写相对路径，不重复添加路由。本例沿用图片中的 `lineageView` 拼写。
+以上按钮放在宿主资产页面；迁移包组件和 examples 不自带跳转按钮。宿主将已有 `/knowledgeManagement/dataAssetLibrary/lineageView` 路由的 component 指向复制后的 `lineageDetailPage.vue`；若配置在子路由中，按宿主已有父路径填写相对路径，不重复添加路由。本例沿用图片中的 `lineageView` 拼写。
 
 | 地址参数 | 取值及用途 |
 | --- | --- |
@@ -94,7 +100,7 @@ function openLineageDetail() {
 
 交给 router 的 query 自动编码特殊字符，无需手工拼接 URL 或再次 encodeURIComponent。摘要取值只包含上述五个表身份字段，不携带 SQL、图谱结果或原始 JSON。
 
-`LineageDetailPage.vue` 复用宿主 Vue Router 注入的 `$route`，响应式读取 query，支持图片中的 `#/…/lineageView?embed=1&tableName=…&nodeId=…`。不读取 window.location.search，不新增路由依赖或监听器。路由存在时完全以 query 为准，不用旧 props 补齐缺少的 nodeId；无路由时仍可通过 props 独立验证。地址参数变化会刷新当前图谱，直接打开或刷新详情地址也能独立查询。重复参数、非法 view、缺少表名会显示提示并停止查询；只传表名的旧地址仍支持同名候选选择。
+`lineageDetailPage.vue` 复用宿主 Vue Router 注入的 `$route`，响应式读取 query，支持图片中的 `#/…/lineageView?embed=1&tableName=…&nodeId=…`。不读取 window.location.search，不新增路由依赖或监听器。路由存在时完全以 query 为准，不用旧 props 补齐缺少的 nodeId；无路由时仍可通过 props 独立验证。地址参数变化会刷新当前图谱，直接打开或刷新详情地址也能独立查询。重复参数、非法 view、缺少表名会显示提示并停止查询；只传表名的旧地址仍支持同名候选选择。
 
 有效 nodeId 会限定到摘要确认的具体表，不重复要求选择同名表。详情仍调用 resolve 复核标识再加载图谱；数据已删除或标识与当前条件不符时显示后端提示，不自动切换到其他同名表。后端现有接口已支持，无需修改接口或数据库。
 
@@ -114,17 +120,31 @@ function openLineageDetail() {
 
 standalone 显示独立表单，不传则显示导入按钮及弹框。保留 button-text、default-application、ref.open()、close()、ready() 和 isBusy()；default-application 仅用于后端关闭应用元数据时的兼容模式。
 
-LineageImportPage.vue 是独立导入页面，无需宿主或其他血缘页面传入业务参数。页面在 onMounted 中调用 getImportLimits、getMetadata 和 getApplications，通过统一 API 文件请求 /import-limits、/catalogs/metadata、/catalogs/applications；兼容模式改为读取 /lines。读取成功后，将 limits、metadata、applications、lines 作为 initialData 传给 LineageImport，子组件复用这份初始数据，不重复请求。初始化失败时本页显示错误并提供“重新加载”，离开页面取消尚未完成的初始化请求。
+导入管理页使用 `NewImportButton`。按钮也可在内网现有页面单独挂载，无需复制管理页；组件、可选事件和宿主自定义按钮示例见[新建导入按钮接入说明](新建导入按钮接入.md)。需要自动识别旧条线模式的宿主可沿用 `LineageImport` 的默认配置。
+
+点击导入记录的「文件明细」打开弹框。弹框内可搜索、勾选、下载和翻页，点击「关闭明细」或按 Esc 返回批次列表。
+
+导入管理的批次列表与文件明细接口接收 `page`（从 1 开始）和 `pageSize`，服务端按该窗口返回 `rows`，`total` 为筛选后的总条数。页面默认 10 条，支持 10、20、30、40、50、100 条。旧调用省略 `pageSize` 时试用服务仍返回每页 20 条。
+
+整批应用更正受理后在批次行跟踪进度。同一浏览器使用 localStorage 保存批次和任务编号，刷新时查询列表中对应的原任务。进度查询失败时可重查，执行失败时由经办人重新预检并确认。宿主接入时一并合并 `src/utils/lineage/services/batch-corrections.js`。
+
+lineageImportPage.vue 是独立导入页面，无需宿主或其他血缘页面传入业务参数。页面在 onMounted 中调用 getImportLimits、getMetadata 和 getApplications，通过统一 API 文件请求 /import-limits、/catalogs/metadata、/catalogs/applications；兼容模式改为读取 /lines。读取成功后，将 limits、metadata、applications、lines 作为 initialData 传给 LineageImport，子组件复用这份初始数据，不重复请求。初始化失败时本页显示错误并提供“重新加载”，离开页面取消尚未完成的初始化请求。
 
 importOptions 中的 defaultApplication 只是默认选中值，初始为空，与 applications 下拉选项数组不同；列表加载成功后仍由用户选择本批次所属应用。直接引用 LineageImport 时可选传入 initial-data，未传时组件继续独立读取配置。页面加载时自动读取应用选项。创建新批次时会读取最新目录和应用。导入完成只显示本页结果，不触发摘要、详情或其他页面查询，也不跳转页面。
 
 ### 摘要
 
-只调用 /asset-lineage/summary，自行完成表名定位、同名候选分页/选择、直接上下游和关系数量展示。没有“查看完整血缘”按钮，也不提供 viewer-url、open-lineage、resolved 等页面联动接口。新增只读取值方法 getDetailParams()，由宿主自行决定是否将表标识用于详情路由。
+摘要根据 `/asset-lineage/summary` 返回的节点 ID 调用 `/graph`，直接展示详情页使用的血缘图。摘要展示当前表的一级上下游节点和连线，支持拖动、缩放及适应画布。完整详情页提供方向和层级切换、字段列表及连线依据。表名命中多个对象时，可按所属应用和 schema 选择或重新选择。宿主也可以传入 `node-id` 定位。图中同名表分别保留，节点提示显示表名、所属应用和 schema。宿主可用 `getDetailParams()` 取得当前选表的详情路由参数。
 
 ### 详情
 
-自行按英文表名定位目标和处理同名候选，独立加载表/字段图谱、方向、层级、图内查找、缩放/拖动/展开、字段与关系依据。不需要摘要先解析表名，也不读取导入页状态。
+自行按英文表名定位目标和处理同名候选，支持表/字段图谱、方向、层级、图内查找、缩放与拖动。选中节点只查看详情，不会往图中追加关系。选中其他表后，点击右侧“查看该表血缘”，以该表为起点，按当前层级重新展示上下游。不需要摘要先解析表名，也不读取导入页状态。
+
+切到其他表或字段后，图上方的“返回原表”可以直接回到进入详情时定位的表，并恢复离开时的追踪方向、层级和“显示常量”设置。连续切换多次也不需要逐级返回。宿主重新指定表或选定同名候选后，以新定位的表为原表。
+
+表的对象详情不展示表内字段依赖条数或单独入口。需要核查某个字段时，从字段目录选择该字段，查看其来源与加工详情；有自身引用的字段仍可查看对应依据。
+
+字段加工明细默认收起。展开“查看来源与加工详情”后沿用记录的 `sources` 和 `transform_logic` 结构，保留原路径、表达式、SQL，以及每个条件的关联类型和表别名。不再重复展示卡片上的目标字段、文档及序号；省略记录内部 ID、无内容的项与相同的映射前后来源。仅调整前端展示，不修改接口或原始记录，也不额外请求图谱。
 
 摘要和详情分别接受 table-name、可选 belong-app、schema、node-id、view（默认 mapped）。参数变化或 ref.refresh() 只刷新当前组件。node-id 必须与当前表身份一致，切换表时清空。详情支持 height，默认 680px，传 100% 时宿主容器须有明确高度。摘要和导入的 error 事件仅通知自身错误。
 
@@ -151,7 +171,7 @@ export function getLineageSummary(data = {}, options = {}) {
 
 | 功能 | 接口（省略前缀） |
 | --- | --- |
-| 摘要 | POST /asset-lineage/summary |
+| 摘要 | POST /asset-lineage/summary、GET /graph |
 | 详情 | POST /asset-lineage/resolve；GET /graph、/lines；POST /nodes、/evidence、/definitions |
 | 导入 | GET /import-limits、/catalogs/applications、/catalogs/metadata；POST /import-sessions；GET/DELETE /import-sessions/{id}；PUT /import-sessions/{id}/files/{index}；POST /import-sessions/{id}/submit；GET /import-jobs/{id}；兼容模式 GET /lines |
 

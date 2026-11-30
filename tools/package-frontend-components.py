@@ -17,6 +17,29 @@ def sha256(content):
     return hashlib.sha256(content).hexdigest()
 
 
+def write_verified_bundle(archive, payload, entries):
+    files = [{"path": name, "bytes": len(content), "sha256": sha256(content)} for name, content in sorted(payload.items())]
+    manifest = {**entries, "name": archive.stem, "createdAt": datetime.now(timezone.utc).isoformat(),
+                "runtimeFiles": sum(name.startswith("src/") for name in payload), "files": files,
+                "note": "清单不包含自身；仅交付前端源码、接入示例和依赖说明。"}
+    manifest_bytes = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+    prefix = archive.stem + "/"
+    contents = {**payload, "交付清单.json": manifest_bytes}
+    pending = archive.with_suffix(".zip.tmp")
+    with zipfile.ZipFile(pending, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name, content in contents.items():
+            bundle.writestr(prefix + name, content)
+    with zipfile.ZipFile(pending) as bundle:
+        assert bundle.testzip() is None
+        assert sorted(bundle.namelist()) == sorted(prefix + name for name in contents)
+        assert bundle.read(prefix + "交付清单.json") == manifest_bytes
+        for item in files:
+            assert item["sha256"] == sha256(bundle.read(prefix + item["path"])) == sha256((SOURCE / item["path"]).read_bytes())
+    pending.replace(archive)
+    return manifest_bytes, {"archive": str(archive), "bytes": archive.stat().st_size, "files": len(contents),
+                            "runtimeFiles": manifest["runtimeFiles"], "sha256": sha256(archive.read_bytes())}
+
+
 def main():
     report = json.loads(REPORT.read_text(encoding="utf-8"))
     if report["status"] != "passed":
@@ -29,7 +52,8 @@ def main():
             raise RuntimeError("Verification must use the user-designated delivery source")
     DESTINATION.mkdir(parents=True, exist_ok=True)
     allowed_roots = {"src", "examples"}
-    allowed_files = {"README.md", "dependencies.json"}
+    button_guide = "新建导入按钮接入.md"
+    allowed_files = {"README.md", "dependencies.json", button_guide}
     payload = {}
     for file in sorted(SOURCE.rglob("*")):
         if not file.is_file():
@@ -47,44 +71,37 @@ def main():
     checked_source = {name: sha256(content) for name, content in payload.items() if name.endswith((".js", ".vue"))}
     if checked_source != quality.get("sourceHashes"):
         raise RuntimeError("Delivery JavaScript/Vue differs from the quality-checked source")
-    files = [{"path": name, "bytes": len(content), "sha256": sha256(content)} for name, content in payload.items()]
-    manifest = {
-        "name": "血缘前端三组件源码迁移包",
-        "createdAt": datetime.now(timezone.utc).isoformat(),
-        "publicComponents": ["LineageImport", "LineageTableViewer", "LineageSummary"],
-        "independentEntries": {"import": "src/components/Lineage/lineageImport.vue", "summary": "src/components/Lineage/lineageSummary.vue", "detail": "src/components/Lineage/lineageTableViewer.vue"},
-        "examplePages": ["examples/LineageImportPage.vue", "examples/LineageSummaryPage.vue", "examples/LineageDetailPage.vue"],
+    button_entry = "src/components/Lineage/newImportButton.vue"
+    button_example = "examples/newImportButtonExample.vue"
+    button_files = set(report["buttonFiles"])
+    if not {button_entry, button_example}.issubset(button_files):
+        raise RuntimeError("Standalone button entry and example must be verified before packaging")
+    entries = {
+        "publicComponents": ["LineageImport", "LineageTableViewer", "LineageSummary", "NewImportButton"],
+        "independentEntries": {"import": "src/components/Lineage/lineageImport.vue", "summary": "src/components/Lineage/lineageSummary.vue", "detail": "src/components/Lineage/lineageTableViewer.vue", "newImportButton": button_entry},
+        "examplePages": sorted(name for name in payload if name.startswith("examples/") and name.endswith(".vue")),
         "crossPageInteraction": False,
-        "runtimeFiles": sum(name.startswith("src/") for name in payload),
-        "files": files,
-        "note": "清单不包含自身；仅交付前端源码、接入示例和依赖说明。",
     }
-    payload["交付清单.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
     archive = DESTINATION / "血缘前端三组件源码迁移包.zip"
     backup = DESTINATION / "血缘前端三组件源码迁移包-拆分前备份.zip"
     if archive.exists() and not backup.exists():
         shutil.copy2(archive, backup)
-    # Source files are maintained here directly. Packaging only generates artifacts.
-    pending_archive = archive.with_suffix(".zip.tmp")
-    with zipfile.ZipFile(pending_archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for name, content in payload.items():
-            bundle.writestr("血缘前端三组件源码迁移包/" + name, content)
-    with zipfile.ZipFile(pending_archive) as bundle:
-        assert bundle.testzip() is None
-        assert len(bundle.namelist()) == len(payload)
-        for file in files:
-            assert sha256(bundle.read("血缘前端三组件源码迁移包/" + file["path"])) == file["sha256"]
-            assert sha256((SOURCE / file["path"]).read_bytes()) == file["sha256"]
-    pending_archive.replace(archive)
-    (SOURCE / "交付清单.json").write_bytes(payload["交付清单.json"])
-    digest = sha256(archive.read_bytes())
-    (DESTINATION / "SHA256.txt").write_text(digest + "  " + archive.name + "\n", encoding="utf-8")
+    manifest, full = write_verified_bundle(archive, payload, entries)
+    (SOURCE / "交付清单.json").write_bytes(manifest)
+    button_archive = DESTINATION / "新建导入按钮接入包.zip"
+    button_payload = {name: payload[name] for name in sorted(button_files | {button_guide, "dependencies.json"})}
+    _, button = write_verified_bundle(button_archive, button_payload, {
+        "publicComponents": ["NewImportButton"], "independentEntries": {"newImportButton": button_entry},
+        "examplePages": [button_example], "integrationGuide": button_guide,
+    })
+    (DESTINATION / "SHA256.txt").write_text(full["sha256"] + "  " + archive.name + "\n" +
+                                           button["sha256"] + "  " + button_archive.name + "\n", encoding="utf-8")
     concise_report = {key: report[key] for key in ["status", "checkedAt", "source", "productionBuild", "checks", "errors", "databaseWrites", "note"]}
-    concise_report["archiveSha256"] = digest
+    concise_report["archiveSha256"] = full["sha256"]
+    concise_report["buttonArchive"] = button
     concise_report["codeQuality"] = {key: quality[key] for key in ["status", "checkedAt", "scope", "files", "rules", "counts", "externalFilesNotAvailable"]}
     (DESTINATION / "验证报告.json").write_text(json.dumps(concise_report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"archive": str(archive), "bytes": archive.stat().st_size, "files": len(payload),
-                      "runtimeFiles": manifest["runtimeFiles"], "sha256": digest}, ensure_ascii=False))
+    print(json.dumps({"full": full, "button": button}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

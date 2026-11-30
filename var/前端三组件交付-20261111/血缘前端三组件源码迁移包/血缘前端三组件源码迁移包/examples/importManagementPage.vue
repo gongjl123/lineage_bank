@@ -1,14 +1,19 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
-import LineageImport from '@/components/Lineage/lineageImport.vue';
-import { getImportHistory, getImportFiles, historyDownload, reviewApplication, changeApplication } from '@/api/lineageView/import-history.js';
-import { getApplications, getMetadata, getImportJob } from '@/api/lineageView/lineage.js';
+import NewImportButton from '@/components/Lineage/newImportButton.vue';
+import HistoryPagination from '@/components/Lineage/historyPagination.vue';
+import { getImportHistory, getImportFiles, getBatchDocuments, historyDownload, reviewApplication, changeApplication } from '@/api/lineageView/import-history.js';
+import { getApplications, getMetadata } from '@/api/lineageView/lineage.js';
 import LineageResponse from '@/utils/lineage/services/response.js';
+import { useBatchCorrections } from '@/utils/lineage/services/batch-corrections.js';
 import '@/assets/styles/lineage-components.scss';
 const data = LineageResponse.data;
 const batches = ref({ rows: [], total: 0 });
 const files = ref({ rows: [], total: 0, bytes: 0 });
 const page = ref(1);
+const pageSize = ref(10);
+const filePageSize = ref(10);
+const batchOffset = ref(0);
 const filePage = ref(1);
 const active = ref('');
 const search = ref('');
@@ -22,18 +27,34 @@ const error = ref('');
 const fileError = ref('');
 const busy = ref(true);
 const loading = ref(false);
+const filesDialog = ref(null);
 const changeDialog = ref(null);
 const applications = ref([]);
-let catalogVersion;
+const changeBatch = ref(null);
 const target = ref('');
 const changing = ref(false);
-const choice = ref([]);
+const documents = ref(null);
+const ownership = computed(() => changeBatch.value?.ownership ?? []);
+const hasDocuments = computed(() => documents.value === null ? ownership.value.some((group) => group.documents > 0) : documents.value.length > 0);
+const sourceApplications = computed(() => [...new Set((documents.value ?? ownership.value).map((item) => item.application || '未记录'))].join('、'));
+const affectsOtherBatches = computed(() => documents.value?.some((doc) => doc.shared && doc.application !== target.value));
+let scopeRequest;
 const review = ref(null);
 const moveMessage = ref('');
 const outcomes = { duplicate: '内容相同，已跳过', imported: '已导入', updated: '已更新', skipped: '手动跳过', empty: '空文件已跳过', failed: '导入失败', uncommitted: '本批未写入' };
 let listRequest;
 let detailRequest;
-let disposed = false;
+const correctionNotice = ref('');
+let noticeTimer;
+const corrections = useBatchCorrections(refresh, showCorrectionSuccess);
+const jobs = corrections.jobs;
+function showCorrectionSuccess() {
+  clearTimeout(noticeTimer);
+  correctionNotice.value = '整批应用已更正';
+  noticeTimer = setTimeout(() => {
+    correctionNotice.value = '';
+  }, 5000);
+}
 function summaryParts(batch) {
   const labels = { duplicate: '重复跳过', added: '新增', updated: '更新', skipped: '手动跳过', empty: '空文件跳过', failed: '失败', uncommitted: '本批未写入' };
   return Object.entries(labels).filter(([key]) => batch[key] > 0).map(([key, label]) => label + ' ' + batch[key] + ' 个');
@@ -58,9 +79,18 @@ async function loadBatches() {
   const request = new AbortController();
   listRequest = request;
   try {
-    const result = data(await getImportHistory(page.value, request.signal));
+    const result = data(await getImportHistory(page.value, request.signal, pageSize.value));
     if (!request.signal.aborted) {
+      const last = Math.max(1, Math.ceil(result.total / pageSize.value));
+      if (page.value > last) {
+        page.value = last;
+        return;
+      }
+      batchOffset.value = (page.value - 1) * pageSize.value;
       batches.value = result;
+      for (const batch of result.rows) {
+        corrections.restore(batch.id);
+      }
       error.value = '';
     }
   } catch (reason) {
@@ -82,9 +112,14 @@ async function loadFiles() {
   detailRequest = request;
   loading.value = true;
   try {
-    const params = { page: filePage.value, q: query.value };
+    const params = { page: filePage.value, pageSize: filePageSize.value, q: query.value };
     const result = data(await getImportFiles(active.value, params, request.signal));
     if (!request.signal.aborted) {
+      const last = Math.max(1, Math.ceil(result.total / filePageSize.value));
+      if (filePage.value > last) {
+        filePage.value = last;
+        return;
+      }
       files.value = result;
       fileError.value = '';
     }
@@ -154,59 +189,85 @@ function downloadSelection() {
   form.submit();
   form.remove();
 }
-async function openChange(rows) {
-  choice.value = rows;
+async function openChange(batch) {
+  if (corrections.pending(batch.id)) {
+    return;
+  }
+  scopeRequest?.abort();
+  const request = new AbortController();
+  scopeRequest = request;
+  changeBatch.value = batch;
+  documents.value = null;
   review.value = null;
   target.value = '';
   applications.value = [];
-  moveMessage.value = '';
+  moveMessage.value = '正在读取应用列表…';
   changeDialog.value.showModal();
   changing.value = true;
   try {
-    const [metadata, available] = await Promise.all([getMetadata(), getApplications()]);
-    catalogVersion = data(metadata).version;
+    const { signal } = request;
+    const available = await getApplications({ signal });
+    if (signal.aborted) {
+      return;
+    }
     applications.value = data(available);
+    moveMessage.value = applications.value.length ? '' : '暂无可选应用。';
   } catch (reason) {
-    moveMessage.value = message(reason);
+    if (!request.signal.aborted) {
+      moveMessage.value = message(reason);
+    }
   } finally {
-    changing.value = false;
+    if (!request.signal.aborted) {
+      changing.value = false;
+    }
   }
 }
 function chooseTarget() {
+  documents.value = null;
   review.value = null;
   moveMessage.value = '';
 }
+async function checkChange() {
+  const { signal } = scopeRequest;
+  moveMessage.value = '正在检查应用归属…';
+  const [metadata, scope] = await Promise.all([getMetadata({ signal }), getBatchDocuments(changeBatch.value.id, signal)]);
+  if (signal.aborted) {
+    return;
+  }
+  documents.value = data(scope).documents;
+  if (!documents.value.length) {
+    moveMessage.value = '这批没有可更正的生效文档。';
+    return;
+  }
+  const payload = {
+    documents: documents.value.map((doc) => ({ datasetId: doc.doc, hash: doc.hash })),
+    application: target.value,
+    catalogVersion: data(metadata).version,
+  };
+  const result = data(await reviewApplication(payload));
+  if (result.can_apply && result.changed > 0) {
+    review.value = { ...payload, previewToken: result.preview_token };
+    moveMessage.value = '确认将整批应用更正为「' + target.value + '」？';
+  } else {
+    const blocked = result.items?.find((item) => ['conflict', 'stale', 'missing'].includes(item.status));
+    moveMessage.value = blocked ? (blocked.filename || blocked.dataset_id) + '：' + blocked.reason : '整批文档已属于目标应用。';
+  }
+}
 async function move() {
+  if (changing.value) {
+    return;
+  }
   changing.value = true;
   try {
-    const documents = [...new Map(choice.value.map((file) => [file.doc, { datasetId: file.doc, hash: file.hash }])).values()];
-    const payload = { documents, application: target.value, catalogVersion };
     if (!review.value) {
-      const result = data(await reviewApplication(payload));
-      if (result.can_apply && result.changed > 0) {
-        review.value = result;
-        moveMessage.value = '可以更正 ' + result.changed + ' 份文件。请确认目标应用。';
-      } else {
-        moveMessage.value = result.items?.find((item) => item.reason)?.reason || '当前选择无需更正，请核对目标应用。';
-      }
+      await checkChange();
       return;
     }
-    const job = data(await changeApplication({ ...payload, previewToken: review.value.preview_token }));
+    moveMessage.value = '正在复核并提交整批更正…';
+    const payload = review.value;
+    await corrections.submit(changeBatch.value.id, async () => data(await changeApplication(payload)));
     review.value = null;
-    moveMessage.value = '已提交，正在更正…';
-    while (!disposed) {
-      const status = data(await getImportJob(job.id));
-      if (status.status === 'succeeded') {
-        selected.value.clear();
-        changeDialog.value?.close();
-        refresh();
-        return;
-      }
-      if (status.status === 'failed') {
-        throw new Error(status.error || '更正失败');
-      }
-      await new Promise((resolve) => setTimeout(resolve, 600));
-    }
+    changeDialog.value?.close();
   } catch (reason) {
     review.value = null;
     moveMessage.value = message(reason);
@@ -214,14 +275,18 @@ async function move() {
     changing.value = false;
   }
 }
-watch(page, () => {
+watch([page, pageSize], () => {
   openFiles('');
   loadBatches();
 });
-watch([active, filePage, query], loadFiles);
+watch(filesDialog, (dialog) => {
+  dialog?.showModal();
+}, { flush: 'post' });
+watch([active, filePage, filePageSize, query], loadFiles);
 onMounted(loadBatches);
 onBeforeUnmount(() => {
-  disposed = true;
+  clearTimeout(noticeTimer);
+  scopeRequest?.abort();
   listRequest?.abort();
   detailRequest?.abort();
 });
@@ -230,22 +295,49 @@ onBeforeUnmount(() => {
 <template>
   <main class="lineage-feature history-page">
     <header class="history-top"><div><small>血缘管理</small><h1>导入管理</h1></div>
-      <LineageImport show-history button-text="＋ 新建导入" @submitted="onSubmit" @finished="refresh" />
+      <NewImportButton show-history @submitted="onSubmit" @finished="refresh" />
     </header>
     <section class="history-panel" aria-labelledby="batch-title">
-      <header><h2 id="batch-title">导入记录 <small>共 {{ batches.total }} 批</small></h2><button type="button" @click="refresh">刷新</button></header>
+      <header>
+        <div class="history-list-title">
+          <h2 id="batch-title">导入记录 <small>共 {{ batches.total }} 批</small></h2>
+          <span role="status" class="succeeded">{{ correctionNotice }}</span>
+        </div>
+        <button type="button" @click="refresh">刷新</button>
+      </header>
       <p v-if="error" role="alert">{{ error }}</p>
       <div v-else-if="!batches.rows.length" class="history-empty"><strong>{{ busy ? '正在加载…' : '暂无导入记录' }}</strong><p v-if="!busy">点击「新建导入」，正式提交后即可在这里查看记录。</p></div>
-      <div v-else class="history-scroll"><table><thead><tr><th>导入人</th><th>导入时间</th><th>导入时应用</th><th>批次结果</th><th>文件摘要</th><th>操作</th></tr></thead>
-        <tbody><tr v-for="batch in batches.rows" :key="batch.id" :class="{ 'history-current': batch.id === active }">
+      <div v-else class="history-scroll"><table class="history-batches"><thead><tr>
+        <th scope="col" class="history-index">序号</th>
+        <th scope="col">导入人</th><th scope="col">导入时间</th><th scope="col">导入时应用</th><th scope="col">当前归属</th>
+        <th scope="col">批次结果</th><th scope="col" class="history-text">文件摘要</th><th scope="col">操作</th>
+      </tr></thead>
+        <tbody><tr v-for="(batch, index) in batches.rows" :key="batch.id" :class="{ 'history-current': batch.id === active }">
+          <td class="history-index">{{ batchOffset + index + 1 }}</td>
           <td>{{ batch.actor }}</td><td>{{ dateText(batch.submitted) }}</td><td>{{ batch.application || '—' }}</td>
+          <td>{{ batch.ownership?.map((group) => group.application || '未记录').join('、') || '—' }}</td>
           <td><span :class="'history-state ' + batch.status">{{ { succeeded: '已完成', failed: '失败', processing: '处理中' }[batch.status] }}</span></td>
-          <td>共 {{ batch.total }} 个文件<span v-for="part in summaryParts(batch)" :key="part">，{{ part }}</span></td>
-          <td><button type="button" class="history-link" @click="openFiles(batch.id)">文件明细</button></td>
+          <td class="history-text">共 {{ batch.total }} 个文件<span v-for="part in summaryParts(batch)" :key="part">，{{ part }}</span></td>
+          <td><div class="history-batch-actions"><button type="button" class="history-link" aria-haspopup="dialog" @click="openFiles(batch.id)">文件明细</button>
+            <template v-if="jobs.get(batch.id)?.state === 'running'">
+              <details class="history-job"><summary>更正中 · 查看进度</summary>
+                <p role="status">{{ jobs.get(batch.id).message }} <small>{{ jobs.get(batch.id).elapsed }}</small></p>
+              </details>
+            </template>
+            <template v-else-if="jobs.get(batch.id)?.state === 'interrupted'">
+              <span role="status">{{ jobs.get(batch.id).message }}</span>
+              <button type="button" class="history-link" @click="corrections.follow(batch.id, jobs.get(batch.id).jobId)">重新查询进度</button>
+            </template>
+            <template v-else>
+              <span v-if="jobs.get(batch.id)?.state === 'failed'" role="alert">更正失败：{{ jobs.get(batch.id).message }}</span>
+              <span v-if="jobs.get(batch.id)?.state === 'expired'" role="status">{{ jobs.get(batch.id).message }}</span>
+              <button v-if="batch.status === 'succeeded' && batch.ownership?.length" type="button" class="history-link" @click="openChange(batch)">{{ jobs.get(batch.id)?.state === 'failed' ? '重新更正' : '更正整批应用' }}</button>
+            </template>
+          </div></td>
         </tr></tbody></table></div>
-      <footer v-if="batches.total > 20"><button :disabled="page === 1" @click="page--">上一页</button> 第 {{ page }} / {{ Math.ceil(batches.total / 20) }} 页 <button :disabled="page * 20 >= batches.total" @click="page++">下一页</button></footer>
+      <footer v-if="!busy && !error"><HistoryPagination v-model:page="page" v-model:page-size="pageSize" :total="batches.total" label="导入记录分页" /></footer>
     </section>
-    <section v-if="current" class="history-panel history-details" aria-labelledby="files-title">
+    <dialog v-if="current" ref="filesDialog" class="history-panel history-details" aria-labelledby="files-title" @close="openFiles('')">
       <header class="history-details-header">
         <h2 id="files-title">文件明细</h2>
         <small class="history-meta">
@@ -253,13 +345,13 @@ onBeforeUnmount(() => {
           <span>导入时间 <b>{{ dateText(current.submitted) }}</b></span>
           <span>导入时应用 <b>{{ current.application || '—' }}</b></span>
         </small>
-        <button type="button" @click="openFiles('')">关闭明细</button>
+        <button type="button" autofocus @click="filesDialog.close()">关闭明细</button>
       </header>
       <p v-if="current.error" role="alert">{{ current.error }}</p>
       <div class="history-file-toolbar">
         <form class="history-file-search" @submit.prevent="filter">
           <input v-model="search" type="search" aria-label="文件名" placeholder="搜索本批次文件名" @search="filter" />
-          <button type="submit">搜索</button>
+          <button type="submit" class="primary">搜索</button>
         </form>
         <div v-if="query && !loading && !fileError" class="history-download-group">
           <small>匹配 {{ files.total }} 个文件，原始大小 {{ sizeText(files.bytes) }}</small>
@@ -278,7 +370,6 @@ onBeforeUnmount(() => {
         </div>
         <div class="history-selection-actions">
           <button type="button" @click="downloadSelection">下载已选 ZIP</button>
-          <button type="button" :disabled="[...selected.values()].some(file => !file.doc)" @click="openChange([...selected.values()])">更正已选应用</button>
         </div>
       </div>
       <p v-if="fileError" role="alert">{{ fileError }}</p><p v-else-if="loading">正在加载文件…</p><p v-else-if="!files.rows.length">{{ query ? '没有匹配的文件' : '暂无文件明细' }}</p>
@@ -290,7 +381,8 @@ onBeforeUnmount(() => {
                 <input type="checkbox" aria-label="全选本页" title="全选本页" :checked="allPageSelected"
                   :indeterminate.prop="pageSelectedCount > 0 && !allPageSelected" @change="setPageSelection($event.target.checked)" />
               </th>
-              <th scope="col">文件名</th>
+              <th scope="col" class="history-index">序号</th>
+              <th scope="col" class="history-text">文件名</th>
               <th scope="col" class="history-file-size">原始大小</th>
               <th scope="col" class="history-file-result">处理结果</th>
               <th scope="col" class="history-file-app">当前归属</th>
@@ -298,28 +390,25 @@ onBeforeUnmount(() => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="file in files.rows" :key="file.item">
+            <tr v-for="(file, index) in files.rows" :key="file.item">
               <td class="history-file-select"><input type="checkbox" :aria-label="'选择 ' + file.name" :checked="selected.has(file.item)" @change="toggle(file)" /></td>
-              <td>{{ file.name }}</td>
+              <td class="history-index">{{ (filePage - 1) * filePageSize + index + 1 }}</td>
+              <td class="history-text">{{ file.name }}</td>
               <td class="history-file-size">{{ sizeText(file.size) }}</td>
               <td>{{ outcomes[file.outcome] || '处理中' }}</td>
               <td>{{ file.application || '—' }}</td>
-              <td>
-                <div class="history-file-actions">
-                  <a :href="historyDownload(active, 'file/' + file.item)">下载原件</a>
-                  <button v-if="file.doc" type="button" class="history-link" @click="openChange([file])">更正应用</button>
-                </div>
-                <small v-if="file.corrected" class="history-stamp">{{ dateText(file.corrected) }} · {{ file.corrected_by }}更正</small>
-              </td>
+              <td><a :href="historyDownload(active, 'file/' + file.item)">下载原件</a></td>
             </tr>
           </tbody>
         </table>
       </div>
-      <footer v-if="files.total > 20"><button :disabled="filePage === 1" @click="filePage--">上一页</button> 第 {{ filePage }} / {{ Math.ceil(files.total / 20) }} 页 <button :disabled="filePage * 20 >= files.total" @click="filePage++">下一页</button></footer>
-    </section>
-    <dialog ref="changeDialog" aria-label="更正应用" class="history-change" @cancel="changing && $event.preventDefault()"><h2>更正应用</h2><p>调整所选 {{ choice.length }} 个文件对应的当前文档。历史记录保留导入时的应用。</p>
+      <footer v-if="!fileError && (files.total > 0 || !loading)"><HistoryPagination v-model:page="filePage" v-model:page-size="filePageSize" :total="files.total" label="文件明细分页" /></footer>
+    </dialog>
+    <dialog ref="changeDialog" aria-label="更正整批应用" class="history-change" @cancel="changing && $event.preventDefault()"><h2>更正整批应用</h2>
+      <p v-if="hasDocuments">当前归属：{{ sourceApplications }}</p>
+      <p v-if="review && affectsOtherBatches">其他批次中引用同一文档的文件也会显示新的应用归属。</p>
       <label>目标应用<select v-model="target" :disabled="changing" @change="chooseTarget"><option value="">请选择应用</option><option v-for="name in applications" :key="name">{{ name }}</option></select></label>
-      <p role="status">{{ moveMessage }}</p><footer><button :disabled="changing" @click="changeDialog.close()">取消</button><button class="primary" :disabled="changing || !target" @click="move">{{ review ? '确认更正' : '检查更正' }}</button></footer>
+      <p role="status">{{ moveMessage }}</p><footer><button :disabled="changing" @click="changeDialog.close()">取消</button><button class="primary" :disabled="changing || !target || !hasDocuments" @click="move">{{ review ? '确认更正' : '检查更正' }}</button></footer>
     </dialog>
   </main>
 </template>

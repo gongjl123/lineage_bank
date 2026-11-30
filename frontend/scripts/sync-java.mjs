@@ -7,7 +7,7 @@ const dist = path.join(project, 'frontend/dist');
 const target = path.join(project, 'val-start/src/main/resources/static');
 const generated = path.join(target, 'assets/vue');
 const entries = ['index.html', 'asset-preview.html', 'json-import.html', 'import-dialog-preview.html',
-  'lineage-import.html', 'lineage-detail.html', 'lineage-summary.html'];
+  'lineage-import.html', 'lineage-detail.html', 'lineage-summary.html', 'import-management.html', 'new-import-button.html'];
 
 // Validate all entry files first. Never empty the Java static directory: it may contain host resources.
 for (const entry of entries) {

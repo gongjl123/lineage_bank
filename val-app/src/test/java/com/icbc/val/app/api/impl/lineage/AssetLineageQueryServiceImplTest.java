@@ -24,6 +24,23 @@ import java.util.Map;
 @org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
 public class AssetLineageQueryServiceImplTest {
     @Test
+    public void testUpstreamTablesAcrossSchemasAndLimits() {
+        var result = assets.upstreamTables(" app ", " org ", 8);
+        Assert.assertEquals(2, result.matchedTableCount());
+        Assert.assertEquals(List.of("Q.A", "Q.B", "Q.ODS", "Q.RAW", "S.A", "S.B", "S.ODS", "S.RAW"), result.upstreamTables());
+        Assert.assertFalse(result.truncated());
+        var limited = assets.upstreamTables("APP", "ORG", 2);
+        Assert.assertTrue(limited.truncated());
+        Assert.assertEquals(2, limited.upstreamTables().size());
+        Assert.assertEquals(0, assets.upstreamTables("APP", "UNKNOWN", 1).matchedTableCount());
+        Assert.assertTrue(assets.upstreamTables("APP", "RAW", 1).upstreamTables().isEmpty());
+        Assert.assertThrows(IllegalArgumentException.class, () -> assets.upstreamTables(" ", "ORG", 10));
+        Assert.assertThrows(IllegalArgumentException.class, () -> assets.upstreamTables("APP", null, 10));
+        Assert.assertThrows(IllegalArgumentException.class, () -> assets.upstreamTables("APP", "ORG", 0));
+        Assert.assertThrows(IllegalArgumentException.class, () -> assets.upstreamTables("APP", "ORG", 50001));
+    }
+
+    @Test
     public void testHostPageParametersResolveCandidatesAndPageSummaryRelations() {
         var param = new com.icbc.val.api.lineage.param.AssetLineagePageParam();
         param.setTableEnName("ORG");

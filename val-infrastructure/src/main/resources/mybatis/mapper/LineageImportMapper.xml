@@ -55,6 +55,10 @@
         FROM ${table} WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <select id="selectOwnedProjectionIds" resultType="string" fetchSize="500" useCache="false" flushCache="true">
+        SELECT id FROM ${table} WHERE document_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
     <delete id="deleteQueryRecords">
         DELETE FROM ${table} WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>

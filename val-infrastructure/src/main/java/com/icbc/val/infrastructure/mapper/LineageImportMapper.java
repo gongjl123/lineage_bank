@@ -16,6 +16,8 @@ public interface LineageImportMapper {
     void selectProjectionSignatures(@Param("table") String table, @Param("serverDigest") boolean serverDigest,
             ResultHandler<LineageImportDetailEntity> handler);
     List<LineageImportDetailEntity> selectProjectionDetails(@Param("table") String table, @Param("ids") List<String> ids);
+    void selectOwnedProjectionIds(@Param("table") String table, @Param("ids") List<String> ids,
+            ResultHandler<String> handler);
     void selectIssues(@Param("table") String table, ResultHandler<LineageImportIssueEntity> handler);
     boolean hasQueryRecords(@Param("table") String table);
     List<LineageImportRecordEntity> selectQueryRecords(@Param("table") String table, @Param("ids") List<String> ids,

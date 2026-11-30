@@ -226,6 +226,7 @@ public final class LineageLocalStorage {
                                 + " ON "
                                 + table("upload_contents")
                                 + "(owner_kind,owner_id)");
+                initializeHistory(statement, blob);
                 initializeSchemaVersion(statement);
                 String epoch = UUID.randomUUID().toString();
                 statement.executeUpdate(
@@ -306,6 +307,16 @@ public final class LineageLocalStorage {
         } catch (SQLException exception) {
             throw new LineageStorageException("Cannot initialize lineage storage", exception);
         }
+    }
+
+    private void initializeHistory(Statement statement, String blob) throws SQLException {
+        execute(statement,
+                CREATE_TABLE_SQL + table("import_batch") + " ( id text PRIMARY KEY, submitted bigint NOT NULL, actor text NOT NULL, status text NOT NULL, total integer NOT NULL, error text, application text, summary text )",
+                CREATE_INDEX_SQL + quote(tablePrefix + "import_batch_order") + " ON " + table("import_batch") + "(submitted DESC,id)",
+                CREATE_TABLE_SQL + table("import_original") + " (digest text PRIMARY KEY, content " + blob + " NOT NULL)",
+                CREATE_TABLE_SQL + table("import_file") + " ( batch text NOT NULL, item integer NOT NULL, name text NOT NULL, size bigint NOT NULL, digest text NOT NULL, application text, scope text, original_schema text, action text, outcome text, doc text, corrected bigint, corrected_by text, PRIMARY KEY(batch,item) )",
+                CREATE_INDEX_SQL + quote(tablePrefix + "import_file_doc") + " ON " + table("import_file") + "(doc)",
+                CREATE_TABLE_SQL + table("import_move") + " ( job text, source text, name text, digest text, target text, actor text, target_application text, target_schema text, PRIMARY KEY(job,source) )");
     }
 
     private void initializeSchemaVersion(Statement statement) throws SQLException {

@@ -7,6 +7,7 @@ import com.icbc.val.api.lineage.AssetLineageQueryService;
 import com.icbc.val.api.lineage.dto.AssetLineageResolutionDTO;
 import com.icbc.val.api.lineage.dto.AssetLineageResultDTO;
 import com.icbc.val.api.lineage.dto.AssetLineageSummaryDTO;
+import com.icbc.val.api.lineage.dto.AssetUpstreamTablesDTO;
 import com.icbc.val.api.lineage.dto.LineageBusinessGraphDTO;
 import com.icbc.val.api.lineage.dto.LineageBusinessTagsDTO;
 import com.icbc.val.api.lineage.dto.LineageGraphDTO;
@@ -60,6 +61,17 @@ public class AssetLineageController {
     public PlainResult<AssetLineageResultDTO<AssetLineageSummaryDTO>> summary(
             @Valid @RequestBody AssetLineagePageParam param) {
         return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, queries.summary(param));
+    }
+
+    @GetMapping("/upstream-tables")
+    @OperationAudit(menuName = "血缘管理", functionCode = "LINEAGE_ASSET_UPSTREAM_TABLES",
+            functionName = "查询同名表的全部上游表名", eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE_TABLE", targetName = "#table")
+    public PlainResult<AssetUpstreamTablesDTO> upstreamTables(
+            @RequestParam("belongApp") String application,
+            @RequestParam("tableEnName") String table,
+            @RequestParam(name = "maxTables", defaultValue = "20000") int maxTables) {
+        return PlainResult.buildSuccessResult(SUCCESS_MESSAGE, queries.upstreamTables(application, table, maxTables));
     }
 
     @GetMapping("/graph")

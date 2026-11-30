@@ -54,7 +54,7 @@ public class LineageStorageConfig {
     private int coordinationNetworkMillis = 10000;
 
     @Bean(destroyMethod = "")
-    public LineageRepository lineageRepository(
+    public LineageRepositoryImpl lineageRepository(
             @Qualifier("primaryDataSource") DataSource lineageDataSource,
             @Qualifier("sqlSessionTemplate") org.mybatis.spring.SqlSessionTemplate sessions,
             org.springframework.transaction.PlatformTransactionManager transactions,
@@ -74,6 +74,12 @@ public class LineageStorageConfig {
                 false,
                 coordinationQuerySeconds,
                 coordinationNetworkMillis);
+    }
+
+    @Bean
+    public com.icbc.val.domain.model.lineage.repository.LineageImportHistory lineageImportHistory(
+            LineageRepositoryImpl repository) {
+        return repository.importHistory();
     }
 
     @Bean

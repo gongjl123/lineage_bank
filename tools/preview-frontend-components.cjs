@@ -8,14 +8,15 @@ const source = path.join(root, 'var/前端三组件交付-20261111/血缘前端�
 const dependencies = path.join(root, 'frontend/node_modules');
 const generated = path.join(root, 'var/frontend-preview');
 const pages = {
-  'import-management': ['ImportManagementPage.vue', '导入管理'],
-  index: ['LineageDetailPage.vue', '血缘查询'],
-  'asset-preview': ['LineageDetailPage.vue', '血缘详情'],
-  'json-import': ['LineageImportPage.vue', '血缘导入'],
+  'import-management': ['importManagementPage.vue', '导入管理'],
+  'new-import-button': ['newImportButtonExample.vue', '新建导入按钮接入示例'],
+  index: ['lineageDetailPage.vue', '血缘查询'],
+  'asset-preview': ['lineageDetailPage.vue', '血缘详情'],
+  'json-import': ['lineageImportPage.vue', '血缘导入'],
   'import-dialog-preview': ['lineageImport.vue', '导入弹框'],
-  'lineage-import': ['LineageImportPage.vue', '血缘导入'],
-  'lineage-detail': ['LineageDetailPage.vue', '血缘详情'],
-  'lineage-summary': ['LineageSummaryPage.vue', '血缘摘要'],
+  'lineage-import': ['lineageImportPage.vue', '血缘导入'],
+  'lineage-detail': ['lineageDetailPage.vue', '血缘详情'],
+  'lineage-summary': ['lineageSummaryPage.vue', '血缘摘要'],
 };
 
 async function main() {
@@ -26,7 +27,7 @@ async function main() {
     const component = path.join(source, file === 'lineageImport.vue' ? 'src/components/Lineage' : 'examples', file);
     await fs.access(component);
     const modulePath = path.relative(generated, component).split(path.sep).join('/');
-    const routeSetup = file === 'LineageDetailPage.vue' ? `
+    const routeSetup = file === 'lineageDetailPage.vue' ? `
 const search = new URLSearchParams(window.location.search);
 const query = {};
 for (const key of ['tableName', 'belongApp', 'schema', 'nodeId', 'view']) {
@@ -35,9 +36,15 @@ for (const key of ['tableName', 'belongApp', 'schema', 'nodeId', 'view']) {
 }
 app.config.globalProperties.$route = { query };
 ` : '';
+    const appSetup = file === 'lineageSummaryPage.vue' ? `
+const search = new URLSearchParams(window.location.search);
+const keys = ['tableName', 'belongApp', 'schema', 'nodeId', 'view'];
+const props = Object.fromEntries(keys.filter(key => search.has(key)).map(key => [key, search.get(key)]));
+const app = createApp(Page, props);
+` : 'const app = createApp(Page);';
     await fs.writeFile(path.join(generated, entry + '.js'), `import { createApp } from 'vue';
 import Page from ${JSON.stringify(modulePath)};
-const app = createApp(Page);
+${appSetup}
 ${routeSetup}app.mount('#app');
 `);
     await fs.writeFile(path.join(generated, entry + '.html'), `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body><div id="app"></div><script type="module" src="./${entry}.js"></script></body></html>`);

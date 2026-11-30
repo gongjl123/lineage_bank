@@ -39,12 +39,15 @@ async function main() {
   const sourceHashes = await fingerprints();
   assert.deepEqual((await fs.readdir(path.join(source, 'src'))).filter(directory => directory !== 'styles').sort(), ['api', 'assets', 'components', 'utils']);
   assert.deepEqual(await fs.readdir(path.join(source, 'src/components')), ['Lineage']);
-  assert.deepEqual((await fs.readdir(path.join(source, 'examples'))).sort(), ['ImportManagementPage.vue', 'LineageDetailPage.vue', 'LineageImportPage.vue', 'LineageSummaryPage.vue']);
+  assert.deepEqual((await fs.readdir(path.join(source, 'examples'))).sort(), ['importManagementPage.vue', 'lineageDetailPage.vue', 'lineageImportPage.vue', 'lineageSummaryPage.vue', 'newImportButtonExample.vue']);
   assert.ok(!sourceHashes['src/utils/request.js'] && !sourceHashes['src/utils/errorCode.js'], 'Host utilities must stay outside the delivery');
   assert.ok(sourceHashes['src/assets/styles/lineage-components.scss']);
   assert.ok(sourceHashes['src/api/lineageView/lineage.js'] && sourceHashes['src/api/knowledgeManagement/lineageView/lineage.js']);
   assert.ok(!Object.keys(sourceHashes).some(file => file.startsWith('src/styles/') || file === 'src/api/lineage.js'));
   assert.ok(!Object.keys(sourceHashes).some(file => file.endsWith('/auth.js') || file.endsWith('.css')));
+  for (const file of Object.keys(sourceHashes).filter(file => file.endsWith('.vue'))) {
+    assert.match(path.posix.basename(file), /^[a-z][a-zA-Z0-9]*\.vue$/, 'Vue filenames must use lower camel case: ' + file);
+  }
   for (const file of Object.keys(sourceHashes).filter(file => /\.(js|vue)$/.test(file))) {
     const content = await fs.readFile(path.join(source, file), 'utf8');
     const descriptor = file.endsWith('.vue') ? parseVue(content).descriptor : null;
@@ -83,14 +86,14 @@ import LineageSummary from './src/components/Lineage/lineageSummary.vue';`)
   await fs.writeFile(path.join(output, 'json-import.html'), '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app"></div><script type="module" src="./import.js"></script></body></html>');
   // Exercise the host contract: Vue Router exposes a reactive $route; this fixture
   // supplies that property from the hash without adding a router to the delivery.
-  for (const name of ['LineageSummaryPage', 'LineageDetailPage']) {
+  for (const name of ['lineageSummaryPage', 'lineageDetailPage']) {
     await fs.writeFile(path.join(output, name + '.vue'),
       await fs.readFile(path.join(source, 'examples', name + '.vue'), 'utf8'));
   }
   await fs.writeFile(path.join(output, 'NavigationHost.vue'), `<script setup>
 import { ref, getCurrentInstance } from 'vue';
-import Summary from './LineageSummaryPage.vue';
-import Detail from './LineageDetailPage.vue';
+import Summary from './lineageSummaryPage.vue';
+import Detail from './lineageDetailPage.vue';
 const host = getCurrentInstance().proxy;
 const name = ref('DUPLICATE'), summary = ref(null), captured = ref('');
 function capture() { captured.value = JSON.stringify(summary.value?.getDetailParams() ?? null); }
@@ -138,8 +141,10 @@ host.interceptors.response.use(({ data }) => {
 });
 export default config => host({ ...config, headers: { ...config.headers, 'X-Host-Transport': 'unified' } });
 `);
-  const independent = [ ['lineage-summary', 'LineageSummaryPage', 'lineageSummary'], ['lineage-import', 'LineageImportPage', 'lineageImport'], ['lineage-detail', 'LineageDetailPage', 'lineageTableViewer'] ];
-  for (const [feature, example, component] of independent) {
+  const independent = [ ['lineage-summary', 'lineageSummaryPage', 'lineageSummary'], ['lineage-import', 'lineageImportPage', 'lineageImport'], ['lineage-detail', 'lineageDetailPage', 'lineageTableViewer'] ];
+  const buttonEntry = ['new-import-button', 'newImportButtonExample', 'newImportButton'];
+  const buttonFiles = [];
+  for (const [feature, example, component] of [...independent, buttonEntry]) {
     const isolated = path.join(output, 'isolated', feature);
     await fs.mkdir(path.join(isolated, 'src'), { recursive: true });
     await pruneGenerated(path.join(isolated, 'src'), runtimePaths);
@@ -163,12 +168,17 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     }
     await copyRuntime('components/Lineage/' + component + '.vue');
     await pruneGenerated(path.join(isolated, 'src'), copied);
-    for (const [, , other] of independent) {
-      assert.equal(copied.has('components/Lineage/' + other + '.vue'), component === other, 'Feature must not import another feature');
+    const isButton = component === buttonEntry[2];
+    for (const [, , other] of [...independent, buttonEntry]) {
+      assert.equal(copied.has('components/Lineage/' + other + '.vue'), component === other || (isButton && other === 'lineageImport'), 'Feature must not import another feature');
+    }
+    if (isButton) {
+      assert.ok(![...copied].some(file => /import-history|batch-corrections|historyPagination/.test(file)));
+      buttonFiles.push(...[...copied].map(file => 'src/' + file).sort(), 'examples/' + example + '.vue');
     }
     const page = await fs.readFile(path.join(source, 'examples', example + '.vue'), 'utf8');
     await fs.writeFile(path.join(isolated, 'Page.vue'), page);
-    const hostProps = feature === 'lineage-import' ? {} : { tableName: 'FIRST', belongApp: 'APP', schema: 'S' };
+    const hostProps = feature === 'lineage-import' || isButton ? {} : { tableName: 'FIRST', belongApp: 'APP', schema: 'S' };
     await fs.writeFile(path.join(isolated, 'main.js'), `import {createApp} from 'vue'; import App from './Page.vue'; createApp(App, ${JSON.stringify(hostProps)}).mount('#app');`);
     await fs.writeFile(path.join(isolated, 'index.html'), '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app"></div><script type="module" src="./main.js"></script></body></html>');
     await build({ ...config, root: isolated,
@@ -186,10 +196,21 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     const table = (name, id = 'table:S.' + name) => ({ id, type: 'table', name, qualified_name: 'S.' + name,
       application: 'APP', schema: 'S', namespace: 'S', defined: true, field_count: 1,
-      defined_lines: ['east'], referenced_lines: [], upstream_count: 1, downstream_count: 0 });
+      defined_lines: ['east'], referenced_lines: [], upstream_count: 1, downstream_count: 0, self_reference_count: name === 'FIRST' ? 4 : 0 });
     const field = parent => ({ ...table('ID', 'column:' + parent.replace(/^table:/, '') + '.ID'),
-      type: 'column', parent_id: parent, qualified_name: parent.replace(/^table:/, '') + '.ID', chinese_name: '编号' });
-    let session, dryRun, failUpload = false;
+      type: 'column', parent_id: parent, qualified_name: parent.replace(/^table:/, '') + '.ID', chinese_name: '编号', self_reference_count: 1 });
+    function summaryData(selected, params, offset) {
+      const upstreamCount = selected.name === 'MANY' ? 998 : 2;
+      const rows = selected.name === 'EMPTY' ? [] : Array.from({ length: upstreamCount }, (_, index) => ({
+        direction: 'upstream', object: { ...table('SAME', selected.id + '/up/' + index), application: 'APP_' + index }
+      }));
+      if (rows.length) rows.push({ direction: 'downstream', object: table('DEST', selected.id + '/down') });
+      return { table: selected, hasLineage: rows.length > 0, upstreamCount: Math.max(0, rows.length - 1),
+        downstreamCount: Number(rows.length > 0), directRelationCount: rows.length,
+        relations: { list: rows.slice(offset, offset + params.fetchNum), pageNum: params.begNum,
+          pageSize: params.fetchNum, totalNum: rows.length } };
+    }
+    let session, dryRun, failUpload = false, missingGraphRoot = '';
     let metadataEnabled = true, availableApplications = ['APP'], applicationFailure = false, applicationsGate;
     await page.route(url => url.origin === origin && /^\/(?:unified-entry\/)?lineage-service\//.test(url.pathname), async route => {
       const req = route.request(), url = new URL(req.url()), endpoint = url.pathname.replace(/^\/(?:unified-entry\/)?lineage-service\//, '');
@@ -199,6 +220,8 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
       assert.equal(req.headers()['admin-token'], undefined, 'Components must not handle authentication');
       calls.push({ endpoint, method: req.method(), params, query: Object.fromEntries(url.searchParams), epoch: req.headers()['x-lineage-epoch'],
         path: url.pathname, hostTransport: req.headers()['x-host-transport'], indices });
+      const summaryRead = ['graph', 'nodes', 'evidence', 'definitions'].includes(endpoint) &&
+        (req.headers()['x-lineage-epoch'] === 'summary-epoch' || page.url().includes('/lineage-summary/'));
       let result;
       if (endpoint === 'import-limits') result = { max_files: 5000, max_batch_bytes: 536870912, max_file_bytes: 67108864 };
       else if (endpoint === 'catalogs/metadata') result = { enabled: metadataEnabled, version: 1, applications: { APP: ['S'] }, table_count: 2, column_count: 4 };
@@ -261,20 +284,60 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
         const absent = params.tableEnName === 'MISSING';
         const offset = (Number(params.begNum) - 1) * Number(params.fetchNum);
         const resolution = { status: absent ? 'not_found' : ambiguous ? 'ambiguous' : 'unique', selected,
-          items: absent ? [] : ambiguous ? [table('DUPLICATE', 'table:S.DUPLICATE_' + offset)] : [selected],
+          items: absent ? [] : ambiguous ? [{ ...table('DUPLICATE', 'table:S.DUPLICATE_' + offset),
+            application: offset === 0 ? 'CRM' : 'DWH' }] : [selected],
           total: absent ? 0 : ambiguous ? 51 : 1, offset, limit: Number(params.fetchNum) };
-        result = endpoint.endsWith('/summary') ? { resolution, data: !ambiguous && !absent ? { has_lineage: true, upstream_count: 2, downstream_count: 1, direct_relation_count: 3 } : null } : resolution;
+        result = endpoint.endsWith('/summary') ? { resolution, data: !ambiguous && !absent ? summaryData(selected, params, offset) : null } : resolution;
+      } else if (endpoint === 'graph' && summaryRead) {
+        assert.deepEqual([params.depth, params.maxNodes, params.maxEdges], ['1', '1000', '1000']);
+        const selected = table(params.id.split('.').at(-1), params.id);
+        const rows = summaryData(selected, { begNum: 1, fetchNum: Number(params.maxNodes) - 1 }, 0).relations.list;
+        const reason = { LIMITED: 'node_limit', DEPTH_LIMITED: 'depth_limit' }[selected.name];
+        result = { root: selected.id, nodes: [{ ...selected, distance: 0 }, ...rows.map(row => ({
+          ...row.object, distance: row.direction === 'upstream' ? -1 : 1
+        }))], edges: rows.map((row, index) => ({ id: 'edge-' + index,
+          source: row.direction === 'upstream' ? row.object.id : selected.id,
+          target: row.direction === 'upstream' ? selected.id : row.object.id, evidence_count: 1 })),
+          truncated: Boolean(reason), reasons: reason ? [reason] : [],
+          depth: Number(params.depth), direction: params.direction };
       } else if (endpoint === 'graph') {
+        assert.deepEqual([params.maxNodes, params.maxEdges], ['1000', '5000']);
         const selected = params.id.startsWith('column:') ? field('table:' + params.id.slice(7).split('.').slice(0, -1).join('.')) : table(params.id.split('.').at(-1), params.id);
-        const upstream = { ...table('SOURCE'), distance: -1 };
+        const upstream = { ...table(selected.name === 'SOURCE' ? 'SOURCE_PARENT' : 'SOURCE'), defined: false, distance: -1 };
+        const reasons = { LIMITED: ['node_limit'], EDGE_LIMITED: ['edge_limit'], DEPTH_LIMITED: ['depth_limit'], MIXED_LIMITED: ['node_limit', 'depth_limit'] }[selected.name] || [];
         result = { root: selected.id, nodes: [{ ...selected, distance: 0 }, upstream],
-          edges: [{ id: 'edge', source: upstream.id, target: selected.id, evidence_count: 1 }], reasons: [], depth: Number(params.depth), direction: params.direction };
+          edges: [{ id: 'edge', source: upstream.id, target: selected.id, evidence_count: 1 }],
+          truncated: reasons.length > 0, reasons, depth: Number(params.depth), direction: params.direction };
+        if (selected.name === 'EMPTY') {
+          result.nodes = [result.nodes[0]];
+          result.edges = [];
+        }
+        if (selected.name === 'UNKNOWN') {
+          delete result.truncated;
+        }
+        if (selected.id === missingGraphRoot) result.nodes = [];
       } else if (endpoint === 'node') result = table(params.id.split('.').at(-1), params.id);
       else if (endpoint === 'nodes') result = { items: [field(params.parentId)], total: 1, offset: 0, limit: 15 };
       else if (endpoint === 'evidence') result = { items: [{ source: 'column:S.SOURCE.ID', target: 'column:S.FIRST.ID', path: 'P1', document: 'fixture.json', script_name: 'fixture.sql', logic: { expression: 'SOURCE.ID' }, metadata: {} }], total: 1, offset: 0, direct_upstream: 1, direct_downstream: 0 };
-      else if (endpoint === 'definitions') result = { items: [], total: 0, offset: 0, limit: 5 };
+      else if (endpoint === 'definitions') {
+        const items = params.id === 'table:S.FIRST' ? [
+          { target: 'column:@APP@S.FIRST::ID', document: 'fixture.json', index: 0, sources: [
+            { kind: 'COLUMN', ref: '@APP@S.SOURCE::ID', path: 'P1-1' }, { kind: 'CONSTANT', value: '0', path: 'P2' },
+            { kind: 'COLUMN', ref: '@OTHER@S.SOURCE::ID', path: 'P1' }, { kind: 'COLUMN', ref: 'S.EXTRA::ID' }],
+            transformLogic: { P1: { expression: 'COALESCE(ID, 0)', sql_fragment: 'SELECT COALESCE(ID, 0) FROM S.SOURCE', filters: [{ condition: 'ID > 0', type: 'WHERE' }, { condition: 'T.ID=T5.ID', type: 'LEFT JOIN', tables_involved: ['T(S.INPUT)', 'T5(S.SOURCE)'] }, { condition: '  ' }] }, P2: { expression: '0' } }, metadata: { active: false, count: 0, unused: [] } },
+          { target: 'column:S.FIRST::EMPTY', document: 'fixture.json', index: 1, sources: null, transformLogic: null },
+          { target: 'column:S.FIRST::BAK', document: 'defs/constants.json', index: 2, sources: [{ kind: 'CONSTANT', value: "''", path: 'P1' }],
+            transformLogic: { P1: { expression: "CONST:''", sql_fragment: "SELECT '' AS BAK" } } },
+          { target: 'column:S.FIRST::SQL_ONLY', document: 'east:legacy:fixture.json', scriptName: 'source.sql', index: 3, sources: [],
+            transformLogic: { P1: { sql_fragment: 'SELECT 1\nFROM S.LONG_SOURCE' } } },
+          { target: 'column:S.FIRST::MAPPED', index: 4, document: 'fixture.json', sources: [{ kind: 'CONSTANT', value: '' }],
+            originalSources: [{ kind: 'CONSTANT', value: null }], originalTarget: 'column:S.BEFORE::ID', mappingApplied: true },
+        ] : [];
+        if (items.length) Object.assign(items[0], { id: 'internal-only', scriptName: 'fixture.json', originalSources: items[0].sources, originalTarget: items[0].target, mappingBasis: {} });
+        result = { items, total: items.length, limit: 5, offset: 0 };
+      }
       else { errors.push('Unexpected API ' + req.method() + ' ' + endpoint); await route.abort(); return; }
-      const epoch = endpoint === 'asset-lineage/summary' ? 'summary-epoch' : /^(import-|catalogs\/)/.test(endpoint) ? 'import-epoch' : 'detail-epoch';
+      const epoch = (endpoint === 'asset-lineage/summary' || summaryRead) ? 'summary-epoch' : /^(import-|catalogs\/)/.test(endpoint) ? 'import-epoch' : 'detail-epoch';
       if (req.headers()['x-lineage-epoch']) assert.equal(req.headers()['x-lineage-epoch'], epoch, 'Feature version state leaked');
       await route.fulfill({ contentType: 'application/json', headers: { 'X-Lineage-Epoch': epoch, 'X-Lineage-Revision': '1' }, body: JSON.stringify({ code: '0', msg: 'success', result }) });
     });
@@ -285,25 +348,124 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     assert.match(await page.locator('#host-viewer #graph-title').textContent(), /FIRST/);
     assert.match(await page.locator('#host-second #graph-title').textContent(), /SECOND/);
     assert.equal(await page.locator('.topbar,.catalog,#files-dialog,#business-dialog,#stats-dialog').count(), 0);
-    assert.match(await page.locator('#host-summary').textContent(), /直接上游 2 张表/);
+    const summaryGraph = page.locator('#host-summary .graph-panel');
+    const summaryNode = id => summaryGraph.locator('[data-node-id="' + id + '"]');
+    const firstUp = summaryNode('table:S.FIRST/up/0');
+    const secondUp = summaryNode('table:S.FIRST/up/1');
+    await firstUp.waitFor();
+    assert.equal(await firstUp.locator('.node-label').textContent(), await secondUp.locator('.node-label').textContent());
+    assert.match(await firstUp.locator('.node-meta').first().textContent(), /APP_0/);
+    const tooltip = await secondUp.locator('title').textContent();
+    assert.match(tooltip, /APP_1.*schema：S/);
+    assert.doesNotMatch(tooltip, /节点 ID|table:S\.FIRST/);
+    for (const [source, target] of [['table:S.FIRST', 'table:S.FIRST/down'], ['table:S.FIRST/up/0', 'table:S.FIRST']]) {
+      const edge = summaryGraph.locator('.edge-group[data-source="' + source + '"][data-target="' + target + '"] .graph-edge');
+      assert.ok(await edge.evaluate(path => path.getTotalLength() > 0 && getComputedStyle(path).stroke !== 'none'));
+    }
+    const summaryRequests = calls.filter(call => call.epoch === 'summary-epoch');
+    assert.deepEqual(summaryRequests.map(call => call.endpoint), ['graph']);
+    assert.equal(summaryRequests[0].params.id, 'table:S.FIRST');
+    assert.equal(summaryRequests[0].params.depth, '1');
+    assert.equal(summaryRequests[0].params.direction, 'both');
+    assert.equal(summaryRequests[0].params.view, 'mapped');
+    const summaryHost = page.locator('#host-summary');
+    assert.equal(await summaryHost.locator('#asset-summary-counts,.graph-heading,.graph-toolbar,#graph-status,.details,.legend,#constants').count(), 0);
+    assert.equal(await summaryGraph.locator('.graph-node[role="button"],.edge-group[role="button"]').count(), 0);
+    const beforeGestures = calls.length;
+    await firstUp.dblclick();
+    await summaryGraph.locator('.edge-hit').first().dispatchEvent('click');
+    const canvas = summaryGraph.locator('#graph');
+    const fullView = await canvas.getAttribute('viewBox');
+    await summaryGraph.getByRole('button', { name: '放大' }).click();
+    assert.notEqual(await canvas.getAttribute('viewBox'), fullView);
+    await summaryGraph.getByRole('button', { name: '适应画布' }).click();
+    assert.equal(await canvas.getAttribute('viewBox'), fullView);
+    assert.equal(await summaryGraph.locator('.graph-node.selected').getAttribute('data-node-id'), 'table:S.FIRST');
+    await page.waitForLoadState('networkidle');
+    assert.equal(calls.length, beforeGestures);
+    assert.equal(await page.locator('#host-viewer .graph-toolbar').isVisible(), true);
+    assert.equal(await page.locator('#host-viewer .details').isVisible(), true);
+    await page.locator('#host-summary').screenshot({ path: path.join(output, 'summary-graph-desktop.png') });
     assert.deepEqual(await page.evaluate(() => ({ margin: getComputedStyle(document.body).margin,
       background: getComputedStyle(document.body).backgroundColor, radius: getComputedStyle(document.querySelector('#host-native')).borderRadius })),
       { margin: '19px', background: 'rgb(242, 238, 233)', radius: '17px' });
     const markers = await page.locator('marker').evaluateAll(nodes => nodes.map(n => n.id));
-    assert.equal(new Set(markers).size, 2);
-    for (const id of ['host-viewer', 'host-second']) {
+    assert.equal(new Set(markers).size, 3);
+    for (const id of ['host-summary', 'host-viewer', 'host-second']) {
       const marker = await page.locator('#' + id + ' marker').getAttribute('id');
-      assert.equal(await page.locator('#' + id + ' .graph-edge').getAttribute('marker-end'), 'url(#' + marker + ')');
+      assert.equal(await page.locator('#' + id + ' .graph-edge').first().getAttribute('marker-end'), 'url(#' + marker + ')');
     }
     checks.push('宿主样式隔离、双图谱实例、独立 SVG 箭头、组件 props 优先于 URL');
     assert.equal(await page.locator('#host-summary #asset-open').count(), 0, 'Summary must have no detail action');
     assert.match(page.url(), /table_name=URL_MUST_NOT_WIN/);
+    const objectDetails = page.locator('#host-viewer #details-content');
+    const scopeLine = objectDetails.locator(':scope > p').filter({ hasText: /目标定义范围|引用范围/ });
+    assert.equal(await scopeLine.count(), 0);
+    assert.ok(await objectDetails.getByText('所属应用：APP', { exact: true }).isVisible());
+    assert.ok(await objectDetails.getByText(/全部直接上游：1\s+全部直接下游：0/).isVisible());
+    const definitions = objectDetails.locator('.evidence-card').filter({ has: page.getByText('查看来源与加工详情', { exact: true }) });
+    const firstDefinition = definitions.first();
+    const beforeDefinitions = calls.length;
+    assert.ok(await firstDefinition.getByText('4 条来源', { exact: true }).isVisible());
+    assert.equal(await definitions.locator('details[open]').count(), 0);
+    assert.equal(await firstDefinition.locator('summary').count(), 1);
+    assert.ok(await definitions.nth(1).getByText('来源与加工逻辑均为空（正常）', { exact: true }).isVisible());
+    assert.ok(await definitions.nth(2).getByText('1 条来源', { exact: true }).isVisible());
+    assert.ok(await definitions.nth(2).getByText('defs/constants.json · 第 3 条加工记录', { exact: true }).isVisible());
+    assert.ok(await definitions.nth(3).getByText('有加工逻辑，未提供来源列表', { exact: true }).isVisible());
+    const detailJson = firstDefinition.locator('pre');
+    assert.equal(await detailJson.isVisible(), false);
+    const toggleRecord = firstDefinition.getByText('查看来源与加工详情', { exact: true });
+    await toggleRecord.press('Enter');
+    await detailJson.waitFor();
+    assert.deepEqual(JSON.parse(await detailJson.innerText()), {
+      sources: [
+        { kind: 'COLUMN', ref: 'APP / S.SOURCE::ID', path: 'P1-1' }, { kind: 'CONSTANT', value: '0', path: 'P2' },
+        { kind: 'COLUMN', ref: 'OTHER / S.SOURCE::ID', path: 'P1' }, { kind: 'COLUMN', ref: 'S.EXTRA::ID' },
+      ],
+      transform_logic: {
+        P1: { expression: 'COALESCE(ID, 0)', sql_fragment: 'SELECT COALESCE(ID, 0) FROM S.SOURCE', filters: [
+          { condition: 'ID > 0', type: 'WHERE' }, { condition: 'T.ID=T5.ID', type: 'LEFT JOIN', tables_involved: ['T(S.INPUT)', 'T5(S.SOURCE)'] },
+        ] }, P2: { expression: '0' },
+      },
+      metadata: { active: false, count: 0 },
+    });
+    const expectedDetails = [
+      {},
+      { sources: [{ kind: 'CONSTANT', value: "''", path: 'P1' }], transform_logic: { P1: { expression: "CONST:''", sql_fragment: "SELECT '' AS BAK" } } },
+      { script_name: 'source.sql', transform_logic: { P1: { sql_fragment: 'SELECT 1\nFROM S.LONG_SOURCE' } } },
+      { sources: [{ kind: 'CONSTANT', value: '' }], original_sources: [{ kind: 'CONSTANT', value: null }], original_target: 'S.BEFORE::ID', mapping_applied: true },
+    ];
+    for (const [index, expected] of expectedDetails.entries()) {
+      const card = definitions.nth(index + 1);
+      await card.locator('summary').click();
+      assert.deepEqual(JSON.parse(await card.locator('pre').innerText()), expected);
+    }
+    await toggleRecord.click();
+    assert.equal(await detailJson.isVisible(), false);
+    assert.equal(calls.length, beforeDefinitions);
+    checks.push('卡片默认收起；展开沿用原 JSON 层次、路径、JOIN/WHERE、别名和 SQL，剔除重复和无意义空项；保留常量及不同的映射来源，不额外请求。');
+    assert.equal(await objectDetails.getByText(/表内字段依赖/).count(), 0);
+    assert.equal(await objectDetails.getByRole('button', { name: '查看表内依赖' }).count(), 0);
+    assert.equal(await page.locator('#host-second #details-content').getByText(/表内字段依赖/).count(), 0);
+    assert.equal(calls.some(({ endpoint, params }) => endpoint === 'evidence' && params.source === 'table:S.FIRST' && params.target === params.source), false);
+    assert.equal(await page.locator('#host-viewer #graph-title').textContent(), 'S.FIRST');
     await page.locator('#host-viewer .edge-group').press('Enter');
     await page.locator('#host-viewer .evidence-card').filter({ hasText: 'fixture.sql' }).waitFor();
     assert.match(await page.locator('#host-viewer #details-content').textContent(), /当前连线详情/);
     await page.locator('#host-viewer .graph-node[data-node-id="table:S.FIRST"]').click();
     await page.locator('#host-viewer .field-button').click();
     await page.waitForFunction(() => document.querySelector('#host-viewer #graph-title').textContent.includes('.ID'));
+    assert.ok(await objectDetails.getByText('字段自身引用 1 条', { exact: true }).isVisible());
+    assert.equal(await scopeLine.count(), 0);
+    await objectDetails.getByRole('button', { name: '查看自身引用' }).press('Enter');
+    await objectDetails.getByRole('heading', { name: '字段自身引用', exact: true }).waitFor();
+    await objectDetails.locator('.evidence-card').filter({ hasText: 'fixture.sql' }).waitFor();
+    assert.equal(calls.filter(({ endpoint, params }) => endpoint === 'evidence' && params.source === 'column:S.FIRST.ID' && params.target === params.source).length, 1);
+    await page.locator('#host-viewer .graph-node[data-node-id="column:S.FIRST.ID"]').click();
+    checks.push('表详情不展示表内依赖条数和入口；字段自身引用条数和依据仍可查看。');
+    const returnToOriginal = page.locator('#host-viewer').getByRole('button', { name: '返回原表', exact: true });
+    assert.equal(await returnToOriginal.isVisible(), true);
     await page.locator('#host-viewer #details-content').getByRole('button', { name: '查看所属表' }).click();
     await page.waitForFunction(() => document.querySelector('#host-viewer #graph-title').textContent === 'S.FIRST');
     await page.locator('#host-viewer [aria-label="图内查找"]').fill('SOURCE');
@@ -336,13 +498,86 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     await page.waitForFunction(value => document.querySelector('#host-viewer #graph').getAttribute('viewBox') !== value, beforeWheel);
     assert.equal(await page.locator('#host-second #graph').getAttribute('viewBox'), secondView, 'Graph gestures must stay within the current instance');
     await page.locator('#host-viewer #fit').click();
-    await page.locator('#host-viewer #depth').selectOption('2');
-    await page.locator('#host-viewer #graph-status').filter({ hasText: '2 层' }).waitFor();
+    async function selectTraceDepth(nodeId, depth) {
+      const received = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname.endsWith('/graph') && url.searchParams.get('id') === nodeId && url.searchParams.get('depth') === depth && response.ok();
+      });
+      await page.locator('#host-viewer #depth').selectOption(depth);
+      await received;
+    }
+    await selectTraceDepth('table:S.FIRST', '2');
     await page.locator('#host-viewer [data-trace="upstream"]').click();
     await page.waitForFunction(() => document.querySelector('#host-viewer [data-trace="upstream"]').classList.contains('active'));
-    await page.locator('#host-viewer .graph-node[data-node-id="table:S.SOURCE"]').dblclick();
-    await page.locator('#host-viewer #graph-status').filter({ hasText: '已展开相邻关系' }).waitFor();
-    checks.push('摘要无跳转入口；详情独立完成连线依据、字段/所属表切换、查找、缩放、拖动/滚轮、层级、方向、展开');
+    const viewer = page.locator('#host-viewer');
+    const currentRoot = viewer.locator('.graph-node[data-node-id="table:S.FIRST"]');
+    const neighbor = viewer.locator('.graph-node[data-node-id="table:S.SOURCE"]');
+    const viewTable = viewer.getByRole('button', { name: '查看该表血缘', exact: true });
+    assert.equal(await returnToOriginal.count(), 0);
+    assert.equal(await viewTable.count(), 0);
+    const beforeSelect = calls.length;
+    async function checkNodeKey(node, kind, border) {
+      const key = await viewer.locator('.legend .' + kind).evaluate(icon => {
+        const style = getComputedStyle(icon);
+        return { border: style.borderTopStyle, color: style.borderTopColor, fill: style.backgroundColor,
+          rectangular: icon.offsetWidth > icon.offsetHeight };
+      });
+      const frame = await node.locator('rect').evaluate(rect => {
+        const style = getComputedStyle(rect);
+        return { color: style.stroke, fill: style.fill, dashed: style.strokeDasharray !== 'none', effect: style.vectorEffect };
+      });
+      assert.equal(key.rectangular, true);
+      assert.equal(key.border, border);
+      assert.deepEqual(frame, { color: key.color, fill: key.fill, dashed: border === 'dashed', effect: 'non-scaling-stroke' });
+    }
+    await checkNodeKey(neighbor, 'external', 'dashed');
+    await neighbor.dblclick();
+    await viewTable.waitFor();
+    await checkNodeKey(currentRoot, 'defined', 'solid');
+    checks.push('详情图例使用与普通节点一致的实线、虚线矩形，缩放不改变节点边框线宽。');
+    await page.waitForLoadState('networkidle');
+    assert.equal(calls.slice(beforeSelect).filter(call => call.endpoint === 'nodes' && call.params.parentId === 'table:S.SOURCE').length, 1);
+    await currentRoot.press('Enter');
+    await viewTable.waitFor({ state: 'detached' });
+    await neighbor.press('Space');
+    await viewTable.waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await viewer.locator('#graph-title').textContent(), 'S.FIRST');
+    assert.equal(calls.slice(beforeSelect).some(call => call.endpoint === 'graph'), false);
+    await viewTable.click();
+    await viewer.locator('.graph-node[data-node-id="table:S.SOURCE_PARENT"]').waitFor();
+    assert.equal(await viewer.locator('#graph-title').textContent(), 'S.SOURCE');
+    assert.equal(await viewTable.count(), 0);
+    assert.equal(await currentRoot.count(), 0);
+    assert.deepEqual(calls.slice(beforeSelect).filter(call => call.endpoint === 'graph').map(({ params }) => [params.id, params.direction, params.depth]), [['table:S.SOURCE', 'both', '2']]);
+    await selectTraceDepth('table:S.SOURCE', '3');
+    assert.equal(calls.filter(call => call.endpoint === 'graph').at(-1).params.id, 'table:S.SOURCE');
+    await viewer.locator('.graph-node[data-node-id="table:S.SOURCE_PARENT"]').click();
+    await viewTable.click();
+    await viewer.locator('#graph-title').filter({ hasText: 'S.SOURCE_PARENT' }).waitFor();
+    assert.match(await returnToOriginal.getAttribute('title'), /S\.FIRST$/);
+    assert.equal(await page.locator('#host-second').getByRole('button', { name: '返回原表' }).count(), 0);
+    await viewer.locator('#constants').check();
+    await page.waitForLoadState('networkidle');
+    missingGraphRoot = 'table:S.FIRST';
+    await returnToOriginal.click();
+    await viewer.locator('#notice').filter({ hasText: '暂无可展示的图谱节点' }).waitFor();
+    assert.equal(await viewer.locator('#graph-status').count(), 0, 'A failed graph request must not retain the previous completion notice');
+    assert.equal(await viewer.locator('#graph-title').textContent(), 'S.SOURCE_PARENT');
+    assert.equal(await viewer.locator('#depth').inputValue(), '3');
+    assert.equal(await viewer.locator('#constants').isChecked(), true);
+    missingGraphRoot = '';
+    const beforeReturn = calls.length;
+    await returnToOriginal.click();
+    await currentRoot.waitFor();
+    assert.equal(await viewer.locator('#graph-title').textContent(), 'S.FIRST');
+    assert.equal(await viewer.locator('#depth').inputValue(), '2');
+    assert.equal(await viewer.locator('#constants').isChecked(), false);
+    assert.equal(await viewer.locator('[data-trace="upstream"].active').count(), 1);
+    assert.equal(await returnToOriginal.count(), 0);
+    assert.deepEqual(calls.slice(beforeReturn).filter(call => call.endpoint === 'graph').map(({ params }) => [params.id, params.direction, params.depth]), [['table:S.FIRST', 'upstream', '2']]);
+    checks.push('多次切表后一次返回原表并恢复方向、层级和常量；返回失败时保留当前图和重试入口。');
+    checks.push('详情支持字段/所属表切换、查找、缩放、拖动、方向和层级；双击或键盘仅选中节点，明确查看其他表才更换起点和整张图。');
     await page.locator('#host-import #import-open').click();
     assert.equal(await page.locator('#host-import #import-dialog').evaluate(node => node.open), true);
     await page.waitForLoadState('networkidle');
@@ -361,27 +596,40 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     const importCalls = calls.slice(beforeImport);
     assert.deepEqual(importCalls.filter(call => call.endpoint.endsWith('/submit')).map(call => call.query.dryRun), ['true', 'false']);
     assert.ok(importCalls.every(call => /^(import-|catalogs\/)/.test(call.endpoint)), 'Import completion must not refresh summary or detail');
-    assert.match(await page.locator('#host-viewer #graph-title').textContent(), /FIRST/);
+    assert.equal(await page.locator('#host-viewer #graph-title').textContent(), 'S.FIRST');
     checks.push('直接点击确认导入自动校验并正式提交 dryRun=false；导入成功不触发摘要或详情请求');
     await page.screenshot({ path: path.join(output, 'import-dialog.png'), fullPage: true });
     await page.locator('#host-import [data-close="import-dialog"]').click();
+    const slowRequest = page.waitForRequest(req => req.url().endsWith('/resolve') && req.postDataJSON()?.tableEnName === 'SLOW');
     await page.locator('#host-table').fill('SLOW');
-    await page.waitForRequest(req => req.url().endsWith('/resolve') && req.postDataJSON()?.tableEnName === 'SLOW');
+    await slowRequest;
+    const graphLoading = viewer.getByRole('status').filter({ hasText: '正在加载血缘图…' });
+    await graphLoading.waitFor();
+    assert.equal(await viewer.locator('#asset-entry').isVisible(), false);
     await page.locator('#host-table').fill('LATEST');
     await page.waitForFunction(() => document.querySelector('#host-viewer #graph-title').textContent.includes('LATEST'));
     await page.waitForTimeout(400);
     assert.match(await page.locator('#host-viewer #graph-title').textContent(), /LATEST/);
+    assert.equal(await graphLoading.isVisible(), false);
     assert.match(await page.locator('#host-second #graph-title').textContent(), /SECOND/);
     assert.equal(calls.some(call => call.endpoint.endsWith('/summary') && ['SLOW', 'LATEST'].includes(call.params.tableEnName)), false);
     await page.locator('#host-table').fill('DUPLICATE');
     await page.locator('#host-summary-table').fill('DUPLICATE');
     await page.locator('#host-viewer .asset-candidate').waitFor();
+    assert.equal(await graphLoading.isVisible(), false);
     await page.locator('#host-viewer .asset-pager').getByRole('button', { name: '下一页' }).click();
     await page.waitForFunction(() => document.querySelector('#host-viewer .asset-pager span')?.textContent === '2 / 2');
     await page.locator('#host-viewer .asset-candidate').click();
-    await page.locator('#host-viewer .graph-node').first().waitFor();
+    const chosenCandidate = viewer.locator('.graph-node[data-node-id="table:S.DUPLICATE_50"]');
+    await chosenCandidate.waitFor();
+    assert.equal(await returnToOriginal.count(), 0);
+    await viewer.locator('.field-button').click();
+    await returnToOriginal.click();
+    await chosenCandidate.waitFor();
+    assert.equal(calls.filter(call => call.endpoint === 'graph').at(-1).params.id, 'table:S.DUPLICATE_50');
     await page.waitForLoadState('networkidle');
     const summaryCallStart = calls.length;
+    assert.equal(await summaryGraph.count(), 0);
     await page.locator('#host-summary .asset-pager').getByRole('button', { name: '下一页' }).click();
     await page.waitForFunction(() => document.querySelector('#host-summary .asset-pager span')?.textContent === '2 / 2');
     await page.locator('#host-summary .asset-pager').getByRole('button', { name: '上一页' }).click();
@@ -389,16 +637,73 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     await page.locator('#host-summary .asset-pager').getByRole('button', { name: '下一页' }).click();
     await page.waitForFunction(() => document.querySelector('#host-summary .asset-pager span')?.textContent === '2 / 2');
     await page.locator('#host-summary .asset-candidate').click();
-    await page.locator('#host-summary #asset-summary-counts').filter({ hasText: '直接上游' }).waitFor();
+    await summaryNode('table:S.DUPLICATE_50').waitFor();
     assert.equal(await page.getByRole('region', { name: '血缘摘要' }).count(), 1);
-    assert.equal(await page.locator('#host-summary h2').count(), 0);
+    assert.equal(await page.locator('#host-summary h2:visible').count(), 0);
     const summaryCalls = calls.slice(summaryCallStart).filter(call => call.endpoint.startsWith('asset-lineage/'));
     assert.equal(summaryCalls.length, 4, JSON.stringify(summaryCalls));
     assert.ok(summaryCalls.every(call => call.endpoint === 'asset-lineage/summary'));
     assert.deepEqual(summaryCalls.map(call => call.params.begNum), [2, 1, 2, 1]);
     assert.ok(summaryCalls.every(call => call.params.fetchNum === 50));
     assert.equal(summaryCalls.at(-1).params.nodeId, 'table:S.DUPLICATE_50');
-    checks.push('摘要组件同名候选前后翻页、选择与摘要展示均只调用 summary');
+    await summaryNode('table:S.DUPLICATE_50/up/0').waitFor();
+    assert.deepEqual(calls.slice(summaryCallStart).filter(call => call.endpoint === 'graph').map(call => call.params.id), ['table:S.DUPLICATE_50']);
+    await page.getByRole('button', { name: '重新选择同名表' }).click();
+    const candidate = page.locator('#host-summary .asset-candidate');
+    await candidate.filter({ hasText: '应用：DWH' }).waitFor();
+    assert.doesNotMatch(await candidate.innerText(), /节点 ID|table:S\.DUPLICATE/);
+    assert.equal(await summaryGraph.count(), 0);
+    await page.locator('#host-summary .asset-pager').getByRole('button', { name: '上一页' }).click();
+    await candidate.filter({ hasText: '应用：CRM' }).click();
+    await summaryNode('table:S.DUPLICATE_0/up/0').waitFor();
+    assert.equal(await summaryGraph.locator('[data-node-id^="table:S.DUPLICATE_50"]').count(), 0);
+    checks.push('摘要选表与翻页后仅对选定节点加载图谱，支持重新选择同名表');
+    await page.locator('#host-summary-table').fill('MANY');
+    await summaryNode('table:S.MANY/down').waitFor();
+    assert.equal(await summaryGraph.locator('.graph-node').count(), 1000);
+    assert.equal(await summaryGraph.locator('.graph-edge').count(), 999);
+    await page.locator('#host-summary-table').fill('EMPTY');
+    await summaryNode('table:S.EMPTY').waitFor();
+    assert.equal(await summaryGraph.locator('.graph-node').count(), 1);
+    assert.equal(await summaryGraph.locator('.graph-edge').count(), 0);
+    for (const tableName of ['LIMITED', 'DEPTH_LIMITED']) {
+      await page.locator('#host-summary-table').fill(tableName);
+      await summaryNode('table:S.' + tableName).waitFor();
+      assert.equal(await summaryGraph.locator('#graph-status').count(), 0);
+      assert.doesNotMatch(await summaryGraph.innerText(), /还有节点未展示|层的关系未展示/);
+    }
+    const detailStatus = page.locator('#host-viewer #graph-status');
+    const depthHint = detailStatus.locator('#graph-limit-notice');
+    const maxDepth = viewer.getByRole('combobox', { name: '最多追踪' });
+    const completedText = '当前查询的血缘关系已全部展示。';
+    await page.locator('#host-table').fill('COMPLETE');
+    await viewer.locator('.graph-node[data-node-id="table:S.COMPLETE"]').waitFor();
+    for (const limit of ['1', '5']) {
+      await maxDepth.selectOption(limit);
+      await detailStatus.getByText(completedText, { exact: true }).waitFor();
+      assert.equal(await depthHint.count(), 0);
+    }
+    await page.locator('#host-table').fill('EMPTY');
+    await detailStatus.getByText('当前查询未发现血缘关系。', { exact: true }).waitFor();
+    for (const tableName of ['LIMITED', 'EDGE_LIMITED', 'UNKNOWN']) {
+      await page.locator('#host-table').fill(tableName);
+      await page.locator('#host-viewer .graph-node[data-node-id="table:S.' + tableName + '"]').waitFor();
+      await maxDepth.selectOption('10');
+      assert.equal(await maxDepth.locator('option:checked').innerText(), '10 层');
+      assert.equal(await detailStatus.count(), 0);
+    }
+    assert.equal(await page.locator('#host-viewer').getByLabel('显示上限').count(), 0);
+    for (const tableName of ['DEPTH_LIMITED', 'MIXED_LIMITED']) {
+      await page.locator('#host-table').fill(tableName);
+      await page.locator('#host-viewer .graph-node[data-node-id="table:S.' + tableName + '"]').waitFor();
+      await depthHint.filter({ hasText: '层的关系未展示' }).waitFor();
+      assert.doesNotMatch(await detailStatus.innerText(), /已全部展示|未发现血缘关系/);
+      assert.match(await depthHint.innerText(), /可将追踪上限调至/);
+      assert.doesNotMatch(await detailStatus.innerText(), /双击|节点上限|还有节点|还有连线|已显示|显示上限|数量受限/);
+    }
+    await viewer.locator('#depth').selectOption('15');
+    await depthHint.filter({ hasText: '超过 15 层的关系未展示。已达最高可选层级。' }).waitFor();
+    checks.push('摘要只查一级上下游，上限为 1000 个节点、1000 条连线，已验证绘制 1000 个节点。详情查询固定 1000 个节点、5000 条连线；最多追踪表示上限。已完整展示、无关系和层数截断分别提示；节点或连线截断、状态未知均不报完整。');
     await page.locator('#host-table').fill('MISSING');
     await page.locator('#host-summary-table').fill('MISSING');
     await page.locator('#host-viewer #asset-entry').filter({ hasText: '未找到对应的血缘表' }).waitFor();
@@ -450,10 +755,14 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
         assert.ok(calls.slice(start).every(call => /^(import-|catalogs\/)/.test(call.endpoint)));
       } else {
         assert.equal(await page.locator('form,input[placeholder="请输入英文表名"]').count(), 0);
-        await page.locator(feature === 'lineage-summary' ? '#asset-summary-counts' : '.graph-node').first().waitFor();
+        await page.locator('.graph-node').first().waitFor();
+        if (feature === 'lineage-summary') {
+          const size = await page.locator('#graph').boundingBox();
+          assert.ok(size.height >= 200 && size.height <= 360, 'Summary must stay compact on narrow screens');
+        }
         await page.waitForLoadState('networkidle');
         assert.equal(await page.locator('#import-dialog').count(), 0);
-        if (feature === 'lineage-summary') assert.ok(calls.slice(start).every(call => call.endpoint === 'asset-lineage/summary'));
+        if (feature === 'lineage-summary') assert.deepEqual(calls.slice(start).map(call => call.endpoint), ['asset-lineage/summary', 'graph']);
         else assert.ok(calls.slice(start).every(call => ['asset-lineage/resolve', 'lines', 'graph', 'nodes', 'evidence', 'definitions'].includes(call.endpoint)));
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), feature + ' must not overflow');
@@ -599,7 +908,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     await page.locator('.asset-pager').getByRole('button', { name: '下一页' }).click();
     await page.waitForFunction(() => document.querySelector('.asset-pager span')?.textContent === '2 / 2');
     await page.locator('.asset-candidate').filter({ hasText: 'DUPLICATE' }).click();
-    await page.locator('#asset-summary-counts').filter({ hasText: '直接上游' }).waitFor();
+    await page.locator('#asset-summary .graph-node[data-node-id="table:S.DUPLICATE_50"]').waitFor();
     const identity = await capture();
     assert.deepEqual(identity, { tableName: 'DUPLICATE', belongApp: 'APP & 中文', schema: 'S', nodeId: 'table:S.DUPLICATE_50', view: 'raw' });
     await page.locator('#mutate-copy').click();
@@ -644,21 +953,47 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     assert.equal(calls.slice(staleStart).some(call => call.endpoint === 'graph'), false);
     await page.goto(origin + '/navigation.html#/summary', { waitUntil: 'networkidle' });
     await page.locator('#navigation-table').fill('FIRST');
-    await page.locator('#asset-summary-counts').filter({ hasText: '直接上游' }).waitFor();
+    await page.locator('#asset-summary .graph-node[data-node-id="table:S.FIRST"]').waitFor();
     assert.equal((await capture()).tableName, 'FIRST');
     await page.locator('#navigation-table').fill('SLOW');
     assert.equal(await capture(), null, 'Loading must invalidate the previous table immediately');
     await page.locator('#navigation-table').fill('LATEST');
-    await page.locator('#asset-summary-counts').filter({ hasText: '直接上游' }).waitFor();
+    await page.locator('#asset-summary .graph-node[data-node-id="table:S.LATEST"]').waitFor();
     await page.waitForTimeout(350);
     assert.equal((await capture()).tableName, 'LATEST', 'Late results must not restore an old jump identity');
     for (const name of ['MISSING', 'FAILED']) {
       await page.locator('#navigation-table').fill(name);
       await page.locator('#asset-summary').filter({ hasText: name === 'MISSING' ? '未找到对应的血缘表' : '所选表已失效' }).waitFor();
       assert.equal(await capture(), null);
+      assert.equal(await page.locator('#asset-summary .graph-panel').count(), 0);
     }
     checks.push('宿主摘要按钮取值后通过 hash 路由进入详情；同名选择和特殊字符保持一致；仅传表标识，详情独立请求；刷新、切表、缺参、重复参数、非法 view、失效节点均验证');
     checks.push('摘要 getDetailParams 返回独立副本；未选定、加载中、失败、未找到返回 null；过期响应不会恢复旧跳转参数；使用响应式 $route 宿主契约模拟，未接入真实内网路由工程');
+    const buttonStart = calls.length;
+    await page.goto(origin + '/new-import-button/index.html', { waitUntil: 'networkidle' });
+    const newImport = page.getByRole('button', { name: '新建导入', exact: true });
+    assert.equal(await newImport.count(), 1);
+    assert.equal(await page.locator('#import-open, .history-page, #asset-summary, #graph').count(), 0);
+    assert.equal(calls.length, buttonStart, 'Mounting the toolbar must not send business requests');
+    await newImport.click();
+    const dialog = page.locator('#import-dialog[open]');
+    await dialog.waitFor();
+    assert.deepEqual(calls.slice(buttonStart).map(call => call.endpoint), ['import-limits', 'catalogs/applications']);
+    assert.equal(await dialog.locator('#import-view-history').count(), 0);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await newImport.click();
+    await dialog.waitFor();
+    assert.equal(calls.length, buttonStart + 2, 'Reopening the same dialog must not initialize twice');
+    await dialog.locator('#import-line').selectOption('APP');
+    await dialog.locator('#file-input').setInputFiles({ name: 'button.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+    await dialog.locator('#import-files').click();
+    await page.getByText('已提交任务：commit', { exact: true }).waitFor();
+    await page.getByText('任务已结束：commit', { exact: true }).waitFor();
+    const buttonCalls = calls.slice(buttonStart);
+    assert.equal(buttonCalls.filter(call => call.endpoint.endsWith('/submit') && call.query.dryRun === 'false').length, 1);
+    assert.ok(buttonCalls.every(call => /^(import-limits$|catalogs\/|import-sessions|import-jobs\/)/.test(call.endpoint) && call.hostTransport === 'unified'));
+    checks.push('新建导入按钮及示例单独构建，宿主替换按钮后只有一个入口；挂载零请求、首次打开不读 metadata、重复打开复用配置，模拟提交与终态事件均返回正式任务 ID，不依赖列表和图谱。');
     assert.deepEqual(errors, []);
     checks.push('三个独立页面分别运行；摘要/详情由宿主传参且无测试查询栏；导入仅通过确认导入自动校验和提交；390px 无溢出；各功能版本状态隔离');
     checks.push('SCSS 实际编译通过；无 auth.js/Token 读取；三个页面通过宿主统一 request 的地址前缀和拦截器，兼容仅返回响应体；上传业务失败时不提交入库');
@@ -674,7 +1009,7 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
   checks.push('导入完整流程：自动加载应用列表、原始/空文件上传、校验、恢复、提交、空应用阻止写入、空应用提示');
   checks.push('同名选择完成后直接正式提交，不再全量预校验；未选完阻止提交；暂存恢复复用校验结果；空文件不触发重传');
   const report = { status: 'passed', checkedAt: new Date().toISOString(), source, productionBuild: true,
-    sourceHashes, checks, errors, databaseWrites: false, note: '按约定目录验证三个独立页面的依赖、生产构建、正式提交及无联动；接口为模拟后端，未连接业务数据库。', apiCalls: calls };
+    sourceHashes, buttonFiles, checks, errors, databaseWrites: false, note: '按约定目录验证三个独立页面及新建导入按钮的依赖、生产构建和正式提交；接口为模拟后端，未连接业务数据库。', apiCalls: calls };
   assert.deepEqual(await fingerprints(), sourceHashes, 'Source changed during validation');
   await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ status: report.status, checks, report: path.join(output, 'report.json') }));

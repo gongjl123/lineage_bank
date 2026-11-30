@@ -18,11 +18,29 @@ HISTORY = '/lineage-service/import-history'
 BLOCK = 64 * 1024
 
 
-def page_number(params):
+def page_window(params):
     value = int(params.get('page', ['1'])[0])
     if not 1 <= value <= 10000000:
         raise ValueError('页码无效')
-    return value
+    size = int(params.get('pageSize', ['20'])[0])
+    if size not in (10, 20, 30, 40, 50, 100):
+        raise ValueError('每页条数无效')
+    return size, (value - 1) * size
+
+
+def batch_ownership(db, batch, marker):
+    query = '''SELECT d.application, count(DISTINCT d.id) FROM lineage_import_file f
+               JOIN lineage_documents d ON d.id=f.doc WHERE f.batch=''' + marker + ' GROUP BY d.application ORDER BY d.application'
+    return [{'application': name, 'documents': count} for name, count in db.execute(query, (batch,))]
+
+
+def batch_documents(db, batch, marker):
+    query = '''SELECT DISTINCT d.id,d.hash,d.application,
+               EXISTS(SELECT 1 FROM lineage_import_file other WHERE other.doc=d.id AND other.batch<>f.batch) AS shared
+               FROM lineage_import_file f JOIN lineage_documents d ON d.id=f.doc
+               JOIN lineage_import_batch b ON b.id=f.batch WHERE b.status='succeeded' AND f.batch=''' + marker + ' ORDER BY d.id'
+    return [{'doc': doc, 'hash': digest, 'application': app, 'shared': bool(shared)}
+            for doc, digest, app, shared in db.execute(query, (batch,))]
 
 
 def file_filter(batch, params):
@@ -79,9 +97,7 @@ class Handler(BaseHTTPRequestHandler):
             if host not in self.server.hosts or self.headers.get('Origin') not in (None, 'http://' + host):
                 self.send_error(403)
                 return
-            if route.path == HISTORY or route.path.startswith(HISTORY + '/'):
-                self.show_history(route.path[len(HISTORY):], parse_qs(route.query))
-            elif route.path.startswith('/lineage-service/'):
+            if route.path.startswith('/lineage-service/'):
                 self.proxy()
             elif self.command == 'GET':
                 self.static(route.path)
@@ -147,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
                 length -= len(block)
             result = engine.getresponse()
             self.send_response(result.status)
+            self.send_header('X-Import-Trial-Instance', self.server.identity)
             for name, value in result.getheaders():
                 if name.lower() not in ('transfer-encoding', 'connection', 'date', 'server'):
                     self.send_header(name, value)
@@ -156,22 +173,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def history(self, db, route, params):
         if not route and self.command == 'GET':
-            count = db.execute('SELECT count(*) FROM trial_batch').fetchone()[0]
+            count = db.execute('SELECT count(*) FROM lineage_import_batch').fetchone()[0]
             query = '''SELECT id,submitted,actor,status,total,application,error,
                        coalesce(json_extract(summary,'$.added'),0) AS added,
-                       coalesce(json_extract(summary,'$.updated'),0) AS updated FROM trial_batch
-                       ORDER BY submitted DESC,id LIMIT 20 OFFSET ?'''
-            records = [dict(row) for row in db.execute(query, ((page_number(params)-1)*20,))]
+                       coalesce(json_extract(summary,'$.updated'),0) AS updated FROM lineage_import_batch
+                       ORDER BY submitted DESC,id LIMIT ? OFFSET ?'''
+            records = [dict(row) for row in db.execute(query, page_window(params))]
             for record in records:
-                outcomes = db.execute('SELECT outcome,count(*),sum(size) FROM trial_file WHERE batch=? GROUP BY outcome', (record['id'],)).fetchall()
+                record['ownership'] = batch_ownership(db, record['id'], '?')
+                outcomes = db.execute('SELECT outcome,count(*),sum(size) FROM lineage_import_file WHERE batch=? GROUP BY outcome', (record['id'],)).fetchall()
                 record['bytes'] = sum(row[2] for row in outcomes)
                 counts = {row[0]: row[1] for row in outcomes}
                 for outcome in ('duplicate', 'skipped', 'empty', 'failed', 'uncommitted'):
                     record[outcome] = counts.get(outcome, 0) if record['status'] != 'processing' else 0
             self.ok({'total': count, 'rows': records})
             return
-        match = re.fullmatch(r'/([0-9a-f]{32})/(files|zip|file/\d+)', route)
-        if not match or not db.execute('SELECT 1 FROM trial_batch WHERE id=?', (match[1],)).fetchone():
+        match = re.fullmatch(r'/([0-9a-f]{32})/(files|documents|zip|file/\d+)', route)
+        if not match or not db.execute('SELECT 1 FROM lineage_import_batch WHERE id=?', (match[1],)).fetchone():
             self.send_error(404)
             return
         batch, action = match.groups()
@@ -183,22 +201,25 @@ class Handler(BaseHTTPRequestHandler):
         elif self.command != 'GET':
             self.send_error(405)
             return
+        if action == 'documents':
+            self.ok({'documents': batch_documents(db, batch, '?')})
+            return
         where, values = file_filter(batch, params)
         if action == 'files':
-            count, size = db.execute('SELECT count(*),coalesce(sum(f.size),0) FROM trial_file f WHERE '+where, values).fetchone()
+            count, size = db.execute('SELECT count(*),coalesce(sum(f.size),0) FROM lineage_import_file f WHERE '+where, values).fetchone()
             query = '''SELECT f.item,f.name,f.size,f.outcome,f.corrected,f.original_schema AS originalSchema,
                 CASE WHEN f.corrected IS NOT NULL THEN coalesce(f.corrected_by,'本地试用用户') END AS correctedBy,
-                d.id AS doc,d.hash,d.application,d.import_schema AS schema FROM trial_file f LEFT JOIN lineage_documents d ON d.id=f.doc
-                WHERE '''+where+' ORDER BY f.item LIMIT 20 OFFSET ?'
-            records = [dict(row) for row in db.execute(query, [*values, (page_number(params)-1)*20])]
+                d.id AS doc,d.hash,d.application,d.import_schema AS schema FROM lineage_import_file f LEFT JOIN lineage_documents d ON d.id=f.doc
+                WHERE '''+where+' ORDER BY f.item LIMIT ? OFFSET ?'
+            records = [dict(row) for row in db.execute(query, [*values, *page_window(params)])]
             self.ok({'total': count, 'bytes': size, 'rows': records})
             return
         if action.startswith('file/'):
             where += ' AND f.item=?'
             values.append(int(action.split('/')[1]))
-        entries = list(db.execute('SELECT o.rowid,f.name,f.size FROM trial_file f JOIN trial_original o ON o.digest=f.digest WHERE '+where+' ORDER BY f.item', values))
+        entries = list(db.execute('SELECT o.rowid,f.name,f.size FROM lineage_import_file f JOIN lineage_import_original o ON o.digest=f.digest WHERE '+where+' ORDER BY f.item', values))
         def copy_original(entry, target):
-            with db.blobopen('trial_original', 'content', entry[0], readonly=True) as source:
+            with db.blobopen('lineage_import_original', 'content', entry[0], readonly=True) as source:
                 shutil.copyfileobj(source, target, BLOCK)
 
         self.send_originals(batch, action, entries, copy_original)
@@ -227,23 +248,38 @@ class Handler(BaseHTTPRequestHandler):
             copy_original(entries[0], self.wfile)
 
 
-def initialize_history(database, operator):
+def initialize_history(database):
     with closing(sqlite3.connect(database, timeout=20)) as db:
-        migration = ['BEGIN IMMEDIATE;']
-        for table, column in [('trial_file', 'corrected_by'), ('trial_move', 'actor'),
-                              ('trial_move', 'target_application'), ('trial_move', 'target_schema')]:
+        db.execute('BEGIN IMMEDIATE')
+        tables = {name for name, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for trigger in ('trial_register', 'trial_archive', 'trial_finish', 'trial_move_start', 'trial_move_finish'):
+            db.execute(f'DROP TRIGGER IF EXISTS {trigger}')
+        for suffix in ('batch', 'file', 'original', 'move', 'operator'):
+            old = 'trial_' + suffix
+            new = 'lineage_import_' + suffix
+            if old in tables:
+                if new in tables:
+                    raise ValueError(f'Import history table name conflict: {old} and {new}')
+                db.execute(f'ALTER TABLE {old} RENAME TO {new}')
+        for table, column in [('lineage_import_file', 'corrected_by'), ('lineage_import_move', 'actor'),
+                              ('lineage_import_move', 'target_application'), ('lineage_import_move', 'target_schema')]:
             columns = {row[1] for row in db.execute(f'PRAGMA table_info({table})')}
             if columns and column not in columns:
-                migration.append(f'ALTER TABLE {table} ADD COLUMN {column} TEXT;')
-        migration.append((HERE / 'history.sql').read_text(encoding='utf-8'))
-        db.executescript('\n'.join(migration))
-        db.execute('INSERT INTO trial_operator(id,name) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name', (operator,))
+                db.execute(f'ALTER TABLE {table} ADD COLUMN {column} TEXT')
+        statement = ''
+        for line in (HERE / 'lineage-import-history-sqlite.sql').read_text(encoding='utf-8').splitlines(keepends=True):
+            statement += line
+            if sqlite3.complete_statement(statement):
+                db.execute(statement)
+                statement = ''
+        if statement.strip():
+            raise ValueError('Incomplete import history SQL')
         db.commit()
 
 
-def serve(home, port, engine, operator, identity, open_browser=False):
+def serve(home, port, engine, identity, open_browser=False):
     database = home / 'trial.sqlite3'
-    initialize_history(database, operator)
+    initialize_history(database)
     with ThreadingHTTPServer(('127.0.0.1', port), Handler) as server:
         server.database = database
         server.identity = identity

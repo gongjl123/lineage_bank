@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.icbc.val.infrastructure.mapper.LineageHistoryWriteMapper">
+    <insert id="createBatch">
+        INSERT INTO ${tables.batches} (id,submitted,actor,status,total) VALUES (#{job},#{started},#{actor},'processing',#{total})
+    </insert>
+    <insert id="archiveFile">
+        INSERT INTO ${tables.files} (batch,item,name,size,digest,application,scope,original_schema,action,doc)
+        VALUES (#{job},#{file.item},#{file.name},#{file.size},#{file.digest},#{file.origin.application},#{file.origin.line},
+                #{file.origin.schema},#{file.action},(SELECT min(id) FROM ${tables.documents} WHERE hash=#{file.digest}
+                AND filename=#{file.name} AND (line=#{file.origin.line} OR application=#{file.origin.application})))
+    </insert>
+    <update id="markDuplicates">UPDATE ${tables.files} SET outcome='duplicate' WHERE batch=#{job} AND doc IS NOT NULL</update>
+    <update id="setApplication">UPDATE ${tables.batches} SET application=#{owner} WHERE id=#{job}</update>
+    <insert id="copyOriginal">
+        INSERT INTO ${tables.originals} (digest,content) SELECT #{digest},content FROM ${tables.uploads}
+        WHERE storage_key=#{key} AND NOT EXISTS (SELECT 1 FROM ${tables.originals} WHERE digest=#{digest})
+    </insert>
+    <select id="missingOriginals" resultType="string">
+        SELECT f.name FROM ${tables.files} f LEFT JOIN ${tables.originals} o ON o.digest=f.digest
+        WHERE f.batch=#{job} AND o.digest IS NULL ORDER BY f.item
+    </select>
+    <insert id="stageMove">
+        INSERT INTO ${tables.moves} (job,source,name,digest,target,actor,target_application,target_schema)
+        SELECT #{job},id,filename,hash,#{line},#{actor},#{owner},import_schema FROM ${tables.documents} WHERE id=#{source}
+    </insert>
+    <update id="applyMoves">
+        UPDATE ${tables.files} SET doc=moved.destination,corrected_by=moved.actor,corrected=#{updated} FROM
+        (SELECT m.source,m.actor,min(d.id) AS destination FROM ${tables.moves} m JOIN ${tables.documents} d
+         ON d.hash=m.digest AND d.filename=m.name AND (d.line=m.target OR (d.application=m.target_application
+         AND (coalesce(m.target_schema,'')='' OR d.import_schema=m.target_schema))) WHERE m.job=#{job}
+         AND NOT EXISTS (SELECT 1 FROM ${tables.documents} old_doc WHERE old_doc.id=m.source)
+         GROUP BY m.source,m.actor HAVING count(*)=1) moved WHERE doc=moved.source
+    </update>
+    <delete id="clearMoves">DELETE FROM ${tables.moves} WHERE job=#{job}</delete>
+    <update id="finishBatch">
+        UPDATE ${tables.batches} SET status=#{status},error=#{error},summary=#{summary} WHERE id=#{job} AND status='processing'
+    </update>
+    <select id="fileOutcomes" resultType="map">SELECT item,name,action,outcome FROM ${tables.files} WHERE batch=#{job}</select>
+    <update id="setOutcome">UPDATE ${tables.files} SET outcome=#{outcome} WHERE batch=#{job} AND item=#{item}</update>
+    <sql id="matchDocument">FROM ${tables.documents} d WHERE d.hash=f.digest AND (d.application=f.application OR d.line=f.scope)</sql>
+    <update id="linkDocuments">
+        UPDATE ${tables.files} AS f SET doc=CASE WHEN outcome IN ('failed','uncommitted','skipped','empty') THEN NULL
+        ELSE coalesce(doc,(SELECT min(d.id) <include refid="matchDocument"/> AND d.filename=f.name),
+        (SELECT min(d.id) <include refid="matchDocument"/>)) END WHERE batch=#{job}
+    </update>
+    <update id="setOriginalSchemas">
+        UPDATE ${tables.files} AS f SET original_schema=d.import_schema FROM ${tables.documents} d
+        WHERE f.batch=#{job} AND f.doc=d.id AND coalesce(f.original_schema,'')=''
+    </update>
+</mapper>

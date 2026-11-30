@@ -15,7 +15,7 @@ public class LineageSchemaCleanupIntegrationTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
     @Test
-    public void testFreshStorageContainsFifteenTablesAndNeverCreatesRetiredTables()
+    public void testFreshStorageContainsCoreAndImportHistoryTables()
             throws Exception {
         var source = source();
         try (var repository = LineageLocalStorage.open(source, "sqlite", "")) {
@@ -36,7 +36,11 @@ public class LineageSchemaCleanupIntegrationTest {
                             "operation_publications",
                             "shared_record_locks",
                             "shared_records",
-                            "upload_contents"),
+                            "upload_contents",
+                            "import_batch",
+                            "import_original",
+                            "import_file",
+                            "import_move"),
                     tables(source));
         }
     }

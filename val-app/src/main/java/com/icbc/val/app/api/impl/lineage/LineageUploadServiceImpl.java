@@ -15,6 +15,8 @@ import com.icbc.val.api.lineage.LineageImportJobService;
 import com.icbc.val.api.lineage.LineageUploadException;
 import com.icbc.val.api.lineage.LineageUploadService;
 import com.icbc.val.api.lineage.param.LineageUploadFileParam;
+import com.icbc.val.api.lineage.param.LineageUploadPart;
+import com.icbc.val.common.exception.LineageDataValidationException;
 import com.icbc.val.domain.model.lineage.util.LineageDigestUtils;
 import com.icbc.val.domain.model.lineage.enums.BusinessLine;
 import com.icbc.val.domain.model.lineage.ImportFile;
@@ -70,6 +72,7 @@ public class LineageUploadServiceImpl implements LineageUploadService {
     private static final String STATUS_VALIDATED = "validated";
     private static final String UPLOADED_KEY = "uploaded";
     private static final String UPLOADS_DIRECTORY = "uploads";
+    private static final long BATCH_PROGRESS_INTERVAL_NANOS = 10_000_000_000L;
 
 
     private static final Logger LOG = LoggerFactory.getLogger(LineageUploadServiceImpl.class);
@@ -234,16 +237,7 @@ public class LineageUploadServiceImpl implements LineageUploadService {
             if (!STATUS_UPLOADING.equals(session.status) || session.inflight != null) {
                 throw new LineageUploadException("当前批次正在处理或上传中，请稍后重试。", CONFLICT);
             }
-            if (index < 0 || index >= session.files.size()) {
-                throw new LineageUploadException("文件序号不存在。", NOT_FOUND);
-            }
-            file = session.files.get(index);
-            if (file.uploaded) {
-                throw new LineageUploadException("该文件已上传完成，请刷新上传进度。", CONFLICT);
-            }
-            if (declaredLength >= 0 && declaredLength != file.size) {
-                throw new LineageUploadException("上传长度与文件清单不一致，请重新选择文件。");
-            }
+            file = pendingFile(session, index, declaredLength);
             session.inflight = index;
             session.uploadToken = UUID.randomUUID().toString().replace("-", "");
             session.received = 0;
@@ -253,7 +247,8 @@ public class LineageUploadServiceImpl implements LineageUploadService {
         }
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] content = copyBounded(input, file.size, digest, session, index);
+            byte[] content =
+                    copyBounded(input, file.size, digest, session, index, false);
             if (content.length != file.size) {
                 throw new LineageUploadException("文件上传不完整，请重试当前文件。");
             }
@@ -277,6 +272,94 @@ public class LineageUploadServiceImpl implements LineageUploadService {
             abort(session, index, storageKey);
             throw new LineageUploadException("上传文件写入失败。", INTERNAL_SERVER_ERROR);
         }
+    }
+
+    @Override
+    public void uploadBatch(String id, List<LineageUploadPart> parts) {
+        if (parts == null || parts.isEmpty()) {
+            throw new LineageUploadException("上传组不能为空。");
+        }
+        Session session = beginBatch(id, parts.get(0));
+        List<UploadFile> attempted = new ArrayList<>();
+        try {
+            for (LineageUploadPart part : parts) {
+                if (part == null) {
+                    throw new LineageUploadException("上传组包含无效的文件。");
+                }
+                UploadFile file = pendingFile(session, part.index(), part.declaredLength());
+                session.inflight = file.index;
+                session.received = 0;
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                byte[] content;
+                try (InputStream input = part.input().open()) {
+                    content = copyBounded(input, file.size, digest, session, file.index, true);
+                }
+                if (content.length != file.size) {
+                    throw new LineageUploadException("文件上传不完整，请重试当前文件。");
+                }
+                file.storageKey = "uploads/" + id + "/" + file.index + "-" + session.uploadToken;
+                attempted.add(file);
+                contents.save(UPLOADS_DIRECTORY, id, file.storageKey, content);
+                file.sha256 = HexFormat.of().formatHex(digest.digest());
+                file.uploaded = true;
+                session.received = 0;
+                if (System.nanoTime() - session.lastPersist > BATCH_PROGRESS_INTERVAL_NANOS) {
+                    checkpointBatch(session);
+                }
+            }
+            finishBatch(session);
+        } catch (RuntimeException exception) {
+            recoverBatch(session, attempted);
+            throw exception;
+        } catch (IOException | NoSuchAlgorithmException exception) {
+            recoverBatch(session, attempted);
+            throw new LineageUploadException("上传文件写入失败。", INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private synchronized Session beginBatch(String id, LineageUploadPart first) {
+        expire();
+        Session session = restore(required(id).persisted);
+        if (!STATUS_UPLOADING.equals(session.status) || session.inflight != null) {
+            throw new LineageUploadException("当前批次正在处理或上传中，请稍后重试。", CONFLICT);
+        }
+        if (first == null) {
+            throw new LineageUploadException("上传组包含无效的文件。");
+        }
+        session.inflight = pendingFile(session, first.index(), first.declaredLength()).index;
+        session.uploadToken = UUID.randomUUID().toString().replace("-", "");
+        checkpointBatch(session);
+        return session;
+    }
+
+    private UploadFile pendingFile(Session session, int index, long declaredLength) {
+        if (index < 0 || index >= session.files.size()) {
+            throw new LineageUploadException("文件序号不存在。", NOT_FOUND);
+        }
+        UploadFile file = session.files.get(index);
+        if (file.uploaded) {
+            throw new LineageUploadException("该文件已上传完成，请刷新上传进度。", CONFLICT);
+        }
+        if (declaredLength >= 0 && declaredLength != file.size) {
+            throw new LineageUploadException("上传长度与文件清单不一致，请重新选择文件。");
+        }
+        return file;
+    }
+
+    private synchronized void checkpointBatch(Session session) {
+        session.touched = Instant.now();
+        try {
+            save(session);
+            session.lastPersist = System.nanoTime();
+        } finally {
+            sessions.remove(session.id);
+        }
+    }
+
+    private void finishBatch(Session session) {
+        session.inflight = null;
+        session.received = 0;
+        checkpointBatch(session);
     }
 
     @Override
@@ -346,7 +429,12 @@ public class LineageUploadServiceImpl implements LineageUploadService {
     }
 
     private byte[] copyBounded(
-            InputStream input, long maximum, MessageDigest digest, Session session, int index)
+            InputStream input,
+            long maximum,
+            MessageDigest digest,
+            Session session,
+            int index,
+            boolean batch)
             throws IOException {
         long total = 0;
         byte[] buffer = new byte[8192];
@@ -365,7 +453,10 @@ public class LineageUploadServiceImpl implements LineageUploadService {
                     }
                     session.received = total;
                     session.touched = Instant.now();
-                    if (System.nanoTime() - session.lastPersist > 1_000_000_000L) {
+                    long elapsed = System.nanoTime() - session.lastPersist;
+                    if (batch && elapsed > BATCH_PROGRESS_INTERVAL_NANOS) {
+                        checkpointBatch(session);
+                    } else if (!batch && elapsed > 1_000_000_000L) {
                         assertUploadOwner(session, index);
                         save(session);
                         session.lastPersist = System.nanoTime();
@@ -428,6 +519,28 @@ public class LineageUploadServiceImpl implements LineageUploadService {
             }
         } catch (RuntimeException failure) {
             LOG.warn("Upload state and staged input will be reconciled on retry", failure);
+        }
+    }
+
+    private synchronized void recoverBatch(Session session, List<UploadFile> attempted) {
+        try {
+            Session current = required(session.id);
+            boolean owner = session.uploadToken.equals(current.uploadToken) && current.inflight != null;
+            for (UploadFile file : attempted) {
+                UploadFile saved = current.files.get(file.index);
+                if (owner && file.uploaded) {
+                    saved.uploaded = true;
+                    saved.storageKey = file.storageKey;
+                    saved.sha256 = file.sha256;
+                } else if (!saved.uploaded || !file.storageKey.equals(saved.storageKey)) {
+                    contents.delete(file.storageKey);
+                }
+            }
+            if (owner) {
+                finishBatch(current);
+            }
+        } catch (RuntimeException failure) {
+            LOG.warn("Upload group state and staged input will be reconciled on retry", failure);
         }
     }
 
@@ -655,7 +768,7 @@ public class LineageUploadServiceImpl implements LineageUploadService {
                     input,
                     session.dryRun,
                     outcome -> finish(session.id, session.dryRun, outcome));
-        } catch (IllegalStateException failure) {
+        } catch (IllegalStateException | LineageDataValidationException failure) {
             LineageSharedRecordDO registered = repository.sharedRecord("jobs", session.jobId);
             if (registered == null) {
                 session.status = STATUS_FAILED;
