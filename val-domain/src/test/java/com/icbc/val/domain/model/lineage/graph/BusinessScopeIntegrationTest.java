@@ -8,12 +8,14 @@ import com.icbc.val.domain.model.lineage.catalog.TableNameMapper;
 import com.icbc.val.domain.model.lineage.query.LineageTraversalDO;
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
 /** Graph contracts are independent of SQL parsing; the Druid suite checks the actual proof. */
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class BusinessScopeIntegrationTest {
     @Test
     public void testStableQueryIdsKeepBusinessLinksWhenIndependentDocumentIsPrepended() {

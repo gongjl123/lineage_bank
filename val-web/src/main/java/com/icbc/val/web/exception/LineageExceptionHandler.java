@@ -14,6 +14,8 @@ import com.icbc.val.common.exception.LineageDataValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -31,7 +33,7 @@ import java.util.Map;
  * 普通业务失败沿用 HTTP 200 加业务错误码；版本等待、参数绑定和服务不可用保留对应 HTTP 状态。
  */
 @RestControllerAdvice(basePackages = "com.icbc.val.web.controller.lineage")
-@org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class LineageExceptionHandler {
     private static final String DETAIL_FIELD = "detail";
 

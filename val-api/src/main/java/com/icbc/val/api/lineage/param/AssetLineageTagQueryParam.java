@@ -1,8 +1,10 @@
 package com.icbc.val.api.lineage.param;
 
+import jakarta.validation.constraints.NotBlank;
+
 /** 内网分页查询参数。 */
 public class AssetLineageTagQueryParam extends LineagePageParam {
-    @jakarta.validation.constraints.NotBlank(message = "英文表名 tableEnName 必传")
+    @NotBlank(message = "英文表名 tableEnName 必传")
     private String tableEnName = "";
     private String belongApp = "";
     private String dbSchema = "";

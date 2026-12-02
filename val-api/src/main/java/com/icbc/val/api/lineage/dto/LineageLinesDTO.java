@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
@@ -7,5 +8,5 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LineageLinesDTO(
         List<LineageLineDTO> items,
-        @com.fasterxml.jackson.annotation.JsonAlias("lineage_view") String lineageView
+        @JsonAlias("lineage_view") String lineageView
 ) { }

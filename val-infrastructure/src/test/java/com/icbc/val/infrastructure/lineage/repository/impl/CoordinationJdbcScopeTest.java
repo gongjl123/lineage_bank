@@ -3,13 +3,15 @@ package com.icbc.val.infrastructure.lineage.repository.impl;
 import org.junit.Assert;
 import com.alibaba.druid.pool.DruidPooledConnection;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class CoordinationJdbcScopeTest {
 
     @Test

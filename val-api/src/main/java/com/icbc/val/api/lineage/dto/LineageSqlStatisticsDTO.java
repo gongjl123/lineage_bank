@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Map;
 
@@ -7,6 +8,6 @@ import java.util.Map;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LineageSqlStatisticsDTO(
         Long relations,
-        @com.fasterxml.jackson.annotation.JsonAlias("requires_review") Long requiresReview,
+        @JsonAlias("requires_review") Long requiresReview,
         Map<String, Long> statuses
 ) { }

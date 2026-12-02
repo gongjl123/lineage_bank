@@ -2,6 +2,7 @@ package com.icbc.val.start.local;
 
 import com.icbc.val.common.exception.LineageStorageException;
 import com.alibaba.druid.pool.DruidDataSource;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,14 +13,14 @@ import javax.sql.DataSource;
 public class LineageLocalDataSourceConfig {
     @Bean(name = "sqlSessionTemplate")
     public org.mybatis.spring.SqlSessionTemplate sqlSessionTemplate(
-            @org.springframework.beans.factory.annotation.Qualifier("primaryDataSource")
+            @Qualifier("primaryDataSource")
                     DataSource source) {
         return com.icbc.val.infrastructure.lineage.local.LineageLocalMyBatis.sessions(source);
     }
 
     @Bean(name = "transactionManager")
     public org.springframework.transaction.PlatformTransactionManager transactionManager(
-            @org.springframework.beans.factory.annotation.Qualifier("primaryDataSource")
+            @Qualifier("primaryDataSource")
                     DataSource source) {
         return new org.springframework.jdbc.datasource.DataSourceTransactionManager(source);
     }

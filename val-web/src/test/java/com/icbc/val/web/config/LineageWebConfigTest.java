@@ -12,6 +12,7 @@ import org.junit.runner.RunWith;
 import org.mockito.*;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.context.annotation.*;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -118,7 +119,7 @@ public class LineageWebConfigTest {
         private final HandlerInterceptor login;
 
         public HostMvc(
-                @org.springframework.beans.factory.annotation.Qualifier("login")
+                @Qualifier("login")
                         HandlerInterceptor login) {
             this.login = login;
         }

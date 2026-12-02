@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -8,5 +9,5 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record LineageCatalogPreviewDiffDTO(
         @JsonProperty("mappings") LineageCatalogPreviewDiffMappingsDTO mappings,
         @JsonProperty("names") LineageCatalogPreviewDiffNamesDTO names,
-        @com.fasterxml.jackson.annotation.JsonAlias("sources_changed") Boolean sourcesChanged
+        @JsonAlias("sources_changed") Boolean sourcesChanged
 ) { }

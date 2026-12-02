@@ -1,0 +1,140 @@
+内网 Maven 核查坐标，2026-10-29
+2026-10-31：本文件保留历史核查坐标。当前按 VAL_APP_MODEL_MIGRATION.md 增量合入源码，依赖以迁入包内的模块依赖核对与内网有效 POM 为准，旧模板不再作为迁移步骤。
+说明见 INTRANET_MAVEN_CHECKLIST.md；以下不是“全部新增”的清单。
+生产坐标是隔离消费者按当前血缘基线管理版本、应用迁移模板排除项后的结果，尚未经过真实宿主 CTP 仲裁。
+查询 JAR 时同时检查对应 POM、父 POM、导入 BOM 和传递依赖。
+
+[优先查询：新增直接依赖及关键配套]
+com.networknt:json-schema-validator:2.0.0
+com.ethlo.time:itu:1.14.0
+org.xerial:sqlite-jdbc:3.43.2.0
+com.fasterxml.jackson:jackson-bom:2.21.5 (pom)
+com.fasterxml.jackson.core:jackson-core:2.21.5
+com.fasterxml.jackson.core:jackson-databind:2.21.5
+com.fasterxml.jackson.core:jackson-annotations:2.21
+com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.21.5
+com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.5
+org.springframework:spring-jdbc:6.1.4
+jakarta.validation:jakarta.validation-api:3.0.2
+
+[用户已确认缺失：需验证排除方案，当前 POM 尚未调整]
+com.fasterxml.jackson.module:jackson-module-parameter-names:2.21.5
+说明：内网没有整个组件；引入链为 val-web -> spring-boot-starter-web -> spring-boot-starter-json -> 此组件。
+业务 POM 未直接声明，Jackson BOM 管理其版本；下方原解析坐标仍保留，不能当成已经排除。
+
+[测试另查]
+org.hamcrest:hamcrest-library:1.3
+org.junit.vintage:junit-vintage-engine:5.10.2
+net.bytebuddy:byte-buddy-agent:1.14.12
+
+[若保留血缘父 POM，另需解析的公共 BOM]
+org.springframework.boot:spring-boot-dependencies:3.2.3 (pom)
+com.fasterxml.jackson:jackson-bom:2.21.5 (pom)
+
+[构建插件：除 compiler 已明确不同，其余不代表内网缺少]
+org.apache.maven.plugins:maven-compiler-plugin:3.11.0
+org.apache.maven.plugins:maven-clean-plugin:2.5
+org.apache.maven.plugins:maven-resources-plugin:2.6
+org.apache.maven.plugins:maven-jar-plugin:2.4
+org.apache.maven.plugins:maven-install-plugin:2.4
+org.apache.maven.plugins:maven-dependency-plugin:2.8
+
+[已有/无需新增]
+org.postgresql.Driver:GaussDBV5:505.2.1.SPC0600_26.2.2 -- 宿主已管理并引用
+org.postgresql:postgresql -- 独立启动模块使用，不随嵌入模块迁入
+Log4j2 2.19.0 candidate -- 本地候选，不是迁入要求
+com.icbc.lineage:*:1.0.0-SNAPSHOT -- 项目自身产物，随源码构建或内网发布
+
+以下自动提取完整坐标，格式为 groupId:artifactId:type[:classifier]:version:scope。
+
+[PRODUCTION CONSUMER: current baseline + migration exclusions]
+com.alibaba:druid:jar:1.2.16:compile
+com.ethlo.time:itu:jar:1.14.0:compile
+com.fasterxml.jackson.core:jackson-annotations:jar:2.21:compile
+com.fasterxml.jackson.core:jackson-core:jar:2.21.5:compile
+com.fasterxml.jackson.core:jackson-databind:jar:2.21.5:compile
+com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:jar:2.21.5:compile
+com.fasterxml.jackson.datatype:jackson-datatype-jdk8:jar:2.21.5:compile
+com.fasterxml.jackson.datatype:jackson-datatype-jsr310:jar:2.21.5:compile
+com.fasterxml.jackson.module:jackson-module-parameter-names:jar:2.21.5:compile
+com.fasterxml:classmate:jar:1.6.0:compile
+com.github.virtuald:curvesapi:jar:1.08:compile
+com.networknt:json-schema-validator:jar:2.0.0:compile
+com.zaxxer:SparseBitSet:jar:1.3:compile
+commons-codec:commons-codec:jar:1.16.1:compile
+commons-io:commons-io:jar:2.14.0:compile
+io.micrometer:micrometer-commons:jar:1.12.3:compile
+io.micrometer:micrometer-observation:jar:1.12.3:compile
+jakarta.annotation:jakarta.annotation-api:jar:2.1.1:compile
+jakarta.validation:jakarta.validation-api:jar:3.0.2:compile
+org.apache.commons:commons-collections4:jar:4.4:compile
+org.apache.commons:commons-compress:jar:1.25.0:compile
+org.apache.commons:commons-math3:jar:3.6.1:compile
+org.apache.poi:poi-ooxml-lite:jar:5.2.5:compile
+org.apache.poi:poi-ooxml:jar:5.2.5:compile
+org.apache.poi:poi:jar:5.2.5:compile
+org.apache.tomcat.embed:tomcat-embed-core:jar:10.1.19:compile
+org.apache.tomcat.embed:tomcat-embed-el:jar:10.1.19:compile
+org.apache.tomcat.embed:tomcat-embed-websocket:jar:10.1.19:compile
+org.apache.xmlbeans:xmlbeans:jar:5.2.0:compile
+org.hibernate.validator:hibernate-validator:jar:8.0.1.Final:compile
+org.jboss.logging:jboss-logging:jar:3.5.3.Final:compile
+org.slf4j:slf4j-api:jar:2.0.12:compile
+org.springframework.boot:spring-boot-autoconfigure:jar:3.2.3:compile
+org.springframework.boot:spring-boot-starter-json:jar:3.2.3:compile
+org.springframework.boot:spring-boot-starter-tomcat:jar:3.2.3:compile
+org.springframework.boot:spring-boot-starter-validation:jar:3.5.7:compile
+org.springframework.boot:spring-boot-starter-web:jar:3.2.3:compile
+org.springframework.boot:spring-boot-starter:jar:3.2.3:compile
+org.springframework.boot:spring-boot:jar:3.2.3:compile
+org.springframework:spring-aop:jar:6.1.4:compile
+org.springframework:spring-beans:jar:6.1.4:compile
+org.springframework:spring-context:jar:6.1.4:compile
+org.springframework:spring-core:jar:6.1.4:compile
+org.springframework:spring-expression:jar:6.1.4:compile
+org.springframework:spring-jcl:jar:6.1.4:compile
+org.springframework:spring-jdbc:jar:6.1.4:compile
+org.springframework:spring-tx:jar:6.1.4:compile
+org.springframework:spring-web:jar:6.1.4:compile
+org.springframework:spring-webmvc:jar:6.1.4:compile
+org.xerial:sqlite-jdbc:jar:3.43.2.0:compile
+org.yaml:snakeyaml:jar:2.2:compile
+
+[BUILD/TEST CLASSPATH EXTRAS: includes logging excluded from host]
+ch.qos.logback:logback-classic:jar:1.4.14:compile
+ch.qos.logback:logback-core:jar:1.4.14:compile
+com.jayway.jsonpath:json-path:jar:2.9.0:test
+com.vaadin.external.google:android-json:jar:0.0.20131108.vaadin1:test
+jakarta.activation:jakarta.activation-api:jar:2.1.2:test
+jakarta.xml.bind:jakarta.xml.bind-api:jar:4.0.1:test
+junit:junit:jar:4.13.2:test
+net.bytebuddy:byte-buddy-agent:jar:1.14.12:test
+net.bytebuddy:byte-buddy:jar:1.9.3:test
+net.minidev:accessors-smart:jar:2.5.0:test
+net.minidev:json-smart:jar:2.5.0:test
+org.apache.logging.log4j:log4j-api:jar:2.21.1:compile
+org.apache.logging.log4j:log4j-to-slf4j:jar:2.21.1:compile
+org.apiguardian:apiguardian-api:jar:1.1.2:test
+org.assertj:assertj-core:jar:3.24.2:test
+org.awaitility:awaitility:jar:4.2.0:test
+org.hamcrest:hamcrest-core:jar:1.3:test
+org.hamcrest:hamcrest-library:jar:1.3:test
+org.junit.jupiter:junit-jupiter-api:jar:5.10.2:test
+org.junit.jupiter:junit-jupiter-engine:jar:5.10.2:test
+org.junit.jupiter:junit-jupiter-params:jar:5.10.2:test
+org.junit.jupiter:junit-jupiter:jar:5.10.2:test
+org.junit.platform:junit-platform-commons:jar:1.10.2:test
+org.junit.platform:junit-platform-engine:jar:1.10.2:test
+org.junit.vintage:junit-vintage-engine:jar:5.10.2:test
+org.mockito:mockito-core:jar:2.23.0:test
+org.objenesis:objenesis:jar:2.6:test
+org.opentest4j:opentest4j:jar:1.3.0:test
+org.ow2.asm:asm:jar:9.3:test
+org.skyscreamer:jsonassert:jar:1.5.1:test
+org.slf4j:jul-to-slf4j:jar:2.0.12:compile
+org.springframework.boot:spring-boot-starter-logging:jar:3.2.3:compile
+org.springframework.boot:spring-boot-starter-test:jar:3.2.3:test
+org.springframework.boot:spring-boot-test-autoconfigure:jar:3.2.3:test
+org.springframework.boot:spring-boot-test:jar:3.2.3:test
+org.springframework:spring-test:jar:6.1.4:test
+org.xmlunit:xmlunit-core:jar:2.9.1:test

@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,7 +10,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LineageDocumentDetailDTO(
         @JsonProperty("content") JsonNode content,
-        @com.fasterxml.jackson.annotation.JsonAlias("dataset_id") String datasetId,
+        @JsonAlias("dataset_id") String datasetId,
         @JsonProperty("issues") List<LineageIssueDTO> issues,
         @JsonProperty("manifest") LineageDocumentDTO manifest
 ) { }

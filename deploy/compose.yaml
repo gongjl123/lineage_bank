@@ -1,0 +1,37 @@
+# The host directory must already be writable by UID 10001 and backed by shared storage.
+# On separate hosts, mount the SAME storage on each, then start only its selected service.
+x-application: &application
+  image: ${LINEAGE_IMAGE:?Set the tested application image digest}
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 150s
+  mem_limit: ${LINEAGE_CONTAINER_MEMORY:?Set after capacity testing}
+  environment: &environment
+    JAVA_TOOL_OPTIONS: ${LINEAGE_JAVA_OPTIONS:?Set tested JVM options}
+    LINEAGE_PORT: "8770"
+    LINEAGE_DB_BACKEND: gaussdb
+    LINEAGE_DB_URL: ${LINEAGE_DB_URL:?Set the database entry point}
+    LINEAGE_DB_SCHEMA: ${LINEAGE_DB_SCHEMA:-lineage}
+    LINEAGE_DB_USERNAME: ${LINEAGE_DB_USERNAME:?Set the service account}
+    LINEAGE_DB_PASSWORD: ${LINEAGE_DB_PASSWORD:?Inject the service password}
+    LINEAGE_INITIALIZE_SCHEMA: "false"
+    LINEAGE_UPLOAD_DIR: /data/uploads
+    LINEAGE_DB_POOL_MAX_ACTIVE: ${LINEAGE_DB_POOL_MAX_ACTIVE:-8}
+    LINEAGE_DB_POOL_MAX_WAIT_MILLIS: ${LINEAGE_DB_POOL_MAX_WAIT_MILLIS:-5000}
+    LINEAGE_DB_CONNECT_TIMEOUT_SECONDS: ${LINEAGE_DB_CONNECT_TIMEOUT_SECONDS:-10}
+    LINEAGE_DB_SOCKET_TIMEOUT_SECONDS: ${LINEAGE_DB_SOCKET_TIMEOUT_SECONDS:-0}
+  volumes:
+    - type: bind
+      source: ${LINEAGE_SHARED_UPLOAD_DIR:?Mount the shared filesystem first}
+      target: /data/uploads
+  security_opt:
+    - no-new-privileges:true
+services:
+  lineage-a:
+    <<: *application
+    ports:
+      - "${LINEAGE_A_BIND:-127.0.0.1}:8770:8770"
+  lineage-b:
+    <<: *application
+    ports:
+      - "${LINEAGE_B_BIND:-127.0.0.1}:8771:8770"

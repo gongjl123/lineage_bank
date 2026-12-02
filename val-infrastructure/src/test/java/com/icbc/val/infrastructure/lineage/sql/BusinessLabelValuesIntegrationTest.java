@@ -9,13 +9,15 @@ import com.icbc.val.domain.model.lineage.catalog.TableNameMapper;
 import com.icbc.val.domain.model.lineage.graph.LineageGraph;
 import com.icbc.val.domain.model.lineage.graph.MappedLineageGraph;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class BusinessLabelValuesIntegrationTest {
     private final DruidValueLineageDecider sql = new DruidValueLineageDecider();
 

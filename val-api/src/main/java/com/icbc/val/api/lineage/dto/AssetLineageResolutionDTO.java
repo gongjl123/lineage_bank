@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.icbc.val.common.PlainPage;
 
 /**
@@ -9,8 +10,8 @@ import com.icbc.val.common.PlainPage;
 public record AssetLineageResolutionDTO(
         String status,
         String tableEnName,
-        @com.fasterxml.jackson.annotation.JsonAlias("belong_app") String belongApp,
+        @JsonAlias("belong_app") String belongApp,
         String dbSchema,
-        @com.fasterxml.jackson.annotation.JsonAlias("lineage_view") String lineageView,
+        @JsonAlias("lineage_view") String lineageView,
         PlainPage<LineageNodeDTO> page,
         LineageNodeDTO selected) { }

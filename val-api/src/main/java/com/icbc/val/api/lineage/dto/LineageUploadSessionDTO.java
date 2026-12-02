@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
@@ -9,17 +10,17 @@ import java.util.List;
 public record LineageUploadSessionDTO(
         @JsonProperty("application") String application,
         @JsonProperty("schema") String schema,
-        @com.fasterxml.jackson.annotation.JsonAlias("catalog_version") Long catalogVersion,
+        @JsonAlias("catalog_version") Long catalogVersion,
         @JsonProperty("files") List<LineageUploadFileDTO> files,
         @JsonProperty("id") String id,
         @JsonProperty("ignored") Long ignored,
         @JsonInclude(JsonInclude.Include.ALWAYS) @JsonProperty("inflight") Long inflight,
-        @JsonInclude(JsonInclude.Include.ALWAYS) @com.fasterxml.jackson.annotation.JsonAlias("job_id") String jobId,
+        @JsonInclude(JsonInclude.Include.ALWAYS) @JsonAlias("job_id") String jobId,
         @JsonProperty("line") String line,
         @JsonProperty("received") Long received,
         @JsonProperty("status") String status,
         @JsonProperty("total") Long total,
-        @com.fasterxml.jackson.annotation.JsonAlias("total_bytes") Long totalBytes,
+        @JsonAlias("total_bytes") Long totalBytes,
         @JsonProperty("uploaded") Long uploaded,
-        @com.fasterxml.jackson.annotation.JsonAlias("uploaded_bytes") Long uploadedBytes
+        @JsonAlias("uploaded_bytes") Long uploadedBytes
 ) { }

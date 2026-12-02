@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
@@ -12,10 +13,10 @@ public record LineageBusinessLabelEvidenceDTO(
         List<LineageBusinessLabelDTO> labels,
         String method,
         String path,
-        @com.fasterxml.jackson.annotation.JsonAlias("raw_key") String rawKey,
-        @com.fasterxml.jackson.annotation.JsonAlias("raw_value") String rawValue,
-        @com.fasterxml.jackson.annotation.JsonAlias("source_count") Long sourceCount,
-        @com.fasterxml.jackson.annotation.JsonAlias("source_path") String sourcePath,
+        @JsonAlias("raw_key") String rawKey,
+        @JsonAlias("raw_value") String rawValue,
+        @JsonAlias("source_count") Long sourceCount,
+        @JsonAlias("source_path") String sourcePath,
         String status,
         String target
 ) { }

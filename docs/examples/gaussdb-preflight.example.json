@@ -1,0 +1,7 @@
+{
+  "jdbc_url": "jdbc:postgresql://192.168.127.128:5432/REPLACE_WITH_TEST_DATABASE",
+  "expected_database": "REPLACE_WITH_TEST_DATABASE",
+  "schema": "lineage_p7_test",
+  "username_env": "LINEAGE_DB_USERNAME",
+  "password_env": "LINEAGE_DB_PASSWORD"
+}

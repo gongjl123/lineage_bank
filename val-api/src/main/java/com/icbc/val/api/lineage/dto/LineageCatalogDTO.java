@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,7 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 public record LineageCatalogDTO(
         @JsonProperty("content") JsonNode content,
         @JsonProperty("fingerprint") String fingerprint,
-        @com.fasterxml.jackson.annotation.JsonAlias("name_dictionary") LineageNameDictionarySummaryDTO nameDictionary,
-        @com.fasterxml.jackson.annotation.JsonAlias("table_mapping") LineageMappingSummaryDTO tableMapping,
+        @JsonAlias("name_dictionary") LineageNameDictionarySummaryDTO nameDictionary,
+        @JsonAlias("table_mapping") LineageMappingSummaryDTO tableMapping,
         @JsonProperty("version") Long version
 ) { }

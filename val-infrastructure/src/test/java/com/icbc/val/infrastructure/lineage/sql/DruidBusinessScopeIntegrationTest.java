@@ -2,10 +2,12 @@ package com.icbc.val.infrastructure.lineage.sql;
 
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 import java.util.List;
 import java.util.Map;
 
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class DruidBusinessScopeIntegrationTest {
     private final DruidValueLineageDecider sql = new DruidValueLineageDecider();
 

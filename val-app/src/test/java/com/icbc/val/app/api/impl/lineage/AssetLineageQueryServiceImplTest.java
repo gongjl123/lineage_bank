@@ -3,6 +3,8 @@ package com.icbc.val.app.api.impl.lineage;
 import com.icbc.val.domain.model.lineage.query.LineageTraversalDO;
 
 import org.junit.Assert;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icbc.val.api.lineage.param.AssetLineageTableParam;
 import com.icbc.val.domain.model.lineage.ImportFile;
@@ -21,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class AssetLineageQueryServiceImplTest {
     @Test
     public void testUpstreamTablesAcrossSchemasAndLimits() {

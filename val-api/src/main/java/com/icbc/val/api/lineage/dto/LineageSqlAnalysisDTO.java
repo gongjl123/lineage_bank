@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -8,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record LineageSqlAnalysisDTO(
         @JsonProperty("dialect") String dialect,
         @JsonProperty("reason") String reason,
-        @com.fasterxml.jackson.annotation.JsonAlias("requires_review") Boolean requiresReview,
+        @JsonAlias("requires_review") Boolean requiresReview,
         @JsonProperty("status") String status,
-        @com.fasterxml.jackson.annotation.JsonAlias("supplies_target_value") Boolean suppliesTargetValue
+        @JsonAlias("supplies_target_value") Boolean suppliesTargetValue
 ) { }

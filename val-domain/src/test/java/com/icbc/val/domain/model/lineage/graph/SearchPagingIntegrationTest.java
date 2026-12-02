@@ -6,12 +6,14 @@ import com.icbc.val.domain.model.lineage.LineageSource;
 import com.icbc.val.domain.model.lineage.query.LineageNodeFilterDO;
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnitRunner;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class SearchPagingIntegrationTest {
     private LineageGraph graph() {
         return new LineageGraph(

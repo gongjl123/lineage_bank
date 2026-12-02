@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -8,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record LineageUploadFileDTO(
         @JsonProperty("filename") String filename,
         @JsonProperty("index") Long index,
-        @com.fasterxml.jackson.annotation.JsonAlias("last_modified") Long lastModified,
+        @JsonAlias("last_modified") Long lastModified,
         @JsonProperty("sha256") String sha256,
         @JsonProperty("size") Long size,
         @JsonProperty("uploaded") Boolean uploaded

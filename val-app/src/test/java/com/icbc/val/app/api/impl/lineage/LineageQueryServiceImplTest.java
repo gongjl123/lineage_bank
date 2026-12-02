@@ -18,6 +18,9 @@ import com.icbc.val.infrastructure.lineage.validator.LineageSemanticValidator;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnitRunner;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +29,10 @@ import static org.mockito.ArgumentMatchers.*;
 import com.icbc.val.domain.model.lineage.query.*;
 import com.icbc.val.domain.model.lineage.repository.LineageReadRepository;
 
-@org.junit.runner.RunWith(org.mockito.junit.MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.class)
 public class LineageQueryServiceImplTest {
-    @org.mockito.Mock private LineageReadRepository reads;
-    @org.mockito.Mock private LineageReadRepository.ReadSession session;
+    @Mock private LineageReadRepository reads;
+    @Mock private LineageReadRepository.ReadSession session;
 
     @Test
     public void testOnDemandGraphUsesOnePublishedVersionForRawMappedAndBusinessViews() {

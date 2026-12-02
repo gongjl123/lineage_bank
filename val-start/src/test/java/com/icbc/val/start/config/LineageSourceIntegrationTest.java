@@ -8,6 +8,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.MapPropertySource;
@@ -33,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class LineageSourceIntegrationTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
-    @org.springframework.context.annotation.ComponentScan(
+    @ComponentScan(
             basePackages = {"com.icbc.val.app", "com.icbc.val.infrastructure", "com.icbc.val.web"})
     @Configuration
     @EnableWebMvc

@@ -1,5 +1,6 @@
 package com.icbc.val.api.lineage.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /** 指定方向的血缘统计响应；与内网 camelCase 接口契约保持一致。 */
@@ -7,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record LineageDirectionSummaryDTO(
         Long direct,
         Long indirect,
-        @com.fasterxml.jackson.annotation.JsonAlias("max_distance") Long maxDistance,
+        @JsonAlias("max_distance") Long maxDistance,
         Long total,
         Boolean truncated
 ) { }

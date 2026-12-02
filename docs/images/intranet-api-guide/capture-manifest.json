@@ -1,0 +1,556 @@
+{
+  "source": "Current Vue production build with isolated example responses; numbered DOM overlays only.",
+  "captures": [
+    {
+      "file": "01-asset-summary.png",
+      "title": "资产摘要",
+      "callouts": [
+        {
+          "id": "A1",
+          "selector": "#asset-summary-counts"
+        },
+        {
+          "id": "A2",
+          "selector": "#asset-open"
+        }
+      ]
+    },
+    {
+      "file": "02-asset-candidates.png",
+      "title": "同名候选",
+      "callouts": [
+        {
+          "id": "B1",
+          "selector": ".asset-candidate"
+        },
+        {
+          "id": "B2",
+          "selector": ".asset-pager"
+        }
+      ]
+    },
+    {
+      "file": "03-lineage-viewer.png",
+      "title": "资产血缘与字段入口",
+      "callouts": [
+        {
+          "id": "C1",
+          "selector": ".graph-toolbar"
+        },
+        {
+          "id": "C2",
+          "selector": "#graph"
+        },
+        {
+          "id": "C3",
+          "selector": ".field-search"
+        },
+        {
+          "id": "C4",
+          "selector": ".field-button"
+        },
+        {
+          "id": "C5",
+          "selector": ".graph-finder"
+        },
+        {
+          "id": "C6",
+          "selector": ".canvas-controls"
+        },
+        {
+          "id": "C7",
+          "selector": ".evidence-search"
+        },
+        {
+          "id": "C8",
+          "selector": ".definition-search"
+        }
+      ]
+    },
+    {
+      "file": "04-business-selection.png",
+      "title": "字段业务选择",
+      "callouts": [
+        {
+          "id": "D1",
+          "selector": "#business-search"
+        },
+        {
+          "id": "D2",
+          "selector": ".business-item"
+        },
+        {
+          "id": "D3",
+          "selector": "#business-dialog .pager"
+        }
+      ]
+    },
+    {
+      "file": "05-json-import.png",
+      "title": "独立 JSON 导入",
+      "callouts": [
+        {
+          "id": "E1",
+          "selector": ".import-line-label"
+        },
+        {
+          "id": "E2",
+          "selector": "#import-refresh-metadata"
+        },
+        {
+          "id": "E3",
+          "selector": ".file-actions"
+        },
+        {
+          "id": "E4",
+          "selector": "#import-limits"
+        },
+        {
+          "id": "E5",
+          "selector": "#validate-files"
+        },
+        {
+          "id": "E6",
+          "selector": "#import-files"
+        }
+      ]
+    },
+    {
+      "file": "06-import-conflicts.png",
+      "title": "同名冲突选择",
+      "callouts": [
+        {
+          "id": "F1",
+          "selector": "#import-conflicts .dialog-actions"
+        },
+        {
+          "id": "F2",
+          "selector": "#import-conflicts select"
+        },
+        {
+          "id": "F3",
+          "selector": "#import-files"
+        },
+        {
+          "id": "F4",
+          "selector": "#import-result"
+        }
+      ]
+    },
+    {
+      "file": "07-import-result.png",
+      "title": "导入进度与结果",
+      "callouts": [
+        {
+          "id": "G1",
+          "selector": "#import-progress"
+        },
+        {
+          "id": "G2",
+          "selector": "#import-result"
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "endpoint": "asset-lineage/summary",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "tableEnName": "T_ORG",
+        "begNum": 1,
+        "fetchNum": 1
+      }
+    },
+    {
+      "endpoint": "asset-lineage/summary",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "tableEnName": "SAME",
+        "begNum": 1,
+        "fetchNum": 1
+      }
+    },
+    {
+      "endpoint": "asset-lineage/resolve",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "tableEnName": "T_ORG",
+        "begNum": 1,
+        "fetchNum": 50
+      }
+    },
+    {
+      "endpoint": "lines",
+      "method": "GET",
+      "params": {
+        "view": "mapped"
+      }
+    },
+    {
+      "endpoint": "graph",
+      "method": "GET",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "direction": "both",
+        "depth": "1",
+        "maxNodes": "300",
+        "maxEdges": "1000",
+        "includeConstants": "false"
+      }
+    },
+    {
+      "endpoint": "nodes",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "kind": "column",
+        "q": "",
+        "parentId": "table:YBT.T_ORG",
+        "begNum": 1,
+        "fetchNum": 15
+      }
+    },
+    {
+      "endpoint": "evidence",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "q": "",
+        "businessTag": "",
+        "businessRoot": "",
+        "begNum": 1,
+        "fetchNum": 8
+      }
+    },
+    {
+      "endpoint": "definitions",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "q": "",
+        "begNum": 1,
+        "fetchNum": 5
+      }
+    },
+    {
+      "endpoint": "import-limits",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "stats",
+      "method": "GET",
+      "params": {
+        "view": "mapped"
+      }
+    },
+    {
+      "endpoint": "lines",
+      "method": "GET",
+      "params": {
+        "view": "mapped"
+      }
+    },
+    {
+      "endpoint": "catalogs/metadata",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "nodes",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "q": "",
+        "kind": "table",
+        "namespace": "",
+        "status": "defined",
+        "line": "",
+        "begNum": 1,
+        "fetchNum": 40
+      }
+    },
+    {
+      "endpoint": "catalogs/applications",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "nodes",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "kind": "table",
+        "status": "defined",
+        "begNum": 1,
+        "fetchNum": 1
+      }
+    },
+    {
+      "endpoint": "graph",
+      "method": "GET",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "direction": "both",
+        "depth": "1",
+        "maxNodes": "300",
+        "maxEdges": "1000",
+        "includeConstants": "false"
+      }
+    },
+    {
+      "endpoint": "nodes",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "kind": "column",
+        "q": "",
+        "parentId": "table:YBT.T_ORG",
+        "begNum": 1,
+        "fetchNum": 15
+      }
+    },
+    {
+      "endpoint": "evidence",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "q": "",
+        "businessTag": "",
+        "businessRoot": "",
+        "begNum": 1,
+        "fetchNum": 8
+      }
+    },
+    {
+      "endpoint": "definitions",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "q": "",
+        "begNum": 1,
+        "fetchNum": 5
+      }
+    },
+    {
+      "endpoint": "graph",
+      "method": "GET",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "direction": "both",
+        "depth": "1",
+        "maxNodes": "300",
+        "maxEdges": "1000",
+        "includeConstants": "false"
+      }
+    },
+    {
+      "endpoint": "nodes",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "kind": "column",
+        "q": "",
+        "parentId": "table:YBT.T_ORG",
+        "begNum": 1,
+        "fetchNum": 15
+      }
+    },
+    {
+      "endpoint": "evidence",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "q": "",
+        "businessTag": "",
+        "businessRoot": "",
+        "begNum": 1,
+        "fetchNum": 8
+      }
+    },
+    {
+      "endpoint": "definitions",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "table:YBT.T_ORG",
+        "q": "",
+        "begNum": 1,
+        "fetchNum": 5
+      }
+    },
+    {
+      "endpoint": "graph",
+      "method": "GET",
+      "params": {
+        "view": "mapped",
+        "id": "column:YBT.T_ORG.ORG_ID",
+        "direction": "both",
+        "depth": "1",
+        "maxNodes": "300",
+        "maxEdges": "1000",
+        "includeConstants": "false"
+      }
+    },
+    {
+      "endpoint": "business-tags",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "column:YBT.T_ORG.ORG_ID",
+        "begNum": 1,
+        "fetchNum": 1
+      }
+    },
+    {
+      "endpoint": "evidence",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "column:YBT.T_ORG.ORG_ID",
+        "q": "",
+        "businessTag": "",
+        "businessRoot": "",
+        "begNum": 1,
+        "fetchNum": 8
+      }
+    },
+    {
+      "endpoint": "definitions",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "column:YBT.T_ORG.ORG_ID",
+        "q": "",
+        "begNum": 1,
+        "fetchNum": 5
+      }
+    },
+    {
+      "endpoint": "business-tags",
+      "method": "POST",
+      "params": {
+        "view": "mapped",
+        "id": "column:YBT.T_ORG.ORG_ID",
+        "q": "",
+        "begNum": 1,
+        "fetchNum": 12
+      }
+    },
+    {
+      "endpoint": "import-limits",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "catalogs/metadata",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "catalogs/applications",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "import-sessions",
+      "method": "POST",
+      "params": {
+        "documents": [
+          {
+            "filename": "empty.json",
+            "size": 0,
+            "last_modified": 0
+          },
+          {
+            "filename": "org.json",
+            "size": 16,
+            "last_modified": 1794298219493
+          }
+        ],
+        "application": "FSIS",
+        "catalog_version": 5
+      }
+    },
+    {
+      "endpoint": "import-sessions/example-session/files/0",
+      "method": "PUT",
+      "params": {}
+    },
+    {
+      "endpoint": "import-sessions/example-session/files/1",
+      "method": "PUT",
+      "params": {}
+    },
+    {
+      "endpoint": "import-sessions/example-session/submit",
+      "method": "POST",
+      "params": {
+        "decisions": []
+      }
+    },
+    {
+      "endpoint": "import-jobs/example-job-1",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "import-sessions/example-session",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "import-sessions/example-session/submit",
+      "method": "POST",
+      "params": {
+        "decisions": [
+          {
+            "filename": "org.json",
+            "incoming_hash": "incoming-example",
+            "action": "update",
+            "target_id": "old-document",
+            "expected_hash": "old-hash"
+          }
+        ]
+      }
+    },
+    {
+      "endpoint": "import-jobs/example-job-2",
+      "method": "GET",
+      "params": {}
+    },
+    {
+      "endpoint": "import-sessions/example-session/submit",
+      "method": "POST",
+      "params": {
+        "decisions": [
+          {
+            "filename": "org.json",
+            "incoming_hash": "incoming-example",
+            "action": "update",
+            "target_id": "old-document",
+            "expected_hash": "old-hash"
+          }
+        ]
+      }
+    },
+    {
+      "endpoint": "import-jobs/example-job-3",
+      "method": "GET",
+      "params": {}
+    }
+  ],
+  "errors": []
+}
