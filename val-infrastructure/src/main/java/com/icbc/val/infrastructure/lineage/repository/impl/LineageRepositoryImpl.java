@@ -1,6 +1,6 @@
 package com.icbc.val.infrastructure.lineage.repository.impl;
 
-import com.icbc.val.infrastructure.entity.ImportHistoryTables;
+import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import com.icbc.val.infrastructure.mapper.LineageHistoryMapper;
 import com.icbc.val.domain.model.lineage.LineageDocumentChangesDO;
 import com.icbc.val.domain.model.lineage.LineageDocumentIdentityDO;
@@ -152,7 +152,7 @@ public final class LineageRepositoryImpl implements LineageRepository {
         }
         this.ownsDataSource = ownsDataSource;
         this.json = settings.json();
-        var historyTables = new ImportHistoryTables(this::table);
+        var historyTables = new LineageImportHistoryTables(this::table);
         this.history = new ImportHistoryReader(sessions.getMapper(LineageHistoryMapper.class), historyTables, json);
         this.historyWriter = new ImportHistoryWriter(json, historyTables, sessions, coordinationQuerySeconds);
         this.fileContents =

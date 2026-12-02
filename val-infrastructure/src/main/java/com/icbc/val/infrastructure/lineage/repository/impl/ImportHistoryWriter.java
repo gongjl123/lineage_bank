@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icbc.val.common.exception.LineageDataValidationException;
 import com.icbc.val.domain.model.lineage.LineageIssue;
 import com.icbc.val.domain.model.lineage.LineageSharedRecordDO;
-import com.icbc.val.infrastructure.entity.ImportHistoryTables;
+import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import com.icbc.val.infrastructure.mapper.LineageHistoryMapper;
 import com.icbc.val.infrastructure.mapper.LineageHistoryWriteMapper;
 import org.apache.ibatis.exceptions.PersistenceException;
@@ -26,9 +26,9 @@ final class ImportHistoryWriter {
     private final ObjectMapper json;
     private final int timeoutSeconds;
     private final SqlSessionTemplate sessions;
-    private final ImportHistoryTables tables;
+    private final LineageImportHistoryTables tables;
 
-    ImportHistoryWriter(ObjectMapper json, ImportHistoryTables tables, SqlSessionTemplate sessions, int timeoutSeconds) {
+    ImportHistoryWriter(ObjectMapper json, LineageImportHistoryTables tables, SqlSessionTemplate sessions, int timeoutSeconds) {
         this.json = json;
         this.tables = tables;
         this.sessions = sessions;

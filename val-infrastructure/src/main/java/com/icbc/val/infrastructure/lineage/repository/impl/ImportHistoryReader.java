@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory;
 import com.github.pagehelper.PageHelper;
-import com.icbc.val.infrastructure.entity.ImportHistoryTables;
+import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import com.icbc.val.infrastructure.mapper.LineageHistoryMapper;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -18,10 +18,10 @@ import java.util.NoSuchElementException;
 final class ImportHistoryReader implements LineageImportHistory {
     private static final List<String> FILE_OUTCOMES = List.of("duplicate", "skipped", "empty", "failed", "uncommitted");
     private final LineageHistoryMapper mapper;
-    private final ImportHistoryTables tables;
+    private final LineageImportHistoryTables tables;
     private final ObjectMapper json;
 
-    ImportHistoryReader(LineageHistoryMapper mapper, ImportHistoryTables tables, ObjectMapper json) {
+    ImportHistoryReader(LineageHistoryMapper mapper, LineageImportHistoryTables tables, ObjectMapper json) {
         this.mapper = mapper;
         this.tables = tables;
         this.json = json;

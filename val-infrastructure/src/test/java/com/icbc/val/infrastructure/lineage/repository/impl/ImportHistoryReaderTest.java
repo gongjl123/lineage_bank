@@ -1,7 +1,7 @@
 package com.icbc.val.infrastructure.lineage.repository.impl;
 
 import com.icbc.val.infrastructure.lineage.local.LineageLocalMyBatis;
-import com.icbc.val.infrastructure.entity.ImportHistoryTables;
+import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import com.icbc.val.infrastructure.mapper.LineageHistoryMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.Window;
@@ -37,17 +37,20 @@ public class ImportHistoryReaderTest {
         history = new ImportHistoryReader(
                 LineageLocalMyBatis.sessions(source)
                         .getMapper(LineageHistoryMapper.class),
-                new ImportHistoryTables(name -> name), new ObjectMapper());
+                new LineageImportHistoryTables(name -> name), new ObjectMapper());
     }
 
     @Test
     public void testPaginationOrdersTiesAndRetainsTotalsBeyondLastPage() {
+        // given 十二个批次的提交时间相同，文件名包含通配符
         for (int item = 0; item < 12; item++) {
             jdbc.update("INSERT INTO import_batch(id,submitted,status,total) VALUES(?,3,'processing',0)", String.format("p%02d", item));
             jdbc.update("INSERT INTO import_file(batch,item,name,size) VALUES('p00',?,'!_%.json',?)", item, item);
         }
         var secondPage = new Window(2, 10);
+        // when 每页十条查询第二页
         var second = history.batches(secondPage);
+        // then 同时间按批次号排序，越界页仍保留汇总值
         assertEquals(12L, second.get("total"));
         assertEquals(List.of("p10", "p11"), ((List<?>) second.get("rows")).stream().map(row -> ((Map<?, ?>) row).get("id")).toList());
         var files = history.files("p00", "!_%", secondPage);
@@ -61,6 +64,7 @@ public class ImportHistoryReaderTest {
 
     @Test
     public void testQueriesAndStreamsImmutableOriginals() throws Exception {
+        // given 在空历史库中准备两个批次及一份需要分块读取的原件
         Window page = new Window(1, 10);
         assertEquals(List.of(), history.batches(page).get("rows"));
         jdbc.update("INSERT INTO import_batch VALUES('a',2,'Alice','succeeded',1,'src',null,?),('b',1,'Bob','processing',1,'src',null,null)", "{\"added\":2}");
@@ -69,8 +73,10 @@ public class ImportHistoryReaderTest {
         content[content.length - 1] = 42;
         jdbc.update("INSERT INTO import_original VALUES('digest',?)", content);
         jdbc.update("INSERT INTO import_file VALUES('a',0,'a%_.json',?,'digest','duplicate','id','S',12,'Bob'),('b',0,'x.json',1,'other',null,'id','S',null,null)", content.length);
+        // when 读取批次列表、文件明细和归档原件
         var batches = (List<?>) history.batches(page).get("rows");
         var first = (Map<?, ?>) batches.get(0);
+        // then 经办人、统计和归属与入库数据一致，原件按字节还原
         assertEquals("Alice", first.get("actor"));
         assertEquals(1, first.get("duplicate"));
         assertEquals(2, first.get("added"));

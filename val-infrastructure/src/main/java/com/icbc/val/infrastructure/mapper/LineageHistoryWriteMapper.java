@@ -1,6 +1,6 @@
 package com.icbc.val.infrastructure.mapper;
 
-import com.icbc.val.infrastructure.entity.ImportHistoryTables;
+import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Param;
@@ -11,23 +11,23 @@ public interface LineageHistoryWriteMapper {
     record Origin(String application, String line, String schema) {}
     record FileEntry(int item, String name, long size, String digest, Origin origin, String action) {}
 
-    void createBatch(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("started") Object started,
+    void createBatch(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("started") Object started,
             @Param("actor") String actor, @Param("total") Object total);
-    void archiveFile(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("file") FileEntry file);
-    void markDuplicates(@Param("tables") ImportHistoryTables tables, @Param("job") String job);
-    void setApplication(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("owner") String owner);
-    void copyOriginal(@Param("tables") ImportHistoryTables tables, @Param("digest") String digest, @Param("key") String key);
-    List<String> missingOriginals(@Param("tables") ImportHistoryTables tables, @Param("job") String job);
-    void stageMove(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("line") Object line,
+    void archiveFile(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("file") FileEntry file);
+    void markDuplicates(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job);
+    void setApplication(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("owner") String owner);
+    void copyOriginal(@Param("tables") LineageImportHistoryTables tables, @Param("digest") String digest, @Param("key") String key);
+    List<String> missingOriginals(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job);
+    void stageMove(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("line") Object line,
             @Param("actor") String actor, @Param("owner") Object owner, @Param("source") String source);
-    void applyMoves(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("updated") long updated);
-    void clearMoves(@Param("tables") ImportHistoryTables tables, @Param("job") String job);
-    void finishBatch(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("status") String status,
+    void applyMoves(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("updated") long updated);
+    void clearMoves(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job);
+    void finishBatch(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("status") String status,
             @Param("error") String error, @Param("summary") String summary);
-    List<Map<String, Object>> fileOutcomes(@Param("tables") ImportHistoryTables tables, @Param("job") String job);
-    void setOutcome(@Param("tables") ImportHistoryTables tables, @Param("job") String job, @Param("item") Object item, @Param("outcome") String outcome);
-    void linkDocuments(@Param("tables") ImportHistoryTables tables, @Param("job") String job);
-    void setOriginalSchemas(@Param("tables") ImportHistoryTables tables, @Param("job") String job);
+    List<Map<String, Object>> fileOutcomes(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job);
+    void setOutcome(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job, @Param("item") Object item, @Param("outcome") String outcome);
+    void linkDocuments(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job);
+    void setOriginalSchemas(@Param("tables") LineageImportHistoryTables tables, @Param("job") String job);
     @Flush
     List<BatchResult> flush();
 }
