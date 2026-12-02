@@ -3,6 +3,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.icbc.val.common.PlainPage;
 import java.util.List;
 final class AssetDtoFixture {
+    private AssetDtoFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static LineageNodeDTO table() throws Exception {
         return new ObjectMapper().readValue("{\"id\":\"table:S.T\",\"type\":\"table\",\"qualifiedName\":\"S.T\",\"name\":\"T\"}", LineageNodeDTO.class);
     }

@@ -13,6 +13,10 @@ import java.util.List;
 final class DtoContractFixture {
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
 
+    private DtoContractFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static void assertExamples(Class<?> expectedType, int... indices) throws Exception {
         try (var input =
                 DtoContractFixture.class.getResourceAsStream("/intranet-response-contracts.json")) {

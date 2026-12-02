@@ -4,6 +4,10 @@ import org.junit.Assert;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 final class PageParamFixture {
+    private PageParamFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static void assertBinding(Class<? extends LineagePageParam> type, String sample)
             throws Exception {
         var json = new ObjectMapper();
