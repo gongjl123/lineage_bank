@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.icbc.val.infrastructure.mapper.LineageHistoryWriteMapper">
+    <resultMap id="historyFileOutcomeRow" type="java.util.HashMap" autoMapping="false">
+        <id column="ITEM" property="item"/>
+        <result column="NAME" property="name"/>
+        <result column="ACTION" property="action"/>
+        <result column="OUTCOME" property="outcome"/>
+    </resultMap>
     <insert id="createBatch">
         INSERT INTO ${tables.batches} (id,submitted,actor,status,total) VALUES (#{job},#{started},#{actor},'processing',#{total})
     </insert>
@@ -36,7 +42,7 @@
     <update id="finishBatch">
         UPDATE ${tables.batches} SET status=#{status},error=#{error},summary=#{summary} WHERE id=#{job} AND status='processing'
     </update>
-    <select id="fileOutcomes" resultType="map">SELECT item,name,action,outcome FROM ${tables.files} WHERE batch=#{job}</select>
+    <select id="fileOutcomes" resultMap="historyFileOutcomeRow">SELECT item,name,action,outcome FROM ${tables.files} WHERE batch=#{job}</select>
     <update id="setOutcome">UPDATE ${tables.files} SET outcome=#{outcome} WHERE batch=#{job} AND item=#{item}</update>
     <sql id="matchDocument">FROM ${tables.documents} d WHERE d.hash=f.digest AND (d.application=f.application OR d.line=f.scope)</sql>
     <update id="linkDocuments">

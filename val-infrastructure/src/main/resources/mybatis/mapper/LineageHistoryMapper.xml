@@ -9,32 +9,76 @@
             <arg column="digest" javaType="string"/>
         </constructor>
     </resultMap>
+    <resultMap id="historyBatchRow" type="java.util.HashMap" autoMapping="false">
+        <id column="ID" property="id"/>
+        <result column="SUBMITTED" property="submitted"/>
+        <result column="ACTOR" property="actor"/>
+        <result column="STATUS" property="status"/>
+        <result column="TOTAL" property="total"/>
+        <result column="APPLICATION" property="application"/>
+        <result column="ERROR" property="error"/>
+        <result column="SUMMARY" property="summary"/>
+    </resultMap>
+    <resultMap id="historyOutcomeRow" type="java.util.HashMap" autoMapping="false">
+        <result column="BATCH" property="batch"/>
+        <result column="OUTCOME" property="outcome"/>
+        <result column="QTY" property="qty"/>
+        <result column="BYTES" property="bytes"/>
+    </resultMap>
+    <resultMap id="historyOwnerRow" type="java.util.HashMap" autoMapping="false">
+        <result column="BATCH" property="batch"/>
+        <result column="APPLICATION" property="application"/>
+        <result column="DOCUMENTS" property="documents"/>
+    </resultMap>
+    <resultMap id="historyTotalsRow" type="java.util.HashMap" autoMapping="false">
+        <result column="TOTAL" property="total"/>
+        <result column="BYTES" property="bytes"/>
+    </resultMap>
+    <resultMap id="historyFileRow" type="java.util.HashMap" autoMapping="false">
+        <id column="ITEM" property="item"/>
+        <result column="NAME" property="name"/>
+        <result column="SIZE" property="size"/>
+        <result column="OUTCOME" property="outcome"/>
+        <result column="CORRECTED" property="corrected"/>
+        <result column="CORRECTED_BY" property="corrected_by"/>
+        <result column="ORIGINALSCHEMA" property="originalSchema"/>
+        <result column="DOC" property="doc"/>
+        <result column="HASH" property="hash"/>
+        <result column="APPLICATION" property="application"/>
+        <result column="SCHEMA" property="schema"/>
+    </resultMap>
+    <resultMap id="historyDocumentRow" type="java.util.HashMap" autoMapping="false">
+        <result column="DOC" property="doc"/>
+        <result column="HASH" property="hash"/>
+        <result column="APPLICATION" property="application"/>
+        <result column="SHARED" property="shared"/>
+    </resultMap>
     <sql id="batchIds">
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </sql>
     <sql id="fileFilter">WHERE f.batch=#{batch} AND lower(f.name) LIKE lower(#{pattern}) ESCAPE '!'</sql>
-    <select id="batches" resultType="map">
+    <select id="batches" resultMap="historyBatchRow">
         SELECT id,submitted,actor,status,total,application,error,summary FROM ${tables.batches} ORDER BY submitted DESC,id
     </select>
-    <select id="outcomes" resultType="map">
+    <select id="outcomes" resultMap="historyOutcomeRow">
         SELECT batch,outcome,count(*) AS qty,sum(size) AS bytes FROM ${tables.files}
         WHERE batch IN <include refid="batchIds"/> GROUP BY batch,outcome
     </select>
-    <select id="owners" resultType="map">
+    <select id="owners" resultMap="historyOwnerRow">
         SELECT f.batch,d.application,count(DISTINCT d.id) AS documents FROM ${tables.files} f
         JOIN ${tables.documents} d ON d.id=f.doc WHERE f.batch IN <include refid="batchIds"/>
         GROUP BY f.batch,d.application ORDER BY d.application
     </select>
     <select id="batchExists" resultType="int">SELECT count(*) FROM ${tables.batches} WHERE id=#{batch}</select>
-    <select id="totals" resultType="map">
+    <select id="totals" resultMap="historyTotalsRow">
         SELECT count(*) AS total,coalesce(sum(f.size),0) AS bytes FROM ${tables.files} f <include refid="fileFilter"/>
     </select>
-    <select id="files" resultType="map">
+    <select id="files" resultMap="historyFileRow">
         SELECT f.item,f.name,f.size,f.outcome,f.corrected,f.corrected_by,f.original_schema AS "originalSchema",
                d.id AS doc,d.hash,d.application,d.import_schema AS schema
         FROM ${tables.files} f LEFT JOIN ${tables.documents} d ON d.id=f.doc <include refid="fileFilter"/> ORDER BY f.item
     </select>
-    <select id="documents" resultType="map">
+    <select id="documents" resultMap="historyDocumentRow">
         SELECT DISTINCT d.id AS doc,d.hash,d.application,CASE WHEN EXISTS (SELECT 1 FROM ${tables.files} other
             WHERE other.doc=d.id AND other.batch&lt;&gt;f.batch) THEN 1 ELSE 0 END AS shared
         FROM ${tables.files} f JOIN ${tables.documents} d ON d.id=f.doc JOIN ${tables.batches} b ON b.id=f.batch
