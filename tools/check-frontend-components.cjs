@@ -77,7 +77,8 @@ import LineageSummary from './src/components/Lineage/lineageSummary.vue';`)
     .replace('<LineageSummary :table-name="tableName"', '<LineageSummary :table-name="summaryName"')
     .replace(' @open-lineage="opened = $event.table_name"', '');
   await fs.writeFile(path.join(output, 'Host.vue'), host);
-  for (const [entry, component] of [['index', 'Host']]) {
+  await fs.copyFile(path.join(source, 'examples/importManagementPage.vue'), path.join(output, 'ImportManagement.vue'));
+  for (const [entry, component] of [['index', 'Host'], ['management', 'ImportManagement']]) {
     await fs.writeFile(path.join(output, entry + '.js'), `import {createApp} from 'vue'; import App from './${component}.vue'; createApp(App).mount('#app');`);
     await fs.writeFile(path.join(output, entry + '.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:19px;background:rgb(242, 238, 233)} #host-native{background:rgb(10, 20, 30);color:white;border-radius:17px}</style></head><body><div id="app"></div><script type="module" src="./${entry}.js"></script></body></html>`);
   }
@@ -127,7 +128,7 @@ app.mount('#app');`);
   const config = { root: output, configFile: false, plugins: [vue()], base: './', logLevel: 'warn',
     resolve: { alias: { '@/utils/request': path.join(root, 'frontend/tests/fixtures/host-utils/request.js'), '@': path.join(output, 'src'), vue: path.join(root, 'frontend/node_modules/vue/dist/vue.runtime.esm-bundler.js'), axios: path.join(root, 'frontend/node_modules/axios/index.js') } },
     build: { outDir: path.join(output, 'dist'), emptyOutDir: true,
-      rollupOptions: { input: { host: path.join(output, 'index.html'), import: path.join(output, 'json-import.html'), navigation: path.join(output, 'navigation.html') } } },
+      rollupOptions: { input: { host: path.join(output, 'index.html'), import: path.join(output, 'json-import.html'), navigation: path.join(output, 'navigation.html'), management: path.join(output, 'management.html') } } },
     preview: { host: '127.0.0.1', port: 0, open: false } };
   await build(config);
   // Simulate a host's existing request entry: its own prefix, interceptors and body-only return.
@@ -994,6 +995,39 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     assert.equal(buttonCalls.filter(call => call.endpoint.endsWith('/submit') && call.query.dryRun === 'false').length, 1);
     assert.ok(buttonCalls.every(call => /^(import-limits$|catalogs\/|import-sessions|import-jobs\/)/.test(call.endpoint) && call.hostTransport === 'unified'));
     checks.push('新建导入按钮及示例单独构建，宿主替换按钮后只有一个入口；挂载零请求、首次打开不读 metadata、重复打开复用配置，模拟提交与终态事件均返回正式任务 ID，不依赖列表和图谱。');
+    let releaseHistory;
+    const historyGate = new Promise(resolve => { releaseHistory = resolve; });
+    let historyBody = { code: '0', msg: 'success', result: { rows: [], total: 0 } };
+    await page.route('**/lineage-service/import-history?**', async route => {
+      await historyGate;
+      await route.fulfill({ json: historyBody });
+    });
+    await page.goto(origin + '/management.html', { waitUntil: 'domcontentloaded' });
+    const historyTable = page.locator('.history-batches');
+    await historyTable.getByText('正在加载…').waitFor();
+    assert.equal(await historyTable.getByRole('columnheader').count(), 8);
+    releaseHistory();
+    const emptyHistory = historyTable.getByText('暂无导入记录');
+    await emptyHistory.waitFor();
+    assert.equal((await historyTable.getByRole('cell').innerText()).trim(), '暂无导入记录');
+    assert.equal(await historyTable.getByRole('alert').count(), 0);
+    assert.equal(await historyTable.locator('tbody td').getAttribute('colspan'), '8');
+    const refreshHistory = page.getByRole('button', { name: '刷新', exact: true });
+    for (const emptyResult of [null, { rows: null, total: 0 }]) {
+      historyBody = { code: '500', msg: 'error', result: null };
+      await refreshHistory.click();
+      await historyTable.getByText('导入记录加载失败，请刷新重试。').waitFor();
+      assert.equal(await emptyHistory.count(), 0);
+      historyBody = { code: '0', msg: 'success', result: emptyResult };
+      await refreshHistory.click();
+      await emptyHistory.waitFor();
+      assert.equal(await historyTable.getByRole('alert').count(), 0);
+    }
+    historyBody.result = { rows: [{ id: 'batch1', actor: '测试导入人', submitted: 0, total: 1, status: 'succeeded' }], total: 1 };
+    await refreshHistory.click();
+    await historyTable.getByRole('cell', { name: '测试导入人' }).waitFor();
+    assert.equal(await emptyHistory.count(), 0);
+    checks.push('导入记录在加载、零批次、请求失败及刷新恢复时保留八列表头；正常记录仍按行展示');
     assert.deepEqual(errors, []);
     checks.push('三个独立页面分别运行；摘要/详情由宿主传参且无测试查询栏；导入仅通过确认导入自动校验和提交；390px 无溢出；各功能版本状态隔离');
     checks.push('SCSS 实际编译通过；无 auth.js/Token 读取；三个页面通过宿主统一 request 的地址前缀和拦截器，兼容仅返回响应体；上传业务失败时不提交入库');

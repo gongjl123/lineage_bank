@@ -74,12 +74,23 @@ function dateText(stamp) {
 function message(reason) {
   return reason?.message || String(reason);
 }
+function batchPage(result) {
+  if (result == null || (result.total === 0 && result.rows == null)) {
+    return { rows: [], total: 0 };
+  }
+  if (!Array.isArray(result.rows) || !Number.isSafeInteger(result.total) || result.total < 0) {
+    throw new Error('导入记录返回格式异常，请刷新重试。');
+  }
+  return result;
+}
 async function loadBatches() {
   listRequest?.abort();
   const request = new AbortController();
   listRequest = request;
+  busy.value = !batches.value.rows.length;
+  error.value = '';
   try {
-    const result = data(await getImportHistory(page.value, request.signal, pageSize.value));
+    const result = batchPage(data(await getImportHistory(page.value, request.signal, pageSize.value)));
     if (!request.signal.aborted) {
       const last = Math.max(1, Math.ceil(result.total / pageSize.value));
       if (page.value > last) {
@@ -91,11 +102,11 @@ async function loadBatches() {
       for (const batch of result.rows) {
         corrections.restore(batch.id);
       }
-      error.value = '';
     }
   } catch (reason) {
     if (!request.signal.aborted) {
-      error.value = message(reason);
+      const detail = typeof reason === 'string' ? reason.trim() : reason?.message;
+      error.value = detail && !/^error$/i.test(detail) ? detail : '导入记录加载失败，请刷新重试。';
     }
   } finally {
     if (!request.signal.aborted) {
@@ -305,14 +316,18 @@ onBeforeUnmount(() => {
         </div>
         <button type="button" @click="refresh">刷新</button>
       </header>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <div v-else-if="!batches.rows.length" class="history-empty"><strong>{{ busy ? '正在加载…' : '暂无导入记录' }}</strong><p v-if="!busy">点击「新建导入」，正式提交后即可在这里查看记录。</p></div>
-      <div v-else class="history-scroll"><table class="history-batches"><thead><tr>
+      <div class="history-scroll"><table class="history-batches"><thead><tr>
         <th scope="col" class="history-index">序号</th>
         <th scope="col">导入人</th><th scope="col">导入时间</th><th scope="col">导入时应用</th><th scope="col">当前归属</th>
         <th scope="col">批次结果</th><th scope="col" class="history-text">文件摘要</th><th scope="col">操作</th>
       </tr></thead>
-        <tbody><tr v-for="(batch, index) in batches.rows" :key="batch.id" :class="{ 'history-current': batch.id === active }">
+        <tbody v-if="error || !batches.rows.length"><tr><td colspan="8">
+          <div class="history-empty">
+            <strong v-if="error" role="alert">{{ error }}</strong>
+            <strong v-else role="status">{{ busy ? '正在加载…' : '暂无导入记录' }}</strong>
+          </div>
+        </td></tr></tbody>
+        <tbody v-else><tr v-for="(batch, index) in batches.rows" :key="batch.id" :class="{ 'history-current': batch.id === active }">
           <td class="history-index">{{ batchOffset + index + 1 }}</td>
           <td>{{ batch.actor }}</td><td>{{ dateText(batch.submitted) }}</td><td>{{ batch.application || '—' }}</td>
           <td>{{ batch.ownership?.map((group) => group.application || '未记录').join('、') || '—' }}</td>
