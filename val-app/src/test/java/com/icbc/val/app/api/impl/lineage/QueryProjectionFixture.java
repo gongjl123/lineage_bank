@@ -8,6 +8,10 @@ import javax.sql.DataSource;
 
 /** Explicit optional DDL and initial publication, always against a test's temporary SQLite database. */
 final class QueryProjectionFixture {
+    private QueryProjectionFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static void prepare(DataSource source, LineageServiceImpl store) throws Exception {
         String ddl =
                 (Files.readString(Path.of("..", "deploy", "映射查询投影V1.sql"))

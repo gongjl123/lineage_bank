@@ -9,6 +9,10 @@ import java.util.List;
 import java.util.Map;
 
 final class StorageGraphFixture {
+    private StorageGraphFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static LineageStoredDocumentDO document(String id, String source, String hash, boolean large) {
         String sql = "SELECT X FROM " + source + (large ? " /*" + "条件".repeat(3000) + "*/" : "");
         var derivation = new Derivation("S.B::X", List.of(LineageSource.column(source + "::X", "p")),

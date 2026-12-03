@@ -18,6 +18,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Test controller stays inside the advice target package. */
 public final class LineageErrorFixture {
+    private LineageErrorFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     @RestController
     public static class Probe {
         @GetMapping("/probe/host-business") public Object hostBusiness() {

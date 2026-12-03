@@ -19,6 +19,10 @@ import java.util.Map;
 import static org.mockito.Mockito.mock;
 
 final class ImportServiceFixture {
+    private ImportServiceFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static LineageServiceImpl mockStore(Path database) throws Exception {
         LineageServiceImpl store = mock(LineageServiceImpl.class);
         SQLiteDataSource source = new SQLiteDataSource();

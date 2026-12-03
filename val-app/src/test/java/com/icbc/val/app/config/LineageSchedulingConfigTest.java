@@ -3,12 +3,13 @@ package com.icbc.val.app.config;
 import org.junit.Assert;
 import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnitRunner;
-
 import com.icbc.val.app.api.impl.lineage.LineageImportJobServiceImpl;
 import com.icbc.val.app.api.impl.lineage.LineageServiceImpl;
 import com.icbc.val.app.api.impl.lineage.LineageUploadServiceImpl;
 import org.junit.Test;
 import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 @RunWith(MockitoJUnitRunner.class)
 public class LineageSchedulingConfigTest {
@@ -18,29 +19,28 @@ public class LineageSchedulingConfigTest {
 
     @Test
     public void testDefaultVersionCheckIntervalIsThirtySeconds() {
-        var config = org.mockito.Mockito.spy(new LineageSchedulingConfig());
-        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+        var config = Mockito.spy(new LineageSchedulingConfig());
+        try (var context = new AnnotationConfigApplicationContext()) {
             context.registerBean(LineageSchedulingConfig.class, () -> config);
             context.registerBean(LineageServiceImpl.class, () -> store);
             context.registerBean(LineageImportJobServiceImpl.class, () -> jobs);
             context.registerBean(LineageUploadServiceImpl.class, () -> uploads);
             context.refresh();
-            org.mockito.Mockito.verify(config).lineageControl(store, jobs, uploads, 30_000L);
+            Mockito.verify(config).lineageControl(store, jobs, uploads, 30_000L);
         }
     }
 
     @Test
     public void testOwnsAnIndependentBoundedScheduler() {
         var thread = new java.util.concurrent.atomic.AtomicReference<String>();
-        org.mockito.Mockito.doAnswer(
+        Mockito.doAnswer(
                         invocation -> {
                             thread.set(Thread.currentThread().getName());
                             return null;
                         })
                 .when(store)
                 .scheduledRefresh();
-        var context =
-                new org.springframework.context.annotation.AnnotationConfigApplicationContext();
+        var context = new AnnotationConfigApplicationContext();
         context.getEnvironment()
                 .getPropertySources()
                 .addFirst(
@@ -64,9 +64,9 @@ public class LineageSchedulingConfigTest {
             Assert.assertSame(
                     context.getBean("hostScheduler"),
                     context.getBean(org.springframework.scheduling.TaskScheduler.class));
-            org.mockito.Mockito.verify(store, org.mockito.Mockito.timeout(1500).atLeastOnce())
+            Mockito.verify(store, Mockito.timeout(1500).atLeastOnce())
                     .scheduledRefresh();
-            org.mockito.Mockito.verify(jobs, org.mockito.Mockito.timeout(2000).atLeastOnce())
+            Mockito.verify(jobs, Mockito.timeout(2000).atLeastOnce())
                     .recoverPending();
             Assert.assertTrue(thread.get().startsWith("lineage-control-"));
         } finally {

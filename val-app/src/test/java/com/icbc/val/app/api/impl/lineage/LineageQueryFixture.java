@@ -17,6 +17,10 @@ import static org.mockito.Mockito.*;
 
 /** 查询测试只模拟仓储加载；解析和图计算使用真实实现，不创建数据库。 */
 final class LineageQueryFixture {
+    private LineageQueryFixture() {
+        throw new IllegalStateException("Utility class");
+    }
+
     static LineageServiceImpl store(List<ImportFile> files, CatalogBundle catalog) {
         var converter = new LineageDocumentConverter(new LineageJsonParser(), new LineageSchemaValidator(), new LineageSemanticValidator());
         var documents = new ArrayList<LineageStoredDocumentDO>();
