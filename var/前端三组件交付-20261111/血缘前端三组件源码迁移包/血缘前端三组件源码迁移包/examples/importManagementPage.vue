@@ -2,7 +2,8 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import NewImportButton from '@/components/Lineage/newImportButton.vue';
 import HistoryPagination from '@/components/Lineage/historyPagination.vue';
-import { getImportHistory, getImportFiles, getBatchDocuments, historyDownload, reviewApplication, changeApplication } from '@/api/lineageView/import-history.js';
+import { getImportHistory, getImportFiles, getBatchDocuments, downloadImportFile, downloadImportZip, reviewApplication, changeApplication } from '@/api/lineageView/import-history.js';
+import { downFileByKey } from '@/utils/downFile';
 import { getApplications, getMetadata } from '@/api/lineageView/lineage.js';
 import LineageResponse from '@/utils/lineage/services/response.js';
 import { useBatchCorrections } from '@/utils/lineage/services/batch-corrections.js';
@@ -25,6 +26,9 @@ const allPageSelected = computed(() => files.value.rows.length > 0 && pageSelect
 const current = computed(() => batches.value.rows.find((row) => row.id === active.value));
 const error = ref('');
 const fileError = ref('');
+const downloadError = ref('');
+const downloading = ref(false);
+let downloadRequest;
 const busy = ref(true);
 const loading = ref(false);
 const filesDialog = ref(null);
@@ -69,7 +73,7 @@ function sizeText(bytes) {
   return (bytes / 1048576).toFixed(1) + ' MiB';
 }
 function dateText(stamp) {
-  return new Date(stamp).toLocaleString('zh-CN', { hour12: false });
+  return new Date(stamp).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' });
 }
 function message(reason) {
   return reason?.message || String(reason);
@@ -161,6 +165,9 @@ function openFiles(id) {
     return;
   }
   active.value = id;
+  downloadRequest?.abort();
+  downloading.value = false;
+  downloadError.value = '';
   filePage.value = 1;
   selected.value = new Map();
   search.value = '';
@@ -188,17 +195,42 @@ function setPageSelection(checked) {
     }
   }
 }
-function downloadSelection() {
-  const form = document.createElement('form');
-  form.method = 'post';
-  form.action = historyDownload(active.value, 'zip');
-  const items = document.createElement('input');
-  items.name = 'items';
-  items.value = JSON.stringify([...selected.value.keys()]);
-  form.append(items);
-  document.body.append(form);
-  form.submit();
-  form.remove();
+async function download(selection) {
+  if (downloading.value) {
+    return;
+  }
+  const controller = new AbortController();
+  const batch = active.value;
+  downloadRequest = controller;
+  downloading.value = true;
+  downloadError.value = '';
+  try {
+    let response;
+    let filename;
+    if (selection.file) {
+      response = await downloadImportFile(batch, selection.file.item, controller.signal);
+      filename = selection.file.name.split(/[\\/]/).pop() || '导入原件';
+    } else {
+      response = await downloadImportZip(batch, selection, controller.signal);
+      filename = '导入原件-' + batch.slice(0, 8) + '.zip';
+    }
+    const blob = response?.data;
+    const type = blob?.type?.split(';')[0].toLowerCase();
+    if (!(blob instanceof Blob) || !['application/octet-stream', 'application/zip'].includes(type)) {
+      throw new Error('下载接口未返回文件，请检查登录状态和接口地址。');
+    }
+    if (!controller.signal.aborted) {
+      downFileByKey(response, filename);
+    }
+  } catch (reason) {
+    if (!controller.signal.aborted) {
+      downloadError.value = message(reason);
+    }
+  } finally {
+    if (downloadRequest === controller) {
+      downloading.value = false;
+    }
+  }
 }
 async function openChange(batch) {
   if (corrections.pending(batch.id)) {
@@ -300,6 +332,7 @@ onBeforeUnmount(() => {
   scopeRequest?.abort();
   listRequest?.abort();
   detailRequest?.abort();
+  downloadRequest?.abort();
 });
 </script>
 
@@ -370,11 +403,11 @@ onBeforeUnmount(() => {
         </form>
         <div v-if="query && !loading && !fileError" class="history-download-group">
           <small>匹配 {{ files.total }} 个文件，原始大小 {{ sizeText(files.bytes) }}</small>
-          <a v-if="files.total" :href="historyDownload(active, 'zip') + '?q=' + encodeURIComponent(query)">下载匹配项 ZIP</a>
+          <button v-if="files.total" type="button" class="history-link" :disabled="downloading" @click="download({ q: query })">下载匹配项 ZIP</button>
         </div>
         <div v-if="current.total && (current.bytes != null || (!query && !loading && !fileError))" class="history-download-group history-batch-download">
           <small>整批 {{ current.total }} 个文件，原始大小 {{ sizeText(current.bytes ?? files.bytes) }}</small>
-          <a class="history-download-action" :href="historyDownload(active, 'zip')">下载全部 ZIP</a>
+          <button type="button" class="history-download-action" :disabled="downloading" @click="download({})">下载全部 ZIP</button>
         </div>
       </div>
       <div v-if="selected.size" class="history-selection" role="group" aria-label="已选文件操作">
@@ -384,9 +417,10 @@ onBeforeUnmount(() => {
           <button type="button" class="history-link" @click="selected.clear()">清空选择</button>
         </div>
         <div class="history-selection-actions">
-          <button type="button" @click="downloadSelection">下载已选 ZIP</button>
+          <button type="button" :disabled="downloading" @click="download({ items: [...selected.keys()] })">下载已选 ZIP</button>
         </div>
       </div>
+      <p v-if="downloadError" role="alert">{{ downloadError }}</p>
       <p v-if="fileError" role="alert">{{ fileError }}</p><p v-else-if="loading">正在加载文件…</p><p v-else-if="!files.rows.length">{{ query ? '没有匹配的文件' : '暂无文件明细' }}</p>
       <div v-else class="history-scroll">
         <table class="history-files">
@@ -412,7 +446,7 @@ onBeforeUnmount(() => {
               <td class="history-file-size">{{ sizeText(file.size) }}</td>
               <td>{{ outcomes[file.outcome] || '处理中' }}</td>
               <td>{{ file.application || '—' }}</td>
-              <td><a :href="historyDownload(active, 'file/' + file.item)">下载原件</a></td>
+              <td><button type="button" class="history-link" :disabled="downloading" @click="download({ file })">下载原件</button></td>
             </tr>
           </tbody>
         </table>

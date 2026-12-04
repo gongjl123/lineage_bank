@@ -17,6 +17,34 @@ public class LineageQueryAuditTest {
             LineageCatalogController.class, LineageImportHistoryController.class);
 
     @Test
+    public void testBatchFiltersKeepFixedAuditIdentity() throws NoSuchMethodException {
+        // given 导入历史列表接收分页和五个可选条件参数
+        var method = LineageImportHistoryController.class.getDeclaredMethod("batches", int.class, int.class,
+                Long.class, Long.class, String.class, String.class, String.class);
+        // when 读取筛选查询的审计元数据
+        var audit = method.getAnnotation(OperationAudit.class);
+        // then 以固定列表标识记录查询，应用和时间不进入审计对象
+        assertEquals(AuditEventType.QUERY, audit.eventType());
+        assertEquals("LINEAGE_IMPORT_HISTORY_BATCH_QUERY", audit.functionCode());
+        assertEquals("lineage-import-history", audit.targetId());
+        assertEquals("导入批次列表", audit.targetName());
+    }
+
+    @Test
+    public void testPostedSearchAuditsOnlyFixedListIdentity() throws NoSuchMethodException {
+        // given 列表按请求体筛选导入人和时间
+        var method = LineageImportHistoryController.class.getDeclaredMethod("searchBatches",
+                com.icbc.val.api.lineage.param.LineageImportHistoryQueryParam.class);
+        // when 读取条件查询的操作审计
+        var audit = method.getAnnotation(OperationAudit.class);
+        // then 审计使用独立查询编码和固定对象标识
+        assertEquals("LINEAGE_IMPORT_HISTORY_BATCH_SEARCH", audit.functionCode());
+        assertEquals(AuditEventType.QUERY, audit.eventType());
+        assertEquals("lineage-import-history", audit.targetId());
+        assertEquals("导入批次列表", audit.targetName());
+    }
+
+    @Test
     public void testEndpointsKeepPollingAndPageBootstrapUnaudited() {
         Set<String> quiet =
                 Set.of(
@@ -131,6 +159,6 @@ public class LineageQueryAuditTest {
             }
         }
         assertEquals(
-                "Asset/detail/list queries and current configuration are covered", 28, queries);
+                "Asset/detail/list queries and current configuration are covered", 29, queries);
     }
 }

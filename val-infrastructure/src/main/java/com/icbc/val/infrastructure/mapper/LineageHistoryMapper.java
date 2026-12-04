@@ -1,5 +1,6 @@
 package com.icbc.val.infrastructure.mapper;
 
+import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.BatchFilter;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.Original;
 import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import java.util.Collection;
@@ -8,7 +9,8 @@ import java.util.Map;
 import org.apache.ibatis.annotations.Param;
 
 public interface LineageHistoryMapper {
-    List<Map<String, Object>> batches(@Param("tables") LineageImportHistoryTables tables);
+    List<Map<String, Object>> batches(@Param("tables") LineageImportHistoryTables tables, @Param("filter") BatchFilter filter,
+            @Param("actorPattern") String actorPattern);
     List<Map<String, Object>> outcomes(@Param("tables") LineageImportHistoryTables tables, @Param("ids") Collection<?> ids);
     List<Map<String, Object>> owners(@Param("tables") LineageImportHistoryTables tables, @Param("ids") Collection<?> ids);
     int batchExists(@Param("tables") LineageImportHistoryTables tables, @Param("batch") String batch);

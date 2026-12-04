@@ -28,11 +28,11 @@ final class ImportHistoryReader implements LineageImportHistory {
     }
 
     @Override
-    public Map<String, Object> batches(Window page) {
+    public Map<String, Object> batches(Window page, BatchFilter filter) {
         List<Map<String, Object>> rows;
         long total;
         try (var paging = PageHelper.startPage(page.page(), page.size()).setReasonable(false)) {
-            rows = mapper.batches(tables);
+            rows = mapper.batches(tables, filter, filter.importUser().isEmpty() ? null : pattern(filter.importUser()));
             total = paging.getTotal();
         }
         Map<Object, Map<String, Object>> indexed = new HashMap<>();

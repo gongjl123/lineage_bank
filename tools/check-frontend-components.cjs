@@ -57,7 +57,7 @@ async function main() {
       if (!dependency) continue;
       assert.ok(!dependency.startsWith('.'), file + ' must use @/ for local imports and exports');
       if (dependency.startsWith('@/')) {
-        if (dependency === '@/utils/request') continue;
+        if (['@/utils/request', '@/utils/downFile'].includes(dependency)) continue;
         const target = 'src/' + dependency.slice(2) + (path.extname(dependency) ? '' : '.js');
         assert.ok(Object.hasOwn(sourceHashes, target), file + ': missing or incorrectly cased import ' + dependency);
       }
@@ -79,7 +79,8 @@ import LineageSummary from './src/components/Lineage/lineageSummary.vue';`)
   await fs.writeFile(path.join(output, 'Host.vue'), host);
   await fs.copyFile(path.join(source, 'examples/importManagementPage.vue'), path.join(output, 'ImportManagement.vue'));
   for (const [entry, component] of [['index', 'Host'], ['management', 'ImportManagement']]) {
-    await fs.writeFile(path.join(output, entry + '.js'), `import {createApp} from 'vue'; import App from './${component}.vue'; createApp(App).mount('#app');`);
+    const transport = entry === 'management' ? `import request from '@/utils/request'; request.defaults.baseURL = '/icbc/val'; request.defaults.headers.common['X-Host-Transport'] = 'unified';` : '';
+    await fs.writeFile(path.join(output, entry + '.js'), `import {createApp} from 'vue'; import App from './${component}.vue'; ${transport} createApp(App).mount('#app');`);
     await fs.writeFile(path.join(output, entry + '.html'), `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:19px;background:rgb(242, 238, 233)} #host-native{background:rgb(10, 20, 30);color:white;border-radius:17px}</style></head><body><div id="app"></div><script type="module" src="./${entry}.js"></script></body></html>`);
   }
   await fs.writeFile(path.join(output, 'Import.vue'), `<script setup>import LineageImport from './src/components/Lineage/lineageImport.vue';</script><template><LineageImport standalone /></template>`);
@@ -126,7 +127,7 @@ app.mount('#app');`);
   const { build, preview } = await import(pathToFileURL(path.join(root, 'frontend/node_modules/vite/dist/node/index.js')).href);
   const { default: vue } = await import(pathToFileURL(path.join(root, 'frontend/node_modules/@vitejs/plugin-vue/dist/index.mjs')).href);
   const config = { root: output, configFile: false, plugins: [vue()], base: './', logLevel: 'warn',
-    resolve: { alias: { '@/utils/request': path.join(root, 'frontend/tests/fixtures/host-utils/request.js'), '@': path.join(output, 'src'), vue: path.join(root, 'frontend/node_modules/vue/dist/vue.runtime.esm-bundler.js'), axios: path.join(root, 'frontend/node_modules/axios/index.js') } },
+    resolve: { alias: { '@/utils/request': path.join(root, 'frontend/tests/fixtures/host-utils/request.js'), '@/utils/downFile': path.join(root, 'frontend/tests/fixtures/host-utils/downFile.js'), '@': path.join(output, 'src'), vue: path.join(root, 'frontend/node_modules/vue/dist/vue.runtime.esm-bundler.js'), axios: path.join(root, 'frontend/node_modules/axios/index.js') } },
     build: { outDir: path.join(output, 'dist'), emptyOutDir: true,
       rollupOptions: { input: { host: path.join(output, 'index.html'), import: path.join(output, 'json-import.html'), navigation: path.join(output, 'navigation.html'), management: path.join(output, 'management.html') } } },
     preview: { host: '127.0.0.1', port: 0, open: false } };
@@ -998,7 +999,9 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     let releaseHistory;
     const historyGate = new Promise(resolve => { releaseHistory = resolve; });
     let historyBody = { code: '0', msg: 'success', result: { rows: [], total: 0 } };
-    await page.route('**/lineage-service/import-history?**', async route => {
+    await page.route('**/lineage-service/import-history', async route => {
+      assert.equal(route.request().method(), 'POST');
+      assert.deepEqual(route.request().postDataJSON(), { begNum: 1, fetchNum: 10 });
       await historyGate;
       await route.fulfill({ json: historyBody });
     });
@@ -1012,6 +1015,8 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     assert.equal((await historyTable.getByRole('cell').innerText()).trim(), '暂无导入记录');
     assert.equal(await historyTable.getByRole('alert').count(), 0);
     assert.equal(await historyTable.locator('tbody td').getAttribute('colspan'), '8');
+    assert.equal(await page.getByRole('form', { name: '导入记录筛选' }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: /^(查询|重置)$/ }).count(), 0);
     const refreshHistory = page.getByRole('button', { name: '刷新', exact: true });
     for (const emptyResult of [null, { rows: null, total: 0 }]) {
       historyBody = { code: '500', msg: 'error', result: null };
@@ -1028,6 +1033,8 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
     await historyTable.getByRole('cell', { name: '测试导入人' }).waitFor();
     assert.equal(await emptyHistory.count(), 0);
     checks.push('导入记录在加载、零批次、请求失败及刷新恢复时保留八列表头；正常记录仍按行展示');
+    await checkHistoryDownloads(page, origin);
+    checks.push('四种下载使用宿主网关和请求头，保存的文件名与字节正确，错误响应在原弹窗内提示');
     assert.deepEqual(errors, []);
     checks.push('三个独立页面分别运行；摘要/详情由宿主传参且无测试查询栏；导入仅通过确认导入自动校验和提交；390px 无溢出；各功能版本状态隔离');
     checks.push('SCSS 实际编译通过；无 auth.js/Token 读取；三个页面通过宿主统一 request 的地址前缀和拦截器，兼容仅返回响应体；上传业务失败时不提交入库');
@@ -1047,5 +1054,58 @@ export default config => host({ ...config, headers: { ...config.headers, 'X-Host
   assert.deepEqual(await fingerprints(), sourceHashes, 'Source changed during validation');
   await fs.writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ status: report.status, checks, report: path.join(output, 'report.json') }));
+}
+async function checkHistoryDownloads(page, origin) {
+  const prefix = '/icbc/val/lineage-service/import-history/batch1';
+  const original = Buffer.from([0, 255, 12, 31]);
+  const archive = Buffer.from('504b0506000000000000000000000000000000000000', 'hex');
+  const row = { item: 0, name: '附件/合同.json', size: original.length, outcome: 'imported' };
+  const requests = [];
+  let htmlResponse = false;
+  await page.route('**' + prefix + '/**', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.pathname.endsWith('/files')) {
+      return route.fulfill({ json: { code: '0', msg: 'success', result: { rows: [row], total: 1, bytes: original.length } } });
+    }
+    requests.push(req);
+    if (htmlResponse) return route.fulfill({ contentType: 'text/html', body: '<html>login</html>' });
+    const isFile = url.pathname.endsWith('/file/0');
+    await route.fulfill({ contentType: isFile ? 'application/octet-stream' : 'application/zip', body: isFile ? original : archive });
+  });
+  await page.getByRole('button', { name: '文件明细', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '文件明细' });
+  const initialUrl = page.url();
+  async function verify(label, pathSuffix, method, bytes, filename) {
+    const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: label, exact: true }).click()]);
+    assert.equal(file.suggestedFilename(), filename);
+    assert.deepEqual(await fs.readFile(await file.path()), bytes);
+    const req = requests.at(-1);
+    assert.equal(req.url(), origin + prefix + pathSuffix);
+    assert.equal(req.method(), method);
+    assert.equal(req.headers()['x-host-transport'], 'unified');
+    assert.equal(req.isNavigationRequest(), false);
+    assert.equal(page.url(), initialUrl);
+    assert.ok(await dialog.isVisible());
+    return req;
+  }
+  await verify('下载原件', '/file/0', 'GET', original, '合同.json');
+  await verify('下载全部 ZIP', '/zip', 'GET', archive, '导入原件-batch1.zip');
+  await dialog.getByRole('searchbox', { name: '文件名' }).fill('A&B');
+  await dialog.getByRole('button', { name: '搜索', exact: true }).click();
+  await verify('下载匹配项 ZIP', '/zip?q=A%26B', 'GET', archive, '导入原件-batch1.zip');
+  await dialog.getByRole('checkbox', { name: '选择 ' + row.name, exact: true }).check();
+  const selected = await verify('下载已选 ZIP', '/zip', 'POST', archive, '导入原件-batch1.zip');
+  assert.match(selected.headers()['content-type'], /^application\/x-www-form-urlencoded/);
+  assert.equal(new URLSearchParams(selected.postData()).get('items'), '[0]');
+  htmlResponse = true;
+  let unexpectedDownload = false;
+  const observe = () => { unexpectedDownload = true; };
+  page.on('download', observe);
+  await dialog.getByRole('button', { name: '下载匹配项 ZIP', exact: true }).click();
+  await dialog.getByRole('alert').getByText('下载接口未返回文件，请检查登录状态和接口地址。').waitFor();
+  assert.equal(page.url(), initialUrl);
+  assert.equal(unexpectedDownload, false);
+  page.off('download', observe);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

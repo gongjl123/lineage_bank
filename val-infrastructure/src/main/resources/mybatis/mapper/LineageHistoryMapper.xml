@@ -58,7 +58,19 @@
     </sql>
     <sql id="fileFilter">WHERE f.batch=#{batch} AND lower(f.name) LIKE lower(#{pattern}) ESCAPE '!'</sql>
     <select id="batches" resultMap="historyBatchRow">
-        SELECT id,submitted,actor,status,total,application,error,summary FROM ${tables.batches} ORDER BY submitted DESC,id
+        SELECT b.id,b.submitted,b.actor,b.status,b.total,b.application,b.error,b.summary FROM ${tables.batches} b
+        <where>
+            <if test="actorPattern != null">AND LOWER(b.actor) LIKE LOWER(#{actorPattern}) ESCAPE '!'</if>
+            <if test="filter.submittedFrom != null">AND b.submitted >= #{filter.submittedFrom}</if>
+            <if test="filter.submittedBefore != null">AND b.submitted &lt; #{filter.submittedBefore}</if>
+            <if test="filter.importApplication != null and filter.importApplication != ''">AND b.application = #{filter.importApplication}</if>
+            <if test="filter.status != null and filter.status != ''">AND b.status = #{filter.status}</if>
+            <if test="filter.currentApplication != null and filter.currentApplication != ''">
+                AND EXISTS (SELECT 1 FROM ${tables.files} f JOIN ${tables.documents} d ON d.id=f.doc
+                            WHERE f.batch=b.id AND d.application=#{filter.currentApplication})
+            </if>
+        </where>
+        ORDER BY b.submitted DESC,b.id
     </select>
     <select id="outcomes" resultMap="historyOutcomeRow">
         SELECT batch,outcome,count(*) AS qty,sum(size) AS bytes FROM ${tables.files}

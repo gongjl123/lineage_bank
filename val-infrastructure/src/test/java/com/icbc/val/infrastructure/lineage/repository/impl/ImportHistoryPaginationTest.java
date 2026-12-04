@@ -2,6 +2,7 @@ package com.icbc.val.infrastructure.lineage.repository.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageHelper;
+import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.BatchFilter;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.Window;
 import com.icbc.val.infrastructure.entity.LineageImportHistoryTables;
 import com.icbc.val.infrastructure.mapper.LineageHistoryMapper;
@@ -47,13 +48,13 @@ public class ImportHistoryPaginationTest {
     public void testBatchQueryClearsPaginationAfterFailure() {
         // given 批次列表查询抛出指定异常
         var failure = new IllegalStateException("query failed");
-        when(mapper.batches(tables)).thenAnswer(invocation -> {
+        when(mapper.batches(eq(tables), any(), isNull())).thenAnswer(invocation -> {
             assertTrue(PageHelper.getLocalPage().isCount());
             assertEquals(Boolean.FALSE, PageHelper.getLocalPage().getReasonable());
             throw failure;
         });
         // when 读取批次第一页并捕获查询异常
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> history.batches(new Window(1, 10))));
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> history.batches(new Window(1, 10), BatchFilter.ALL)));
         // then 传播原异常、清理分页状态并跳过后续查询
         assertNull(PageHelper.getLocalPage());
         verify(mapper, never()).outcomes(any(), any());

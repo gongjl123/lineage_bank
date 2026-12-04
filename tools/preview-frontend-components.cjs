@@ -55,6 +55,7 @@ ${routeSetup}app.mount('#app');
     cacheDir: path.join(dependencies, '.vite-lineage-preview'),
     resolve: { alias: {
       '@/utils/request': path.join(root, 'frontend/tests/fixtures/host-utils/request.js'),
+      '@/utils/downFile': path.join(root, 'frontend/tests/fixtures/host-utils/downFile.js'),
       '@': path.join(source, 'src'),
       vue: path.join(dependencies, 'vue/dist/vue.esm-bundler.js'),
       axios: path.join(dependencies, 'axios/index.js'),

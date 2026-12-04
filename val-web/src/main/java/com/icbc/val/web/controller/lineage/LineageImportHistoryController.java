@@ -2,9 +2,11 @@ package com.icbc.val.web.controller.lineage;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.icbc.val.api.lineage.param.LineageImportHistoryQueryParam;
 import com.icbc.val.common.PlainResult;
 import com.icbc.val.domain.model.audit.AuditEventType;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory;
+import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.BatchFilter;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.Original;
 import com.icbc.val.domain.model.lineage.repository.LineageImportHistory.Window;
 import com.icbc.val.web.audit.annotation.OperationAudit;
@@ -45,8 +47,26 @@ public class LineageImportHistoryController {
             targetType = "LINEAGE",
             targetId = "lineage-import-history",
             targetName = "导入批次列表")
-    public PlainResult<?> batches(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
-        return PlainResult.buildSuccessResult("success", history.batches(new Window(page, pageSize)));
+    public PlainResult<?> batches(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) Long submittedFrom, @RequestParam(required = false) Long submittedBefore,
+            @RequestParam(required = false) String importApplication, @RequestParam(required = false) String currentApplication,
+            @RequestParam(required = false) String status) {
+        var filter = new BatchFilter(submittedFrom, submittedBefore, importApplication, currentApplication, status);
+        return PlainResult.buildSuccessResult("success", history.batches(new Window(page, pageSize), filter));
+    }
+
+    @PostMapping
+    @OperationAudit(
+            menuName = "血缘管理",
+            functionCode = "LINEAGE_IMPORT_HISTORY_BATCH_SEARCH",
+            functionName = "筛选导入批次列表",
+            eventType = AuditEventType.QUERY,
+            targetType = "LINEAGE",
+            targetId = "lineage-import-history",
+            targetName = "导入批次列表")
+    public PlainResult<?> searchBatches(@RequestBody LineageImportHistoryQueryParam param) {
+        var page = new Window(param.getBegNum(), param.getFetchNum());
+        return PlainResult.buildSuccessResult("success", history.batches(page, param.toBatchFilter()));
     }
 
     @GetMapping("/{batch}/files")

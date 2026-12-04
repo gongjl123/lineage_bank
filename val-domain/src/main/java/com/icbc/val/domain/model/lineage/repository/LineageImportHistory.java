@@ -21,7 +21,26 @@ public interface LineageImportHistory {
 
     record Original(int item, String name, long size, String digest) {}
 
-    Map<String, Object> batches(Window page);
+    record BatchFilter(Long submittedFrom, Long submittedBefore, String importApplication, String currentApplication,
+            String status, String importUser) {
+        public static final BatchFilter ALL = new BatchFilter(null, null, null, null, null);
+
+        public BatchFilter(Long submittedFrom, Long submittedBefore, String importApplication, String currentApplication, String status) {
+            this(submittedFrom, submittedBefore, importApplication, currentApplication, status, null);
+        }
+
+        public BatchFilter {
+            importUser = importUser == null ? "" : importUser.strip();
+            if (submittedFrom != null && submittedBefore != null && submittedFrom >= submittedBefore) {
+                throw new IllegalArgumentException("导入时间范围无效");
+            }
+            if (status != null && !status.isBlank() && !Set.of("processing", "succeeded", "failed").contains(status)) {
+                throw new IllegalArgumentException("批次结果无效");
+            }
+        }
+    }
+
+    Map<String, Object> batches(Window page, BatchFilter filter);
     Map<String, Object> files(String batch, String search, Window page);
     List<Map<String, Object>> documents(String batch);
     List<Original> originals(String batch, String search, Integer item);

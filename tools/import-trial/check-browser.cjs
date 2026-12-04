@@ -62,7 +62,7 @@ async function main() {
     if (interruptPolling) {
       await page.route('**/submit?dryRun=false', observeSubmit);
       await page.route('**/import-jobs/*', interrupt);
-      await page.route('**/import-history?page=*', holdProcessing);
+      await page.route('**/import-history', holdProcessing);
     }
     const catalogReads = [];
     const trackCatalog = request => {
@@ -101,7 +101,7 @@ async function main() {
       await batch.getByText('处理中', {exact:true}).waitFor();
       await page.waitForTimeout(1800);
       assert.equal(historyReads, 1, 'History is fetched once on submission and is not polled');
-      await page.unroute('**/import-history?page=*', holdProcessing);
+      await page.unroute('**/import-history', holdProcessing);
       await page.unroute('**/import-jobs/*', interrupt);
       await page.getByRole('button', {name:'＋ 新建导入'}).click();
       await page.locator('#import-files').click();
@@ -328,7 +328,7 @@ async function main() {
     await row.getByText('正在写入血缘数据', {exact:false}).waitFor();
     assert.equal(await row.getByRole('button', {name:'更正整批应用'}).count(), 0);
     await row.getByRole('button', {name:'文件明细'}).click();
-    await details.getByRole('link', {name:'下载全部 ZIP'}).waitFor();
+    await details.getByRole('button', {name:'下载全部 ZIP'}).waitFor();
     await details.getByRole('button', {name:'关闭明细'}).click();
     await row.getByText('已用时 2 秒', {exact:true}).waitFor();
     assert.ok(statusReads[1].time - statusReads[0].time >= 7400, 'Wait for the import job polling interval');
@@ -364,7 +364,7 @@ async function main() {
     await page.getByRole('button',{name:'搜索',exact:true}).click();
     const correctedRow = details.getByRole('row').filter({hasText: originals[0].name});
     const downloadCell = correctedRow.getByRole('cell').last();
-    await downloadCell.getByRole('link', {name:'下载原件', exact:true}).waitFor();
+    await downloadCell.getByRole('button', {name:'下载原件', exact:true}).waitFor();
     assert.equal((await downloadCell.innerText()).trim(), '下载原件');
     assert.deepEqual(await fs.readFile(await download(downloadCell.getByRole('link'))), originals[0].buffer);
     assert.equal((await history('/'+duplicate+'/files')).rows[0].doc,file.doc);
